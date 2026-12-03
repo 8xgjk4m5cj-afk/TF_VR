@@ -1,0 +1,780 @@
+{
+ "format": "tfvr-map",
+ "version": 1,
+ "name": "tdm_proving",
+ "title": "Proving Grounds",
+ "author": "TF_VR",
+ "description": "Small team deathmatch arena for warm-ups and testing weapons. First team to 25 kills wins.",
+ "mode": "tdm",
+ "settings": {
+  "frag_limit": "25",
+  "round_time": "600"
+ },
+ "environment": {
+  "skyTop": "#5a7fb0",
+  "skyHorizon": "#dfe6ea",
+  "ground": "#55595e",
+  "sunColor": "#ffffff",
+  "sunIntensity": 1.15,
+  "sunPitch": 60,
+  "sunYaw": 30,
+  "ambient": "#9aa3ad",
+  "fogColor": "#d3dbe0",
+  "fogDensity": 0.003
+ },
+ "materials": [],
+ "brushes": [
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    -0.5,
+    0.0
+   ],
+   "size": [
+    44.0,
+    1.0,
+    60.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -23.0,
+    2.5,
+    0.0
+   ],
+   "size": [
+    2.0,
+    5.0,
+    60.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    23.0,
+    2.5,
+    0.0
+   ],
+   "size": [
+    2.0,
+    5.0,
+    60.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -20.0,
+    0.005,
+    0.0
+   ],
+   "size": [
+    0.04,
+    0.01,
+    60.0
+   ],
+   "mat": "black",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -16.0,
+    0.005,
+    0.0
+   ],
+   "size": [
+    0.04,
+    0.01,
+    60.0
+   ],
+   "mat": "black",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -12.0,
+    0.005,
+    0.0
+   ],
+   "size": [
+    0.04,
+    0.01,
+    60.0
+   ],
+   "mat": "black",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -8.0,
+    0.005,
+    0.0
+   ],
+   "size": [
+    0.04,
+    0.01,
+    60.0
+   ],
+   "mat": "black",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.0,
+    0.005,
+    0.0
+   ],
+   "size": [
+    0.04,
+    0.01,
+    60.0
+   ],
+   "mat": "black",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    0.005,
+    0.0
+   ],
+   "size": [
+    0.04,
+    0.01,
+    60.0
+   ],
+   "mat": "black",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    4.0,
+    0.005,
+    0.0
+   ],
+   "size": [
+    0.04,
+    0.01,
+    60.0
+   ],
+   "mat": "black",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    8.0,
+    0.005,
+    0.0
+   ],
+   "size": [
+    0.04,
+    0.01,
+    60.0
+   ],
+   "mat": "black",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    12.0,
+    0.005,
+    0.0
+   ],
+   "size": [
+    0.04,
+    0.01,
+    60.0
+   ],
+   "mat": "black",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    16.0,
+    0.005,
+    0.0
+   ],
+   "size": [
+    0.04,
+    0.01,
+    60.0
+   ],
+   "mat": "black",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    20.0,
+    0.005,
+    0.0
+   ],
+   "size": [
+    0.04,
+    0.01,
+    60.0
+   ],
+   "mat": "black",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    1.25,
+    0.0
+   ],
+   "size": [
+    6.0,
+    2.5,
+    6.0
+   ],
+   "mat": "metal"
+  },
+  {
+   "shape": "wedge",
+   "pos": [
+    0.0,
+    1.25,
+    -6.0
+   ],
+   "size": [
+    6.0,
+    2.5,
+    6.0
+   ],
+   "mat": "metal"
+  },
+  {
+   "shape": "wedge",
+   "pos": [
+    0.0,
+    1.25,
+    6.0
+   ],
+   "size": [
+    6.0,
+    2.5,
+    6.0
+   ],
+   "rot": [
+    0,
+    180,
+    0
+   ],
+   "mat": "metal"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.5,
+    -31.0
+   ],
+   "size": [
+    48.0,
+    5.0,
+    2.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    1.1,
+    -29.7
+   ],
+   "size": [
+    4.0,
+    2.2,
+    0.6
+   ],
+   "mat": "metal_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.275,
+    -29.7
+   ],
+   "size": [
+    4.0,
+    0.15,
+    0.6
+   ],
+   "mat": "red_trim"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -14.0,
+    1.25,
+    -12.0
+   ],
+   "size": [
+    1.2,
+    2.5,
+    6.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    14.0,
+    1.25,
+    -12.0
+   ],
+   "size": [
+    1.2,
+    2.5,
+    6.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -7.0,
+    0.7,
+    -16.0
+   ],
+   "size": [
+    1.4,
+    1.4,
+    1.4
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    7.5,
+    0.7,
+    -15.0
+   ],
+   "size": [
+    1.4,
+    1.4,
+    1.4
+   ],
+   "rot": [
+    0,
+    35.0,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    18.0,
+    0.8,
+    -4.0
+   ],
+   "size": [
+    1.6,
+    1.6,
+    1.6
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.5,
+    31.0
+   ],
+   "size": [
+    48.0,
+    5.0,
+    2.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    1.1,
+    29.7
+   ],
+   "size": [
+    4.0,
+    2.2,
+    0.6
+   ],
+   "mat": "metal_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.275,
+    29.7
+   ],
+   "size": [
+    4.0,
+    0.15,
+    0.6
+   ],
+   "mat": "blue_trim"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -14.0,
+    1.25,
+    12.0
+   ],
+   "size": [
+    1.2,
+    2.5,
+    6.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    14.0,
+    1.25,
+    12.0
+   ],
+   "size": [
+    1.2,
+    2.5,
+    6.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -7.0,
+    0.7,
+    16.0
+   ],
+   "size": [
+    1.4,
+    1.4,
+    1.4
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    7.5,
+    0.7,
+    15.0
+   ],
+   "size": [
+    1.4,
+    1.4,
+    1.4
+   ],
+   "rot": [
+    0,
+    145.0,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    18.0,
+    0.8,
+    4.0
+   ],
+   "size": [
+    1.6,
+    1.6,
+    1.6
+   ],
+   "mat": "wood"
+  }
+ ],
+ "entities": [
+  {
+   "type": "health",
+   "pos": [
+    0.0,
+    2.5,
+    0.0
+   ],
+   "props": {
+    "size": "large"
+   }
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -12.0,
+    0.0,
+    -26.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -10.0,
+    0.0,
+    -24.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -4.0,
+    0.0,
+    -26.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -2.0,
+    0.0,
+    -24.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    4.0,
+    0.0,
+    -26.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    6.0,
+    0.0,
+    -24.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    12.0,
+    0.0,
+    -26.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    14.0,
+    0.0,
+    -24.0
+   ]
+  },
+  {
+   "type": "resupply",
+   "team": "red",
+   "pos": [
+    0.0,
+    0.0,
+    -28.5
+   ],
+   "size": [
+    4.0,
+    2.5,
+    2.0
+   ]
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    -18.0,
+    0.0,
+    -6.0
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    18.0,
+    0.0,
+    -10.0
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    0.0,
+    4.0,
+    -24.0
+   ],
+   "props": {
+    "color": "#e8f0ff",
+    "range": "14",
+    "intensity": "1.2"
+   }
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -12.0,
+    0.0,
+    26.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -10.0,
+    0.0,
+    24.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -4.0,
+    0.0,
+    26.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -2.0,
+    0.0,
+    24.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    4.0,
+    0.0,
+    26.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    6.0,
+    0.0,
+    24.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    12.0,
+    0.0,
+    26.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    14.0,
+    0.0,
+    24.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "resupply",
+   "team": "blue",
+   "pos": [
+    0.0,
+    0.0,
+    28.5
+   ],
+   "yaw": 180.0,
+   "size": [
+    4.0,
+    2.5,
+    2.0
+   ]
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    -18.0,
+    0.0,
+    6.0
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    18.0,
+    0.0,
+    10.0
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    0.0,
+    4.0,
+    24.0
+   ],
+   "props": {
+    "color": "#e8f0ff",
+    "range": "14",
+    "intensity": "1.2"
+   }
+  }
+ ]
+}

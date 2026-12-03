@@ -1,0 +1,5 @@
+// One map per line. The server rotates through these in order (like Source's mapcycle.txt).
+koth_ridgeline
+ctf_drydock
+cp_mesa
+tdm_proving

@@ -1,0 +1,260 @@
+using System.Collections.Generic;
+using TFVR.Shared;
+using TFVR.Shared.Game;
+using TFVR.Shared.Net;
+using UnityEngine;
+
+namespace TFVR.Client
+{
+    /// <summary>
+    /// Another player's avatar: a stylised robot (head with visor, torso, hands) in team colours with a class-colour
+    /// band, their held weapon, name tag and (for teammates) health bar. Driven by interpolated snapshots, so VR
+    /// players' real head and hand motion is visible to everyone.
+    /// </summary>
+    public sealed class RemotePlayerView : MonoBehaviour
+    {
+        public byte Id;
+        public Team Team;
+        public int ClassIndex = -1;
+        public int Slot = -1;
+        public bool Alive;
+        public bool HasFlag;
+        public SnapshotPlayer Latest;
+        public float LastSeen;
+        public Transform FlagAnchor { get; private set; }
+        public Transform Head { get; private set; }
+        public Transform RightHandT { get; private set; }
+        public Transform Muzzle => weapon?.Muzzle;
+        public CapsuleCollider HitCapsule { get; private set; }
+
+        private struct Sample { public float Time; public SnapshotPlayer P; }
+        private readonly List<Sample> buffer = new List<Sample>();
+        private Transform body, leftHand, bodyRoot;
+        private Renderer[] teamRenderers;
+        private Renderer bandRenderer;
+        private TextMesh nameTag;
+        private Transform healthBar, healthFill;
+        private WeaponModels.Built weapon;
+        private MaterialLibrary mats;
+        private GameDefs defs;
+        private LineRenderer beam;
+        private AudioSource loop;
+        private string displayName = "";
+        private float spin;
+        private bool localTeammate;
+        private float gripPitch;
+
+        public static RemotePlayerView Create(byte id, MaterialLibrary mats, GameDefs defs, Effects fx)
+        {
+            var go = new GameObject("Player " + id);
+            var v = go.AddComponent<RemotePlayerView>();
+            v.Id = id;
+            v.mats = mats;
+            v.defs = defs;
+            var team = mats.Lit(Color.gray, 0.35f);
+            v.bodyRoot = new GameObject("Body Root").transform;
+            v.bodyRoot.SetParent(go.transform, false);
+            v.body = MapWorld.Primitive(PrimitiveType.Capsule, v.bodyRoot, Vector3.zero, new Vector3(0.5f, 0.55f, 0.36f), team).transform;
+            v.body.name = "Torso";
+            var band = MapWorld.Primitive(PrimitiveType.Cylinder, v.body, Vector3.zero, Vector3.one, mats.Lit(Color.white, 0.3f));
+            band.transform.localPosition = new Vector3(0, 0.25f, 0);
+            band.transform.localScale = new Vector3(1.05f, 0.08f, 1.08f);
+            v.bandRenderer = band.GetComponent<Renderer>();
+            v.FlagAnchor = new GameObject("Flag Anchor").transform;
+            v.FlagAnchor.SetParent(v.body, false);
+            v.FlagAnchor.localPosition = new Vector3(0, 0.5f, -0.6f);
+
+            v.Head = new GameObject("Head").transform;
+            v.Head.SetParent(go.transform, false);
+            var skull = MapWorld.Primitive(PrimitiveType.Cube, v.Head, Vector3.zero, new Vector3(0.24f, 0.24f, 0.27f), team);
+            skull.transform.localPosition = new Vector3(0, 0, -0.02f);
+            var visor = MapWorld.Primitive(PrimitiveType.Cube, v.Head, Vector3.zero, new Vector3(0.2f, 0.07f, 0.03f), mats.Unlit(new Color(1f, 0.85f, 0.45f)));
+            visor.transform.localPosition = new Vector3(0, 0.02f, 0.12f);
+
+            // Hands are unscaled transforms with a scaled child cube, so held weapons don't get sheared.
+            v.leftHand = new GameObject("Left Hand").transform;
+            v.leftHand.SetParent(go.transform, false);
+            var leftCube = MapWorld.Primitive(PrimitiveType.Cube, v.leftHand, Vector3.zero, new Vector3(0.08f, 0.05f, 0.11f), team);
+            v.RightHandT = new GameObject("Right Hand").transform;
+            v.RightHandT.SetParent(go.transform, false);
+            var rightCube = MapWorld.Primitive(PrimitiveType.Cube, v.RightHandT, Vector3.zero, new Vector3(0.08f, 0.05f, 0.11f), team);
+            v.teamRenderers = new[] { v.body.GetComponent<Renderer>(), skull.GetComponent<Renderer>(), leftCube.GetComponent<Renderer>(), rightCube.GetComponent<Renderer>() };
+
+            var tag = new GameObject("Name");
+            tag.transform.SetParent(go.transform, false);
+            v.nameTag = tag.AddComponent<TextMesh>();
+            v.nameTag.font = UIFactory.Font;
+            tag.GetComponent<MeshRenderer>().sharedMaterial = UIFactory.Font.material;
+            v.nameTag.anchor = TextAnchor.LowerCenter;
+            v.nameTag.alignment = TextAlignment.Center;
+            v.nameTag.fontSize = 48;
+            v.nameTag.characterSize = 0.022f;
+
+            v.healthBar = MapWorld.Primitive(PrimitiveType.Cube, go.transform, Vector3.zero, new Vector3(0.5f, 0.05f, 0.005f), mats.Unlit(new Color(0, 0, 0, 0.6f))).transform;
+            v.healthFill = MapWorld.Primitive(PrimitiveType.Cube, v.healthBar, Vector3.zero, Vector3.one, mats.Unlit(new Color(0.4f, 0.95f, 0.5f))).transform;
+            v.healthFill.localPosition = new Vector3(0, 0, -0.6f);
+
+            v.HitCapsule = go.AddComponent<CapsuleCollider>();
+            v.HitCapsule.isTrigger = true;
+            v.HitCapsule.radius = GameConstants.PlayerRadius;
+            go.layer = 2;
+            v.beam = fx.NewBeam(Color.white, 0.04f);
+            v.beam.transform.SetParent(go.transform, false);
+            return v;
+        }
+
+        public void SetInfo(PlayerInfoEntry info, Team localTeam)
+        {
+            displayName = info.Name;
+            var vr = info.Platform == ClientPlatform.PcVr || info.Platform == ClientPlatform.QuestStandalone;
+            var pitch = vr ? 35f : 0f;
+            if (!Mathf.Approximately(pitch, gripPitch)) { gripPitch = pitch; if (weapon != null) weapon.Root.transform.localRotation = Quaternion.Euler(gripPitch, 0, 0); }
+            var teamChanged = Team != info.Team;
+            Team = info.Team;
+            localTeammate = info.Team == localTeam;
+            nameTag.text = info.Name;
+            nameTag.color = Color.Lerp(MaterialLibrary.TeamColor(info.Team), Color.white, 0.35f);
+            if (teamChanged) ApplyColors();
+        }
+
+        private void ApplyColors()
+        {
+            var c = MaterialLibrary.TeamColor(Team);
+            foreach (var r in teamRenderers) r.material.color = c;
+            var cls = defs.Class(ClassIndex);
+            bandRenderer.material.color = cls != null ? MaterialLibrary.Hex(cls.Color) : Color.gray;
+            beam.startColor = beam.endColor = Color.Lerp(c, Color.white, 0.3f);
+        }
+
+        public void Push(float serverTime, SnapshotPlayer p)
+        {
+            Latest = p;
+            LastSeen = Time.realtimeSinceStartup;
+            if (buffer.Count > 0 && serverTime <= buffer[buffer.Count - 1].Time) return;
+            buffer.Add(new Sample { Time = serverTime, P = p });
+            if (buffer.Count > 40) buffer.RemoveAt(0);
+            if (p.ClassId != ClassIndex || p.ActiveSlot != Slot) SetLoadout(p.ClassId == Protocol.NoClass ? -1 : p.ClassId, p.ActiveSlot);
+            if (p.Team != Team) { Team = p.Team; ApplyColors(); }
+        }
+
+        public void ResetBuffer() => buffer.Clear();
+
+        private void SetLoadout(int cls, int slot)
+        {
+            ClassIndex = cls;
+            Slot = slot;
+            if (weapon != null) Destroy(weapon.Root);
+            weapon = null;
+            if (loop != null) { Destroy(loop.gameObject); loop = null; }
+            var def = defs.SlotWeapon(cls, slot);
+            if (def != null)
+            {
+                weapon = WeaponModels.Build(def.Model, MaterialLibrary.TeamColor(Team), mats, RightHandT);
+                weapon.Root.transform.localRotation = Quaternion.Euler(gripPitch, 0, 0);
+                if (def.Model == "minigun" || def.Model == "beam") loop = GameApp.I.Sounds.Loop(def.Model == "beam" ? "beam" : "spin", transform, 0.5f);
+            }
+            ApplyColors();
+        }
+
+        /// <summary>Interpolates to the given server time and updates visuals.</summary>
+        public void Render(float renderTime, Dictionary<byte, RemotePlayerView> others)
+        {
+            if (buffer.Count == 0) return;
+            SnapshotPlayer a = buffer[0].P, b = buffer[0].P;
+            float t = 0;
+            if (renderTime <= buffer[0].Time) a = b = buffer[0].P;
+            else if (renderTime >= buffer[buffer.Count - 1].Time)
+            {
+                // Short extrapolation (100 ms max) when packets are late.
+                a = b = buffer[buffer.Count - 1].P;
+                var ahead = Mathf.Min(0.1f, renderTime - buffer[buffer.Count - 1].Time);
+                var pose = a.Pose;
+                pose.Position = pose.Position + pose.Velocity * ahead;
+                a = Clone(a, pose);
+                b = a;
+            }
+            else
+            {
+                for (var i = 0; i < buffer.Count - 1; i++)
+                {
+                    if (renderTime >= buffer[i].Time && renderTime <= buffer[i + 1].Time)
+                    {
+                        a = buffer[i].P;
+                        b = buffer[i + 1].P;
+                        var span = buffer[i + 1].Time - buffer[i].Time;
+                        t = span > 1e-4f ? (renderTime - buffer[i].Time) / span : 1f;
+                        break;
+                    }
+                }
+                // Drop samples we no longer need.
+                while (buffer.Count > 2 && buffer[1].Time < renderTime - 0.25f) buffer.RemoveAt(0);
+            }
+            var p = PlayerPose.Lerp(a.Pose, b.Pose, t);
+            var latest = buffer[buffer.Count - 1].P;
+            Alive = latest.Alive;
+            HasFlag = latest.HasFlag;
+            var show = latest.Alive && Teams.IsPlaying(latest.Team);
+            if (gameObject.activeSelf != show) gameObject.SetActive(show);
+            if (!show) return;
+
+            var feet = p.Position.ToUnity();
+            transform.position = feet;
+            Head.position = feet + p.HeadPos.ToUnity();
+            Head.rotation = p.HeadRot.ToUnity();
+            var yaw = p.HeadRot.Yaw;
+            var headY = Mathf.Max(0.9f, p.HeadPos.y);
+            bodyRoot.position = feet + new Vector3(p.HeadPos.x * 0.7f, 0, p.HeadPos.z * 0.7f);
+            bodyRoot.rotation = Quaternion.Euler(0, yaw, 0);
+            body.localPosition = new Vector3(0, headY * 0.52f, 0);
+            body.localScale = new Vector3(0.5f, headY * 0.33f, 0.36f);
+            leftHand.position = feet + p.LeftPos.ToUnity();
+            leftHand.rotation = p.LeftRot.ToUnity();
+            RightHandT.position = feet + p.RightPos.ToUnity();
+            RightHandT.rotation = p.RightRot.ToUnity();
+            HitCapsule.center = new Vector3(p.HeadPos.x, headY * 0.5f, p.HeadPos.z);
+            HitCapsule.height = headY + 0.2f;
+
+            var cam = Camera.main;
+            nameTag.transform.position = Head.position + Vector3.up * 0.3f;
+            if (cam != null) nameTag.transform.rotation = Quaternion.LookRotation(nameTag.transform.position - cam.transform.position);
+            var maxHp = defs.Class(ClassIndex)?.Health ?? 150;
+            healthBar.gameObject.SetActive(localTeammate);
+            if (localTeammate)
+            {
+                healthBar.position = Head.position + Vector3.up * 0.26f;
+                healthBar.rotation = nameTag.transform.rotation;
+                var frac = Mathf.Clamp01(latest.Health / (float)maxHp);
+                healthFill.localScale = new Vector3(Mathf.Max(0.001f, frac), 1f, 1f);
+                healthFill.localPosition = new Vector3(-0.5f + frac * 0.5f, 0, -0.6f);
+            }
+
+            if (weapon?.Spinner != null)
+            {
+                spin = Mathf.MoveTowards(spin, latest.Firing ? 1500f : 0f, Time.deltaTime * 1500f);
+                weapon.Spinner.Rotate(0, 0, spin * Time.deltaTime, Space.Self);
+            }
+            var def = defs.SlotWeapon(ClassIndex, Slot);
+            var beaming = def != null && def.Kind == WeaponKind.Beam && latest.BeamTargetId != 0 && others.TryGetValue(latest.BeamTargetId, out var target) && target.gameObject.activeSelf;
+            beam.enabled = beaming;
+            if (beaming && weapon != null)
+            {
+                others.TryGetValue(latest.BeamTargetId, out var tgt);
+                Effects.SetBeam(beam, weapon.Muzzle.position, weapon.Muzzle.forward, tgt.transform.position + Vector3.up * 1.1f);
+            }
+            if (loop != null)
+            {
+                var on = def != null && (def.Kind == WeaponKind.Beam ? beaming : latest.Firing);
+                if (on && !loop.isPlaying) loop.Play();
+                else if (!on && loop.isPlaying) loop.Stop();
+            }
+        }
+
+        private static SnapshotPlayer Clone(SnapshotPlayer s, PlayerPose pose) => new SnapshotPlayer
+        {
+            Id = s.Id, Team = s.Team, Alive = s.Alive, HasFlag = s.HasFlag, Firing = s.Firing, Grounded = s.Grounded,
+            ClassId = s.ClassId, ActiveSlot = s.ActiveSlot, Health = s.Health, BeamTargetId = s.BeamTargetId, Pose = pose,
+        };
+
+        public string DisplayName => displayName;
+    }
+}

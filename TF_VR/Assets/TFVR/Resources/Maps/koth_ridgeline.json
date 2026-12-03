@@ -1,0 +1,2411 @@
+{
+ "format": "tfvr-map",
+ "version": 1,
+ "name": "koth_ridgeline",
+ "title": "Ridgeline",
+ "author": "TF_VR",
+ "description": "Symmetric King of the Hill. Take the raised point in the middle and hold it for 3 minutes. Watchtowers give the high ground; sheds on the left flank hide health and ammo.",
+ "mode": "koth",
+ "settings": {
+  "koth_timer": "180",
+  "koth_unlock": "30"
+ },
+ "environment": {
+  "skyTop": "#3f7fcf",
+  "skyHorizon": "#f1d9b0",
+  "ground": "#6e5c45",
+  "sunColor": "#fff0d4",
+  "sunIntensity": 1.3,
+  "sunPitch": 47,
+  "sunYaw": 215,
+  "ambient": "#8b98a8",
+  "fogColor": "#e3d6bf",
+  "fogDensity": 0.004
+ },
+ "materials": [],
+ "brushes": [
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    -0.5,
+    0.0
+   ],
+   "size": [
+    68.0,
+    1.0,
+    132.0
+   ],
+   "mat": "grass"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    0.01,
+    0.0
+   ],
+   "size": [
+    6.0,
+    0.02,
+    92.0
+   ],
+   "mat": "dirt",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -34.0,
+    5.0,
+    0.0
+   ],
+   "size": [
+    8.0,
+    10.0,
+    132.0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    34.0,
+    5.0,
+    0.0
+   ],
+   "size": [
+    8.0,
+    10.0,
+    132.0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    0.5,
+    0.0
+   ],
+   "size": [
+    10.0,
+    1.0,
+    10.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    1.015,
+    0.0
+   ],
+   "size": [
+    10.0,
+    0.03,
+    10.0
+   ],
+   "mat": "hazard",
+   "solid": false
+  },
+  {
+   "shape": "wedge",
+   "pos": [
+    -6.5,
+    0.5,
+    0.0
+   ],
+   "size": [
+    4.4,
+    1.0,
+    3.0
+   ],
+   "rot": [
+    0,
+    90,
+    0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "wedge",
+   "pos": [
+    6.5,
+    0.5,
+    0.0
+   ],
+   "size": [
+    4.4,
+    1.0,
+    3.0
+   ],
+   "rot": [
+    0,
+    270,
+    0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -7.5,
+    2.25,
+    -7.5
+   ],
+   "size": [
+    1.0,
+    4.5,
+    1.0
+   ],
+   "mat": "concrete_dark",
+   "sides": 10
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -7.5,
+    2.25,
+    7.5
+   ],
+   "size": [
+    1.0,
+    4.5,
+    1.0
+   ],
+   "mat": "concrete_dark",
+   "sides": 10
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    7.5,
+    2.25,
+    -7.5
+   ],
+   "size": [
+    1.0,
+    4.5,
+    1.0
+   ],
+   "mat": "concrete_dark",
+   "sides": 10
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    7.5,
+    2.25,
+    7.5
+   ],
+   "size": [
+    1.0,
+    4.5,
+    1.0
+   ],
+   "mat": "concrete_dark",
+   "sides": 10
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -16.0,
+    3.2,
+    0.0
+   ],
+   "size": [
+    6.0,
+    0.4,
+    6.0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -18.6,
+    1.5,
+    -2.6
+   ],
+   "size": [
+    0.45,
+    3.0,
+    0.45
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -18.6,
+    1.5,
+    2.6
+   ],
+   "size": [
+    0.45,
+    3.0,
+    0.45
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -13.4,
+    1.5,
+    -2.6
+   ],
+   "size": [
+    0.45,
+    3.0,
+    0.45
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -13.4,
+    1.5,
+    2.6
+   ],
+   "size": [
+    0.45,
+    3.0,
+    0.45
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -18.9,
+    3.9,
+    0.0
+   ],
+   "size": [
+    0.2,
+    1.0,
+    6.0
+   ],
+   "mat": "wood_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -16.0,
+    6.0,
+    0.0
+   ],
+   "size": [
+    6.6,
+    0.25,
+    6.6
+   ],
+   "mat": "roof"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -19.1,
+    4.65,
+    -3.1
+   ],
+   "size": [
+    0.2,
+    2.5,
+    0.2
+   ],
+   "mat": "wood_dark",
+   "sides": 6
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -19.1,
+    4.65,
+    3.1
+   ],
+   "size": [
+    0.2,
+    2.5,
+    0.2
+   ],
+   "mat": "wood_dark",
+   "sides": 6
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -12.9,
+    4.65,
+    -3.1
+   ],
+   "size": [
+    0.2,
+    2.5,
+    0.2
+   ],
+   "mat": "wood_dark",
+   "sides": 6
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -12.9,
+    4.65,
+    3.1
+   ],
+   "size": [
+    0.2,
+    2.5,
+    0.2
+   ],
+   "mat": "wood_dark",
+   "sides": 6
+  },
+  {
+   "shape": "box",
+   "pos": [
+    16.0,
+    3.2,
+    0.0
+   ],
+   "size": [
+    6.0,
+    0.4,
+    6.0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    13.4,
+    1.5,
+    -2.6
+   ],
+   "size": [
+    0.45,
+    3.0,
+    0.45
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    13.4,
+    1.5,
+    2.6
+   ],
+   "size": [
+    0.45,
+    3.0,
+    0.45
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    18.6,
+    1.5,
+    -2.6
+   ],
+   "size": [
+    0.45,
+    3.0,
+    0.45
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    18.6,
+    1.5,
+    2.6
+   ],
+   "size": [
+    0.45,
+    3.0,
+    0.45
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    18.9,
+    3.9,
+    0.0
+   ],
+   "size": [
+    0.2,
+    1.0,
+    6.0
+   ],
+   "mat": "wood_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    16.0,
+    6.0,
+    0.0
+   ],
+   "size": [
+    6.6,
+    0.25,
+    6.6
+   ],
+   "mat": "roof"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    12.9,
+    4.65,
+    -3.1
+   ],
+   "size": [
+    0.2,
+    2.5,
+    0.2
+   ],
+   "mat": "wood_dark",
+   "sides": 6
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    12.9,
+    4.65,
+    3.1
+   ],
+   "size": [
+    0.2,
+    2.5,
+    0.2
+   ],
+   "mat": "wood_dark",
+   "sides": 6
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    19.1,
+    4.65,
+    -3.1
+   ],
+   "size": [
+    0.2,
+    2.5,
+    0.2
+   ],
+   "mat": "wood_dark",
+   "sides": 6
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    19.1,
+    4.65,
+    3.1
+   ],
+   "size": [
+    0.2,
+    2.5,
+    0.2
+   ],
+   "mat": "wood_dark",
+   "sides": 6
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    5.0,
+    -67.0
+   ],
+   "size": [
+    76.0,
+    10.0,
+    6.0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    0.025,
+    -53.5
+   ],
+   "size": [
+    17.0,
+    0.05,
+    12.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.25,
+    -59.75
+   ],
+   "size": [
+    18.0,
+    4.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -7.4,
+    2.25,
+    -47.25
+   ],
+   "size": [
+    3.2,
+    4.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.5,
+    3.75,
+    -47.25
+   ],
+   "size": [
+    2.6,
+    1.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.25,
+    -47.25
+   ],
+   "size": [
+    6.4,
+    4.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    4.5,
+    3.75,
+    -47.25
+   ],
+   "size": [
+    2.6,
+    1.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    7.4,
+    2.25,
+    -47.25
+   ],
+   "size": [
+    3.2,
+    4.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -8.75,
+    2.25,
+    -53.5
+   ],
+   "size": [
+    0.5,
+    4.5,
+    12.0
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    8.75,
+    2.25,
+    -53.5
+   ],
+   "size": [
+    0.5,
+    4.5,
+    12.0
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    4.75,
+    -53.5
+   ],
+   "size": [
+    18.0,
+    0.5,
+    13.0
+   ],
+   "mat": "red_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    3.9,
+    -46.94
+   ],
+   "size": [
+    18.0,
+    0.6,
+    0.12
+   ],
+   "mat": "red_trim",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.5,
+    1.5,
+    -47.25
+   ],
+   "size": [
+    2.6,
+    3.0,
+    0.5
+   ],
+   "mat": "forcefield_red",
+   "blocks": "blue"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    4.5,
+    1.5,
+    -47.25
+   ],
+   "size": [
+    2.6,
+    3.0,
+    0.5
+   ],
+   "mat": "forcefield_red",
+   "blocks": "blue"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    1.15,
+    -59.2
+   ],
+   "size": [
+    2.8,
+    2.3,
+    0.6
+   ],
+   "mat": "metal_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.375,
+    -59.2
+   ],
+   "size": [
+    2.8,
+    0.15,
+    0.6
+   ],
+   "mat": "red_trim"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -7.5,
+    2.0,
+    -44.0
+   ],
+   "size": [
+    0.22,
+    4.0,
+    0.22
+   ],
+   "mat": "metal_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -7.5,
+    4.1,
+    -44.0
+   ],
+   "size": [
+    0.6,
+    0.2,
+    0.6
+   ],
+   "mat": "glow",
+   "solid": false
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    7.5,
+    2.0,
+    -44.0
+   ],
+   "size": [
+    0.22,
+    4.0,
+    0.22
+   ],
+   "mat": "metal_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    7.5,
+    4.1,
+    -44.0
+   ],
+   "size": [
+    0.6,
+    0.2,
+    0.6
+   ],
+   "mat": "glow",
+   "solid": false
+  },
+  {
+   "shape": "wedge",
+   "pos": [
+    0.0,
+    0.5,
+    -6.5
+   ],
+   "size": [
+    4.4,
+    1.0,
+    3.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    -16.0,
+    1.5,
+    -6.0
+   ],
+   "size": [
+    3.0,
+    3.0,
+    6.0
+   ],
+   "mat": "wood",
+   "steps": 12
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    16.0,
+    1.5,
+    -6.0
+   ],
+   "size": [
+    3.0,
+    3.0,
+    6.0
+   ],
+   "mat": "wood",
+   "steps": 12
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -19.5,
+    1.6,
+    -33.8
+   ],
+   "size": [
+    11.0,
+    3.2,
+    0.4
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -19.5,
+    1.6,
+    -25.2
+   ],
+   "size": [
+    11.0,
+    3.2,
+    0.4
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -24.8,
+    1.6,
+    -29.5
+   ],
+   "size": [
+    0.4,
+    3.2,
+    8.2
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -19.5,
+    3.35,
+    -29.5
+   ],
+   "size": [
+    11.6,
+    0.3,
+    9.6
+   ],
+   "mat": "roof"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    17.0,
+    2.4,
+    -29.0
+   ],
+   "size": [
+    10.0,
+    0.4,
+    14.0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    21.9,
+    3.1,
+    -29.0
+   ],
+   "size": [
+    0.2,
+    1.0,
+    14.0
+   ],
+   "mat": "wood_dark"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    12.4,
+    1.1,
+    -35.6
+   ],
+   "size": [
+    0.4,
+    2.2,
+    0.4
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    12.4,
+    1.1,
+    -29.0
+   ],
+   "size": [
+    0.4,
+    2.2,
+    0.4
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    12.4,
+    1.1,
+    -22.4
+   ],
+   "size": [
+    0.4,
+    2.2,
+    0.4
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    21.6,
+    1.1,
+    -35.6
+   ],
+   "size": [
+    0.4,
+    2.2,
+    0.4
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    21.6,
+    1.1,
+    -29.0
+   ],
+   "size": [
+    0.4,
+    2.2,
+    0.4
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    21.6,
+    1.1,
+    -22.4
+   ],
+   "size": [
+    0.4,
+    2.2,
+    0.4
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    15.5,
+    1.3,
+    -39.0
+   ],
+   "size": [
+    3.0,
+    2.6,
+    6.0
+   ],
+   "mat": "wood",
+   "steps": 10
+  },
+  {
+   "shape": "wedge",
+   "pos": [
+    14.0,
+    1.3,
+    -18.75
+   ],
+   "size": [
+    4.0,
+    2.6,
+    6.5
+   ],
+   "rot": [
+    0,
+    180,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -5.25,
+    0.6,
+    -14.7
+   ],
+   "size": [
+    5.5,
+    1.2,
+    0.6
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    5.25,
+    0.6,
+    -14.7
+   ],
+   "size": [
+    5.5,
+    1.2,
+    0.6
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -6.0,
+    0.6,
+    -24.0
+   ],
+   "size": [
+    1.2,
+    1.2,
+    1.2
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.7,
+    0.6,
+    -24.4
+   ],
+   "size": [
+    1.2,
+    1.2,
+    1.2
+   ],
+   "rot": [
+    0,
+    15.0,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -5.4,
+    1.8,
+    -24.1
+   ],
+   "size": [
+    1.2,
+    1.2,
+    1.2
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    6.0,
+    0.75,
+    -30.0
+   ],
+   "size": [
+    2.5,
+    1.5,
+    1.5
+   ],
+   "mat": "metal"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    6.0,
+    1.6,
+    -30.0
+   ],
+   "size": [
+    1.6,
+    0.2,
+    1.0
+   ],
+   "mat": "hazard",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -11.0,
+    0.7,
+    -12.0
+   ],
+   "size": [
+    1.4,
+    1.4,
+    1.4
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    10.5,
+    0.6,
+    -11.5
+   ],
+   "size": [
+    1.2,
+    1.2,
+    1.2
+   ],
+   "rot": [
+    0,
+    30.0,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    25.0,
+    0.8,
+    -40.0
+   ],
+   "size": [
+    1.6,
+    1.6,
+    1.6
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -26.5,
+    0.8,
+    -44.0
+   ],
+   "size": [
+    1.6,
+    1.6,
+    1.6
+   ],
+   "rot": [
+    0,
+    10.0,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    5.0,
+    67.0
+   ],
+   "size": [
+    76.0,
+    10.0,
+    6.0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    0.025,
+    53.5
+   ],
+   "size": [
+    17.0,
+    0.05,
+    12.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -7.4,
+    2.25,
+    47.25
+   ],
+   "size": [
+    3.2,
+    4.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.5,
+    3.75,
+    47.25
+   ],
+   "size": [
+    2.6,
+    1.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.25,
+    47.25
+   ],
+   "size": [
+    6.4,
+    4.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    4.5,
+    3.75,
+    47.25
+   ],
+   "size": [
+    2.6,
+    1.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    7.4,
+    2.25,
+    47.25
+   ],
+   "size": [
+    3.2,
+    4.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.25,
+    59.75
+   ],
+   "size": [
+    18.0,
+    4.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -8.75,
+    2.25,
+    53.5
+   ],
+   "size": [
+    0.5,
+    4.5,
+    12.0
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    8.75,
+    2.25,
+    53.5
+   ],
+   "size": [
+    0.5,
+    4.5,
+    12.0
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    4.75,
+    53.5
+   ],
+   "size": [
+    18.0,
+    0.5,
+    13.0
+   ],
+   "mat": "blue_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    3.9,
+    46.94
+   ],
+   "size": [
+    18.0,
+    0.6,
+    0.12
+   ],
+   "mat": "blue_trim",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.5,
+    1.5,
+    47.25
+   ],
+   "size": [
+    2.6,
+    3.0,
+    0.5
+   ],
+   "mat": "forcefield_blue",
+   "blocks": "red"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    4.5,
+    1.5,
+    47.25
+   ],
+   "size": [
+    2.6,
+    3.0,
+    0.5
+   ],
+   "mat": "forcefield_blue",
+   "blocks": "red"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    1.15,
+    59.2
+   ],
+   "size": [
+    2.8,
+    2.3,
+    0.6
+   ],
+   "mat": "metal_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.375,
+    59.2
+   ],
+   "size": [
+    2.8,
+    0.15,
+    0.6
+   ],
+   "mat": "blue_trim"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -7.5,
+    2.0,
+    44.0
+   ],
+   "size": [
+    0.22,
+    4.0,
+    0.22
+   ],
+   "mat": "metal_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -7.5,
+    4.1,
+    44.0
+   ],
+   "size": [
+    0.6,
+    0.2,
+    0.6
+   ],
+   "mat": "glow",
+   "solid": false
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    7.5,
+    2.0,
+    44.0
+   ],
+   "size": [
+    0.22,
+    4.0,
+    0.22
+   ],
+   "mat": "metal_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    7.5,
+    4.1,
+    44.0
+   ],
+   "size": [
+    0.6,
+    0.2,
+    0.6
+   ],
+   "mat": "glow",
+   "solid": false
+  },
+  {
+   "shape": "wedge",
+   "pos": [
+    0.0,
+    0.5,
+    6.5
+   ],
+   "size": [
+    4.4,
+    1.0,
+    3.0
+   ],
+   "rot": [
+    0,
+    180,
+    0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    -16.0,
+    1.5,
+    6.0
+   ],
+   "size": [
+    3.0,
+    3.0,
+    6.0
+   ],
+   "rot": [
+    0,
+    180,
+    0
+   ],
+   "mat": "wood",
+   "steps": 12
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    16.0,
+    1.5,
+    6.0
+   ],
+   "size": [
+    3.0,
+    3.0,
+    6.0
+   ],
+   "rot": [
+    0,
+    180,
+    0
+   ],
+   "mat": "wood",
+   "steps": 12
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -19.5,
+    1.6,
+    25.2
+   ],
+   "size": [
+    11.0,
+    3.2,
+    0.4
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -19.5,
+    1.6,
+    33.8
+   ],
+   "size": [
+    11.0,
+    3.2,
+    0.4
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -24.8,
+    1.6,
+    29.5
+   ],
+   "size": [
+    0.4,
+    3.2,
+    8.2
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -19.5,
+    3.35,
+    29.5
+   ],
+   "size": [
+    11.6,
+    0.3,
+    9.6
+   ],
+   "mat": "roof"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    17.0,
+    2.4,
+    29.0
+   ],
+   "size": [
+    10.0,
+    0.4,
+    14.0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    21.9,
+    3.1,
+    29.0
+   ],
+   "size": [
+    0.2,
+    1.0,
+    14.0
+   ],
+   "mat": "wood_dark"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    12.4,
+    1.1,
+    35.6
+   ],
+   "size": [
+    0.4,
+    2.2,
+    0.4
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    12.4,
+    1.1,
+    29.0
+   ],
+   "size": [
+    0.4,
+    2.2,
+    0.4
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    12.4,
+    1.1,
+    22.4
+   ],
+   "size": [
+    0.4,
+    2.2,
+    0.4
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    21.6,
+    1.1,
+    35.6
+   ],
+   "size": [
+    0.4,
+    2.2,
+    0.4
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    21.6,
+    1.1,
+    29.0
+   ],
+   "size": [
+    0.4,
+    2.2,
+    0.4
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    21.6,
+    1.1,
+    22.4
+   ],
+   "size": [
+    0.4,
+    2.2,
+    0.4
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    15.5,
+    1.3,
+    39.0
+   ],
+   "size": [
+    3.0,
+    2.6,
+    6.0
+   ],
+   "rot": [
+    0,
+    180,
+    0
+   ],
+   "mat": "wood",
+   "steps": 10
+  },
+  {
+   "shape": "wedge",
+   "pos": [
+    14.0,
+    1.3,
+    18.75
+   ],
+   "size": [
+    4.0,
+    2.6,
+    6.5
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -5.25,
+    0.6,
+    14.7
+   ],
+   "size": [
+    5.5,
+    1.2,
+    0.6
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    5.25,
+    0.6,
+    14.7
+   ],
+   "size": [
+    5.5,
+    1.2,
+    0.6
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -6.0,
+    0.6,
+    24.0
+   ],
+   "size": [
+    1.2,
+    1.2,
+    1.2
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.7,
+    0.6,
+    24.4
+   ],
+   "size": [
+    1.2,
+    1.2,
+    1.2
+   ],
+   "rot": [
+    0,
+    165.0,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -5.4,
+    1.8,
+    24.1
+   ],
+   "size": [
+    1.2,
+    1.2,
+    1.2
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    6.0,
+    0.75,
+    30.0
+   ],
+   "size": [
+    2.5,
+    1.5,
+    1.5
+   ],
+   "mat": "metal"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    6.0,
+    1.6,
+    30.0
+   ],
+   "size": [
+    1.6,
+    0.2,
+    1.0
+   ],
+   "mat": "hazard",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -11.0,
+    0.7,
+    12.0
+   ],
+   "size": [
+    1.4,
+    1.4,
+    1.4
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    10.5,
+    0.6,
+    11.5
+   ],
+   "size": [
+    1.2,
+    1.2,
+    1.2
+   ],
+   "rot": [
+    0,
+    150.0,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    25.0,
+    0.8,
+    40.0
+   ],
+   "size": [
+    1.6,
+    1.6,
+    1.6
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -26.5,
+    0.8,
+    44.0
+   ],
+   "size": [
+    1.6,
+    1.6,
+    1.6
+   ],
+   "rot": [
+    0,
+    170.0,
+    0
+   ],
+   "mat": "wood"
+  }
+ ],
+ "entities": [
+  {
+   "type": "control_point",
+   "pos": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "size": [
+    8.0,
+    3.0,
+    8.0
+   ],
+   "props": {
+    "name": "the Ridge",
+    "index": "0"
+   }
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -6.0,
+    0.05,
+    -54.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -6.0,
+    0.05,
+    -50.5
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -2.0,
+    0.05,
+    -54.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -2.0,
+    0.05,
+    -50.5
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    2.0,
+    0.05,
+    -54.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    2.0,
+    0.05,
+    -50.5
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    6.0,
+    0.05,
+    -54.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    6.0,
+    0.05,
+    -50.5
+   ]
+  },
+  {
+   "type": "resupply",
+   "team": "red",
+   "pos": [
+    0.0,
+    0.05,
+    -58.2
+   ],
+   "size": [
+    3.0,
+    2.6,
+    2.2
+   ]
+  },
+  {
+   "type": "spawn_room",
+   "team": "red",
+   "pos": [
+    0.0,
+    0.0,
+    -53.5
+   ],
+   "size": [
+    17.0,
+    4.5,
+    12.0
+   ]
+  },
+  {
+   "type": "light",
+   "pos": [
+    0.0,
+    3.9,
+    -53.5
+   ],
+   "props": {
+    "color": "#ffe2b8",
+    "range": "12",
+    "intensity": "1.2"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    -7.5,
+    3.8,
+    -44.0
+   ],
+   "props": {
+    "color": "#ffd49a",
+    "range": "11",
+    "intensity": "1.4"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    7.5,
+    3.8,
+    -44.0
+   ],
+   "props": {
+    "color": "#ffd49a",
+    "range": "11",
+    "intensity": "1.4"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    -21.5,
+    0.0,
+    -29.5
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    -17.5,
+    0.0,
+    -29.5
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    -19.5,
+    2.8,
+    -29.5
+   ],
+   "props": {
+    "color": "#ffdcae",
+    "range": "8",
+    "intensity": "1.0"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    20.0,
+    2.6,
+    -24.0
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    -12.0,
+    0.0,
+    -8.5
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    12.0,
+    0.0,
+    -8.5
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -6.0,
+    0.05,
+    54.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -6.0,
+    0.05,
+    50.5
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -2.0,
+    0.05,
+    54.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -2.0,
+    0.05,
+    50.5
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    2.0,
+    0.05,
+    54.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    2.0,
+    0.05,
+    50.5
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    6.0,
+    0.05,
+    54.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    6.0,
+    0.05,
+    50.5
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "resupply",
+   "team": "blue",
+   "pos": [
+    0.0,
+    0.05,
+    58.2
+   ],
+   "yaw": 180.0,
+   "size": [
+    3.0,
+    2.6,
+    2.2
+   ]
+  },
+  {
+   "type": "spawn_room",
+   "team": "blue",
+   "pos": [
+    0.0,
+    0.0,
+    53.5
+   ],
+   "size": [
+    17.0,
+    4.5,
+    12.0
+   ]
+  },
+  {
+   "type": "light",
+   "pos": [
+    0.0,
+    3.9,
+    53.5
+   ],
+   "props": {
+    "color": "#ffe2b8",
+    "range": "12",
+    "intensity": "1.2"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    -7.5,
+    3.8,
+    44.0
+   ],
+   "props": {
+    "color": "#ffd49a",
+    "range": "11",
+    "intensity": "1.4"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    7.5,
+    3.8,
+    44.0
+   ],
+   "props": {
+    "color": "#ffd49a",
+    "range": "11",
+    "intensity": "1.4"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    -21.5,
+    0.0,
+    29.5
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    -17.5,
+    0.0,
+    29.5
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    -19.5,
+    2.8,
+    29.5
+   ],
+   "props": {
+    "color": "#ffdcae",
+    "range": "8",
+    "intensity": "1.0"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    20.0,
+    2.6,
+    24.0
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    -12.0,
+    0.0,
+    8.5
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    12.0,
+    0.0,
+    8.5
+   ],
+   "props": {
+    "size": "small"
+   }
+  }
+ ]
+}

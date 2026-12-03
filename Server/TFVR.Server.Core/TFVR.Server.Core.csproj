@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The authoritative game server (rules, combat, networking, RCON, queries, bots, plugin API).
+    Source lives in the Unity project (TF_VR/Assets/TFVR/ServerCore): the same code runs here as the dedicated
+    server and inside the game as a listen server ("Create Server").
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>TFVR.Server</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../TF_VR/Assets/TFVR/ServerCore/**/*.cs" />
+    <ProjectReference Include="../TFVR.Shared/TFVR.Shared.csproj" />
+  </ItemGroup>
+</Project>

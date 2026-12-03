@@ -1,4 +1,6 @@
 ﻿<Solution>
-  <Project Path="Assembly-CSharp-Editor.csproj" />
-  <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="TFVR.Shared.csproj" />
+  <Project Path="TFVR.Server.Core.csproj" />
+  <Project Path="TFVR.Runtime.csproj" />
+  <Project Path="TFVR.Editor.csproj" />
 </Solution>

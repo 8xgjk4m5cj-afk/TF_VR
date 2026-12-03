@@ -1,0 +1,265 @@
+// Data-driven classes and weapons. The server loads cfg/gamedefs.json (admins can tune or add
+// content without rebuilding the game) and sends the definitions to every client on connect.
+// The roster is an original take on the class-based team shooter archetypes.
+using System;
+using System.Collections.Generic;
+
+namespace TFVR.Shared.Game
+{
+    public enum WeaponKind { Hitscan, Projectile, Beam, Melee }
+
+    public sealed class WeaponDef
+    {
+        public string Id = "weapon";
+        public string Name = "Weapon";
+        public WeaponKind Kind = WeaponKind.Hitscan;
+        /// <summary>Client visual key: scattergun, pistol, shotgun, rocket, minigun, beam, syringe, grenade, rifle, smg, melee.</summary>
+        public string Model = "pistol";
+        public float Damage = 10;
+        public int Pellets = 1;
+        public float Spread;              // cone half-angle, degrees
+        public float FireInterval = 0.5f;
+        public bool Automatic;
+        public int ClipSize = 6;
+        public int MaxReserve = 32;       // 0 with ReloadTime 0 = fires straight from the clip, never reloads
+        public float ReloadTime = 1.5f;
+        public float Range = 60;
+        public float FalloffStart = 15, FalloffEnd = 40, FalloffMin = 0.5f;
+        public float ProjectileSpeed = 20;
+        public float ProjectileGravity;   // multiplier of world gravity
+        public float ProjectileRadius = 0.1f;
+        public float SplashRadius;
+        public float SelfDamageScale = 0.6f;
+        public float Knockback;           // m/s at the centre of an explosion
+        public float Fuse;                // seconds; 0 = explode on contact
+        public bool Bounce;
+        public float HeadshotMultiplier = 1;
+        public float ChargeTime;          // seconds of not firing to reach full charge
+        public float ChargeMultiplier = 1;// damage multiplier at full charge
+        public float HealRate;            // beam: hp per second
+        public float OverhealMax = 1.5f;  // beam: multiple of max health
+        public float SpinUp;              // seconds before an automatic weapon starts firing
+        public float FiringMoveScale = 1; // movement speed multiplier while firing
+
+        public bool UsesAmmo => Kind != WeaponKind.Melee && Kind != WeaponKind.Beam;
+        public bool Reloads => UsesAmmo && ReloadTime > 0 && MaxReserve > 0;
+
+        public float FalloffMultiplier(float distance)
+        {
+            if (distance <= FalloffStart || FalloffEnd <= FalloffStart) return 1f;
+            var t = MathUtil.InverseLerp(FalloffStart, FalloffEnd, distance);
+            return MathUtil.Lerp(1f, FalloffMin, t);
+        }
+
+        public static WeaponKind ParseKind(string s)
+        {
+            switch ((s ?? "").Trim().ToLowerInvariant())
+            {
+                case "projectile": return WeaponKind.Projectile;
+                case "beam": return WeaponKind.Beam;
+                case "melee": return WeaponKind.Melee;
+                default: return WeaponKind.Hitscan;
+            }
+        }
+
+        public JsonValue ToJson() => JsonValue.NewObject()
+            .Set("id", Id).Set("name", Name).Set("kind", Kind.ToString().ToLowerInvariant()).Set("model", Model)
+            .Set("damage", Damage).Set("pellets", Pellets).Set("spread", Spread).Set("fireInterval", FireInterval)
+            .Set("automatic", Automatic).Set("clipSize", ClipSize).Set("maxReserve", MaxReserve).Set("reloadTime", ReloadTime)
+            .Set("range", Range).Set("falloffStart", FalloffStart).Set("falloffEnd", FalloffEnd).Set("falloffMin", FalloffMin)
+            .Set("projectileSpeed", ProjectileSpeed).Set("projectileGravity", ProjectileGravity).Set("projectileRadius", ProjectileRadius)
+            .Set("splashRadius", SplashRadius).Set("selfDamageScale", SelfDamageScale).Set("knockback", Knockback)
+            .Set("fuse", Fuse).Set("bounce", Bounce).Set("headshotMultiplier", HeadshotMultiplier)
+            .Set("chargeTime", ChargeTime).Set("chargeMultiplier", ChargeMultiplier)
+            .Set("healRate", HealRate).Set("overhealMax", OverhealMax).Set("spinUp", SpinUp).Set("firingMoveScale", FiringMoveScale);
+
+        public static WeaponDef FromJson(JsonValue j, WeaponDef d = null)
+        {
+            d ??= new WeaponDef();
+            return new WeaponDef
+            {
+                Id = j["id"].AsString(d.Id), Name = j["name"].AsString(d.Name), Kind = j.Has("kind") ? ParseKind(j["kind"].AsString()) : d.Kind,
+                Model = j["model"].AsString(d.Model), Damage = j["damage"].AsFloat(d.Damage), Pellets = Math.Max(1, j["pellets"].AsInt(d.Pellets)),
+                Spread = j["spread"].AsFloat(d.Spread), FireInterval = Math.Max(0.02f, j["fireInterval"].AsFloat(d.FireInterval)),
+                Automatic = j["automatic"].AsBool(d.Automatic), ClipSize = Math.Max(0, j["clipSize"].AsInt(d.ClipSize)),
+                MaxReserve = Math.Max(0, j["maxReserve"].AsInt(d.MaxReserve)), ReloadTime = Math.Max(0, j["reloadTime"].AsFloat(d.ReloadTime)),
+                Range = j["range"].AsFloat(d.Range), FalloffStart = j["falloffStart"].AsFloat(d.FalloffStart), FalloffEnd = j["falloffEnd"].AsFloat(d.FalloffEnd),
+                FalloffMin = j["falloffMin"].AsFloat(d.FalloffMin), ProjectileSpeed = j["projectileSpeed"].AsFloat(d.ProjectileSpeed),
+                ProjectileGravity = j["projectileGravity"].AsFloat(d.ProjectileGravity), ProjectileRadius = j["projectileRadius"].AsFloat(d.ProjectileRadius),
+                SplashRadius = j["splashRadius"].AsFloat(d.SplashRadius), SelfDamageScale = j["selfDamageScale"].AsFloat(d.SelfDamageScale),
+                Knockback = j["knockback"].AsFloat(d.Knockback), Fuse = j["fuse"].AsFloat(d.Fuse), Bounce = j["bounce"].AsBool(d.Bounce),
+                HeadshotMultiplier = j["headshotMultiplier"].AsFloat(d.HeadshotMultiplier), ChargeTime = j["chargeTime"].AsFloat(d.ChargeTime),
+                ChargeMultiplier = j["chargeMultiplier"].AsFloat(d.ChargeMultiplier), HealRate = j["healRate"].AsFloat(d.HealRate),
+                OverhealMax = j["overhealMax"].AsFloat(d.OverhealMax), SpinUp = j["spinUp"].AsFloat(d.SpinUp),
+                FiringMoveScale = j["firingMoveScale"].AsFloat(d.FiringMoveScale),
+            };
+        }
+    }
+
+    public sealed class ClassDef
+    {
+        public string Id = "class";
+        public string Name = "Class";
+        public string Description = "";
+        public int Health = 150;
+        public float Speed = 3.5f;
+        public int Jumps = 1;
+        public float JumpHeight = 1.1f;
+        public float Regen;
+        public string Color = "#cccccc";
+        public List<string> Weapons = new List<string>();
+
+        public JsonValue ToJson()
+        {
+            var weapons = JsonValue.NewArray();
+            foreach (var w in Weapons) weapons.Add(JsonValue.From(w));
+            return JsonValue.NewObject()
+                .Set("id", Id).Set("name", Name).Set("description", Description).Set("health", Health).Set("speed", Speed)
+                .Set("jumps", Jumps).Set("jumpHeight", JumpHeight).Set("regen", Regen).Set("color", Color).Set("weapons", weapons);
+        }
+
+        public static ClassDef FromJson(JsonValue j) => new ClassDef
+        {
+            Id = j["id"].AsString("class"), Name = j["name"].AsString("Class"), Description = j["description"].AsString(),
+            Health = Math.Max(1, j["health"].AsInt(150)), Speed = MathUtil.Clamp(j["speed"].AsFloat(3.5f), 0.5f, 12f),
+            Jumps = MathUtil.Clamp(j["jumps"].AsInt(1), 0, 4), JumpHeight = MathUtil.Clamp(j["jumpHeight"].AsFloat(1.1f), 0f, 5f),
+            Regen = j["regen"].AsFloat(0), Color = j["color"].AsString("#cccccc"), Weapons = j["weapons"].AsStringList(),
+        };
+    }
+
+    public sealed class GameDefs
+    {
+        public List<ClassDef> Classes = new List<ClassDef>();
+        public List<WeaponDef> Weapons = new List<WeaponDef>();
+        private Dictionary<string, int> weaponIndex;
+
+        public int WeaponIndexOf(string id)
+        {
+            if (weaponIndex == null)
+            {
+                weaponIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                for (var i = 0; i < Weapons.Count; i++) weaponIndex[Weapons[i].Id] = i;
+            }
+            return id != null && weaponIndex.TryGetValue(id, out var idx) ? idx : -1;
+        }
+
+        public WeaponDef Weapon(int index) => index >= 0 && index < Weapons.Count ? Weapons[index] : null;
+        public ClassDef Class(int index) => index >= 0 && index < Classes.Count ? Classes[index] : null;
+
+        public int ClassIndexOf(string id)
+        {
+            for (var i = 0; i < Classes.Count; i++)
+                if (string.Equals(Classes[i].Id, id, StringComparison.OrdinalIgnoreCase) || string.Equals(Classes[i].Name, id, StringComparison.OrdinalIgnoreCase))
+                    return i;
+            return -1;
+        }
+
+        /// <summary>Weapon definition in a class loadout slot (0 primary, 1 secondary, 2 melee).</summary>
+        public WeaponDef SlotWeapon(int classIndex, int slot)
+        {
+            var c = Class(classIndex);
+            if (c == null || slot < 0 || slot >= c.Weapons.Count) return null;
+            return Weapon(WeaponIndexOf(c.Weapons[slot]));
+        }
+
+        public int SlotWeaponIndex(int classIndex, int slot)
+        {
+            var c = Class(classIndex);
+            if (c == null || slot < 0 || slot >= c.Weapons.Count) return -1;
+            return WeaponIndexOf(c.Weapons[slot]);
+        }
+
+        public string ToJson(bool pretty = true)
+        {
+            var root = JsonValue.NewObject();
+            var classes = JsonValue.NewArray();
+            foreach (var c in Classes) classes.Add(c.ToJson());
+            var weapons = JsonValue.NewArray();
+            foreach (var w in Weapons) weapons.Add(w.ToJson());
+            root.Set("classes", classes).Set("weapons", weapons);
+            return root.ToJson(pretty);
+        }
+
+        /// <summary>Parses definitions. Weapons missing from the file inherit the built-in defaults by id.</summary>
+        public static GameDefs FromJson(string json)
+        {
+            var root = JsonValue.Parse(json);
+            var defaults = CreateDefault();
+            var defs = new GameDefs();
+            foreach (var w in root["weapons"].Items)
+            {
+                var id = w["id"].AsString();
+                var baseDef = defaults.Weapon(defaults.WeaponIndexOf(id));
+                defs.Weapons.Add(WeaponDef.FromJson(w, baseDef));
+            }
+            foreach (var c in root["classes"].Items) defs.Classes.Add(ClassDef.FromJson(c));
+            if (defs.Classes.Count == 0) defs.Classes = defaults.Classes;
+            if (defs.Weapons.Count == 0) defs.Weapons = defaults.Weapons;
+            defs.Validate();
+            return defs;
+        }
+
+        /// <summary>Drops loadout entries that reference unknown weapons and caps loadouts at three slots.</summary>
+        public void Validate()
+        {
+            weaponIndex = null;
+            foreach (var c in Classes)
+            {
+                c.Weapons.RemoveAll(w => WeaponIndexOf(w) < 0);
+                if (c.Weapons.Count > 3) c.Weapons.RemoveRange(3, c.Weapons.Count - 3);
+            }
+            if (Classes.Count > 16) Classes.RemoveRange(16, Classes.Count - 16);
+        }
+
+        public static GameDefs CreateDefault()
+        {
+            var d = new GameDefs();
+            d.Weapons.AddRange(new[]
+            {
+                new WeaponDef { Id = "scattergun", Name = "Scattergun", Kind = WeaponKind.Hitscan, Model = "scattergun", Damage = 6, Pellets = 10, Spread = 4.5f, FireInterval = 0.625f, ClipSize = 6, MaxReserve = 32, ReloadTime = 1.4f, Range = 40, FalloffStart = 5, FalloffEnd = 25, FalloffMin = 0.35f },
+                new WeaponDef { Id = "pistol", Name = "Pistol", Kind = WeaponKind.Hitscan, Model = "pistol", Damage = 15, Spread = 0.8f, FireInterval = 0.17f, ClipSize = 12, MaxReserve = 36, ReloadTime = 1.25f, Range = 60, FalloffStart = 12, FalloffEnd = 40, FalloffMin = 0.5f },
+                new WeaponDef { Id = "bat", Name = "Bat", Kind = WeaponKind.Melee, Model = "melee", Damage = 35, FireInterval = 0.5f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.6f },
+                new WeaponDef { Id = "rocket_launcher", Name = "Rocket Launcher", Kind = WeaponKind.Projectile, Model = "rocket", Damage = 90, FireInterval = 0.8f, ClipSize = 4, MaxReserve = 20, ReloadTime = 3.2f, ProjectileSpeed = 20, ProjectileRadius = 0.12f, SplashRadius = 3.0f, SelfDamageScale = 0.6f, Knockback = 8.5f, Range = 200 },
+                new WeaponDef { Id = "shotgun", Name = "Shotgun", Kind = WeaponKind.Hitscan, Model = "shotgun", Damage = 6, Pellets = 10, Spread = 5f, FireInterval = 0.625f, ClipSize = 6, MaxReserve = 32, ReloadTime = 2.0f, Range = 40, FalloffStart = 5, FalloffEnd = 25, FalloffMin = 0.35f },
+                new WeaponDef { Id = "shovel", Name = "Shovel", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.7f },
+                new WeaponDef { Id = "minigun", Name = "Minigun", Kind = WeaponKind.Hitscan, Model = "minigun", Damage = 9, Pellets = 4, Spread = 3f, FireInterval = 0.1f, Automatic = true, ClipSize = 200, MaxReserve = 0, ReloadTime = 0, Range = 50, FalloffStart = 8, FalloffEnd = 30, FalloffMin = 0.5f, SpinUp = 0.85f, FiringMoveScale = 0.45f },
+                new WeaponDef { Id = "fists", Name = "Fists", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.5f },
+                new WeaponDef { Id = "heal_beam", Name = "Heal Beam", Kind = WeaponKind.Beam, Model = "beam", Damage = 0, FireInterval = 0.1f, Automatic = true, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 12, HealRate = 30, OverhealMax = 1.5f },
+                new WeaponDef { Id = "syringe_gun", Name = "Syringe Gun", Kind = WeaponKind.Projectile, Model = "syringe", Damage = 10, FireInterval = 0.105f, Automatic = true, ClipSize = 40, MaxReserve = 150, ReloadTime = 1.6f, ProjectileSpeed = 30, ProjectileGravity = 0.3f, ProjectileRadius = 0.05f, Range = 80 },
+                new WeaponDef { Id = "bonesaw", Name = "Bonesaw", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.6f },
+                new WeaponDef { Id = "grenade_launcher", Name = "Grenade Launcher", Kind = WeaponKind.Projectile, Model = "grenade", Damage = 100, FireInterval = 0.6f, ClipSize = 4, MaxReserve = 16, ReloadTime = 2.4f, ProjectileSpeed = 18, ProjectileGravity = 1f, ProjectileRadius = 0.11f, SplashRadius = 2.8f, SelfDamageScale = 0.6f, Knockback = 7f, Fuse = 2.3f, Bounce = true, Range = 200 },
+                new WeaponDef { Id = "mallet", Name = "Mallet", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.7f },
+                new WeaponDef { Id = "rifle", Name = "Charge Rifle", Kind = WeaponKind.Hitscan, Model = "rifle", Damage = 50, FireInterval = 1.5f, ClipSize = 25, MaxReserve = 0, ReloadTime = 0, Range = 250, FalloffStart = 1000, FalloffEnd = 1000, HeadshotMultiplier = 3, ChargeTime = 3.3f, ChargeMultiplier = 3f },
+                new WeaponDef { Id = "smg", Name = "SMG", Kind = WeaponKind.Hitscan, Model = "smg", Damage = 8, Spread = 2.5f, FireInterval = 0.105f, Automatic = true, ClipSize = 25, MaxReserve = 75, ReloadTime = 1.1f, Range = 50, FalloffStart = 10, FalloffEnd = 35, FalloffMin = 0.5f },
+                new WeaponDef { Id = "machete", Name = "Machete", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.6f },
+            });
+            d.Classes.AddRange(new[]
+            {
+                new ClassDef { Id = "runner", Name = "Runner", Description = "Fastest class. Double jump. Close-range scattergun bursts.", Health = 125, Speed = 5.0f, Jumps = 2, Color = "#e8c547", Weapons = { "scattergun", "pistol", "bat" } },
+                new ClassDef { Id = "rocketeer", Name = "Rocketeer", Description = "Splash damage soldier. Rocket-jump with your own blasts.", Health = 200, Speed = 3.4f, Color = "#c8553d", Weapons = { "rocket_launcher", "shotgun", "shovel" } },
+                new ClassDef { Id = "bulwark", Name = "Bulwark", Description = "Huge health and a minigun. Slows down while firing.", Health = 300, Speed = 2.8f, JumpHeight = 0.9f, Color = "#7a5c3e", Weapons = { "minigun", "shotgun", "fists" } },
+                new ClassDef { Id = "mender", Name = "Mender", Description = "Heals and overheals teammates with the beam. Regenerates.", Health = 150, Speed = 4.0f, Regen = 3, Color = "#5fb49c", Weapons = { "heal_beam", "syringe_gun", "bonesaw" } },
+                new ClassDef { Id = "bomber", Name = "Bomber", Description = "Bouncing grenades for area denial and chokepoints.", Health = 175, Speed = 3.6f, Color = "#3f6c9e", Weapons = { "grenade_launcher", "shotgun", "mallet" } },
+                new ClassDef { Id = "marksman", Name = "Marksman", Description = "Long range. Patient shots charge up; headshots triple.", Health = 125, Speed = 3.8f, Color = "#6b8f3a", Weapons = { "rifle", "smg", "machete" } },
+            });
+            d.Validate();
+            return d;
+        }
+    }
+
+    /// <summary>Shared gameplay constants used by both client prediction and server simulation.</summary>
+    public static class GameConstants
+    {
+        public const float Gravity = 15f;           // m/s^2 (a little floaty-snappy, arcade feel)
+        public const float PlayerRadius = 0.3f;
+        public const float HeadRadius = 0.16f;
+        public const float StandHeight = 1.75f;
+        public const float MaxStepHeight = 0.45f;
+        public const float AirControl = 0.35f;
+        public const float SpawnProtection = 1.5f;
+        public const float SnapshotInterpDelay = 0.1f;
+        public const float MaxLagCompensation = 0.5f;
+        public const float SpeedTolerance = 1.35f;  // allowed slack over class speed before correction
+        public const float MaxFallSpeed = 40f;
+    }
+}

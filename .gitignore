@@ -62,3 +62,16 @@
 # OS generated files
 .DS_Store
 Thumbs.db
+
+# .NET server build output (build with Server/build-windows.ps1 or Server/build.sh)
+Server/**/bin/
+Server/**/obj/
+Server/dist/
+# The server's .csproj files are real source (unlike Unity's generated ones ignored above)
+!Server/**/*.csproj
+
+# Python caches (tools/mapgen)
+__pycache__/
+
+# Unity Burst debug symbols next to player builds
+**/*_BurstDebugInformation_DoNotShip/

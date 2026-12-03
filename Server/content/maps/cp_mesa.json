@@ -1,0 +1,1856 @@
+{
+ "format": "tfvr-map",
+ "version": 1,
+ "name": "cp_mesa",
+ "title": "Mesa",
+ "author": "TF_VR",
+ "description": "Symmetric three-point Control Points. Each team starts owning the point in front of its base; fight for the central mesa, then push into the enemy's last point to win.",
+ "mode": "cp",
+ "settings": {
+  "cp_mode": "symmetric",
+  "round_time": "0"
+ },
+ "environment": {
+  "skyTop": "#3d86d4",
+  "skyHorizon": "#f6d7a8",
+  "ground": "#8a6a48",
+  "sunColor": "#ffe8c4",
+  "sunIntensity": 1.4,
+  "sunPitch": 55,
+  "sunYaw": 240,
+  "ambient": "#9a8f86",
+  "fogColor": "#ecd4b0",
+  "fogDensity": 0.005
+ },
+ "materials": [],
+ "brushes": [
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    -0.5,
+    0.0
+   ],
+   "size": [
+    68.0,
+    1.0,
+    140.0
+   ],
+   "mat": "sand"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -34.0,
+    6.0,
+    0.0
+   ],
+   "size": [
+    8.0,
+    12.0,
+    140.0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    34.0,
+    6.0,
+    0.0
+   ],
+   "size": [
+    8.0,
+    12.0,
+    140.0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    0.8,
+    0.0
+   ],
+   "size": [
+    14.0,
+    1.6,
+    14.0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    1.615,
+    0.0
+   ],
+   "size": [
+    12.0,
+    0.03,
+    12.0
+   ],
+   "mat": "hazard",
+   "solid": false
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    -9.0,
+    0.8,
+    0.0
+   ],
+   "size": [
+    4.0,
+    1.6,
+    4.0
+   ],
+   "rot": [
+    0,
+    90,
+    0
+   ],
+   "mat": "rock",
+   "steps": 7
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    9.0,
+    0.8,
+    0.0
+   ],
+   "size": [
+    4.0,
+    1.6,
+    4.0
+   ],
+   "rot": [
+    0,
+    270,
+    0
+   ],
+   "mat": "rock",
+   "steps": 7
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -5.5,
+    2.35,
+    0.0
+   ],
+   "size": [
+    1.0,
+    1.5,
+    3.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    5.5,
+    2.35,
+    0.0
+   ],
+   "size": [
+    1.0,
+    1.5,
+    3.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    6.0,
+    -72.0
+   ],
+   "size": [
+    76.0,
+    12.0,
+    4.0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "wedge",
+   "pos": [
+    0.0,
+    0.8,
+    -10.0
+   ],
+   "size": [
+    6.0,
+    1.6,
+    6.0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    0.025,
+    -59.5
+   ],
+   "size": [
+    17.0,
+    0.05,
+    12.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.25,
+    -65.75
+   ],
+   "size": [
+    18.0,
+    4.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -7.4,
+    2.25,
+    -53.25
+   ],
+   "size": [
+    3.2,
+    4.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.5,
+    3.75,
+    -53.25
+   ],
+   "size": [
+    2.6,
+    1.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.25,
+    -53.25
+   ],
+   "size": [
+    6.4,
+    4.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    4.5,
+    3.75,
+    -53.25
+   ],
+   "size": [
+    2.6,
+    1.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    7.4,
+    2.25,
+    -53.25
+   ],
+   "size": [
+    3.2,
+    4.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -8.75,
+    2.25,
+    -59.5
+   ],
+   "size": [
+    0.5,
+    4.5,
+    12.0
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    8.75,
+    2.25,
+    -59.5
+   ],
+   "size": [
+    0.5,
+    4.5,
+    12.0
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    4.75,
+    -59.5
+   ],
+   "size": [
+    18.0,
+    0.5,
+    13.0
+   ],
+   "mat": "red_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    3.9,
+    -52.94
+   ],
+   "size": [
+    18.0,
+    0.6,
+    0.12
+   ],
+   "mat": "red_trim",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.5,
+    1.5,
+    -53.25
+   ],
+   "size": [
+    2.6,
+    3.0,
+    0.5
+   ],
+   "mat": "forcefield_red",
+   "blocks": "blue"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    4.5,
+    1.5,
+    -53.25
+   ],
+   "size": [
+    2.6,
+    3.0,
+    0.5
+   ],
+   "mat": "forcefield_red",
+   "blocks": "blue"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    1.15,
+    -65.2
+   ],
+   "size": [
+    2.8,
+    2.3,
+    0.6
+   ],
+   "mat": "metal_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.375,
+    -65.2
+   ],
+   "size": [
+    2.8,
+    0.15,
+    0.6
+   ],
+   "mat": "red_trim"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    0.2,
+    -38.0
+   ],
+   "size": [
+    10.0,
+    0.4,
+    10.0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "wedge",
+   "pos": [
+    0.0,
+    0.2,
+    -32.0
+   ],
+   "size": [
+    4.0,
+    0.4,
+    2.0
+   ],
+   "rot": [
+    0,
+    180,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -11.15,
+    1.6,
+    -46.7
+   ],
+   "size": [
+    5.7,
+    3.2,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -7.0,
+    3.0,
+    -46.7
+   ],
+   "size": [
+    2.6,
+    0.4,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    1.6,
+    -46.7
+   ],
+   "size": [
+    11.4,
+    3.2,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    7.0,
+    3.0,
+    -46.7
+   ],
+   "size": [
+    2.6,
+    0.4,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    11.15,
+    1.6,
+    -46.7
+   ],
+   "size": [
+    5.7,
+    3.2,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -12.15,
+    1.6,
+    -29.3
+   ],
+   "size": [
+    3.7,
+    3.2,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -9.0,
+    3.0,
+    -29.3
+   ],
+   "size": [
+    2.6,
+    0.4,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.85,
+    1.6,
+    -29.3
+   ],
+   "size": [
+    5.7,
+    3.2,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    4.85,
+    1.6,
+    -29.3
+   ],
+   "size": [
+    5.7,
+    3.2,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    9.0,
+    3.0,
+    -29.3
+   ],
+   "size": [
+    2.6,
+    0.4,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    12.15,
+    1.6,
+    -29.3
+   ],
+   "size": [
+    3.7,
+    3.2,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -13.7,
+    1.6,
+    -38.0
+   ],
+   "size": [
+    0.6,
+    3.2,
+    16.8
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    13.7,
+    1.6,
+    -38.0
+   ],
+   "size": [
+    0.6,
+    3.2,
+    16.8
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -18.0,
+    1.6,
+    -22.0
+   ],
+   "size": [
+    6.0,
+    3.2,
+    4.0
+   ],
+   "rot": [
+    0,
+    20.0,
+    0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    17.0,
+    1.2,
+    -18.0
+   ],
+   "size": [
+    5.0,
+    2.4,
+    5.0
+   ],
+   "rot": [
+    0,
+    -15.0,
+    0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -9.0,
+    0.6,
+    -17.0
+   ],
+   "size": [
+    3.0,
+    1.2,
+    1.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    9.0,
+    0.6,
+    -26.0
+   ],
+   "size": [
+    3.0,
+    1.2,
+    1.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -24.0,
+    0.75,
+    -48.0
+   ],
+   "size": [
+    1.5,
+    1.5,
+    1.5
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    23.0,
+    0.75,
+    -50.0
+   ],
+   "size": [
+    1.5,
+    1.5,
+    1.5
+   ],
+   "rot": [
+    0,
+    30.0,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -6.0,
+    2.0,
+    -48.0
+   ],
+   "size": [
+    0.22,
+    4.0,
+    0.22
+   ],
+   "mat": "metal_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -6.0,
+    4.1,
+    -48.0
+   ],
+   "size": [
+    0.6,
+    0.2,
+    0.6
+   ],
+   "mat": "glow",
+   "solid": false
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    6.0,
+    2.0,
+    -48.0
+   ],
+   "size": [
+    0.22,
+    4.0,
+    0.22
+   ],
+   "mat": "metal_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    6.0,
+    4.1,
+    -48.0
+   ],
+   "size": [
+    0.6,
+    0.2,
+    0.6
+   ],
+   "mat": "glow",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    6.0,
+    72.0
+   ],
+   "size": [
+    76.0,
+    12.0,
+    4.0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "wedge",
+   "pos": [
+    0.0,
+    0.8,
+    10.0
+   ],
+   "size": [
+    6.0,
+    1.6,
+    6.0
+   ],
+   "rot": [
+    0,
+    180,
+    0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    0.025,
+    59.5
+   ],
+   "size": [
+    17.0,
+    0.05,
+    12.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -7.4,
+    2.25,
+    53.25
+   ],
+   "size": [
+    3.2,
+    4.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.5,
+    3.75,
+    53.25
+   ],
+   "size": [
+    2.6,
+    1.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.25,
+    53.25
+   ],
+   "size": [
+    6.4,
+    4.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    4.5,
+    3.75,
+    53.25
+   ],
+   "size": [
+    2.6,
+    1.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    7.4,
+    2.25,
+    53.25
+   ],
+   "size": [
+    3.2,
+    4.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.25,
+    65.75
+   ],
+   "size": [
+    18.0,
+    4.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -8.75,
+    2.25,
+    59.5
+   ],
+   "size": [
+    0.5,
+    4.5,
+    12.0
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    8.75,
+    2.25,
+    59.5
+   ],
+   "size": [
+    0.5,
+    4.5,
+    12.0
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    4.75,
+    59.5
+   ],
+   "size": [
+    18.0,
+    0.5,
+    13.0
+   ],
+   "mat": "blue_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    3.9,
+    52.94
+   ],
+   "size": [
+    18.0,
+    0.6,
+    0.12
+   ],
+   "mat": "blue_trim",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.5,
+    1.5,
+    53.25
+   ],
+   "size": [
+    2.6,
+    3.0,
+    0.5
+   ],
+   "mat": "forcefield_blue",
+   "blocks": "red"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    4.5,
+    1.5,
+    53.25
+   ],
+   "size": [
+    2.6,
+    3.0,
+    0.5
+   ],
+   "mat": "forcefield_blue",
+   "blocks": "red"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    1.15,
+    65.2
+   ],
+   "size": [
+    2.8,
+    2.3,
+    0.6
+   ],
+   "mat": "metal_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    2.375,
+    65.2
+   ],
+   "size": [
+    2.8,
+    0.15,
+    0.6
+   ],
+   "mat": "blue_trim"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    0.2,
+    38.0
+   ],
+   "size": [
+    10.0,
+    0.4,
+    10.0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "wedge",
+   "pos": [
+    0.0,
+    0.2,
+    32.0
+   ],
+   "size": [
+    4.0,
+    0.4,
+    2.0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -12.15,
+    1.6,
+    29.3
+   ],
+   "size": [
+    3.7,
+    3.2,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -9.0,
+    3.0,
+    29.3
+   ],
+   "size": [
+    2.6,
+    0.4,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.85,
+    1.6,
+    29.3
+   ],
+   "size": [
+    5.7,
+    3.2,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    4.85,
+    1.6,
+    29.3
+   ],
+   "size": [
+    5.7,
+    3.2,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    9.0,
+    3.0,
+    29.3
+   ],
+   "size": [
+    2.6,
+    0.4,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    12.15,
+    1.6,
+    29.3
+   ],
+   "size": [
+    3.7,
+    3.2,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -11.15,
+    1.6,
+    46.7
+   ],
+   "size": [
+    5.7,
+    3.2,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -7.0,
+    3.0,
+    46.7
+   ],
+   "size": [
+    2.6,
+    0.4,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    1.6,
+    46.7
+   ],
+   "size": [
+    11.4,
+    3.2,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    7.0,
+    3.0,
+    46.7
+   ],
+   "size": [
+    2.6,
+    0.4,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    11.15,
+    1.6,
+    46.7
+   ],
+   "size": [
+    5.7,
+    3.2,
+    0.6
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -13.7,
+    1.6,
+    38.0
+   ],
+   "size": [
+    0.6,
+    3.2,
+    16.8
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    13.7,
+    1.6,
+    38.0
+   ],
+   "size": [
+    0.6,
+    3.2,
+    16.8
+   ],
+   "mat": "plaster"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -18.0,
+    1.6,
+    22.0
+   ],
+   "size": [
+    6.0,
+    3.2,
+    4.0
+   ],
+   "rot": [
+    0,
+    160.0,
+    0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    17.0,
+    1.2,
+    18.0
+   ],
+   "size": [
+    5.0,
+    2.4,
+    5.0
+   ],
+   "rot": [
+    0,
+    195.0,
+    0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -9.0,
+    0.6,
+    17.0
+   ],
+   "size": [
+    3.0,
+    1.2,
+    1.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    9.0,
+    0.6,
+    26.0
+   ],
+   "size": [
+    3.0,
+    1.2,
+    1.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -24.0,
+    0.75,
+    48.0
+   ],
+   "size": [
+    1.5,
+    1.5,
+    1.5
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    23.0,
+    0.75,
+    50.0
+   ],
+   "size": [
+    1.5,
+    1.5,
+    1.5
+   ],
+   "rot": [
+    0,
+    150.0,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -6.0,
+    2.0,
+    48.0
+   ],
+   "size": [
+    0.22,
+    4.0,
+    0.22
+   ],
+   "mat": "metal_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -6.0,
+    4.1,
+    48.0
+   ],
+   "size": [
+    0.6,
+    0.2,
+    0.6
+   ],
+   "mat": "glow",
+   "solid": false
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    6.0,
+    2.0,
+    48.0
+   ],
+   "size": [
+    0.22,
+    4.0,
+    0.22
+   ],
+   "mat": "metal_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    6.0,
+    4.1,
+    48.0
+   ],
+   "size": [
+    0.6,
+    0.2,
+    0.6
+   ],
+   "mat": "glow",
+   "solid": false
+  }
+ ],
+ "entities": [
+  {
+   "type": "control_point",
+   "pos": [
+    0.0,
+    1.6,
+    0.0
+   ],
+   "size": [
+    10.0,
+    3.0,
+    10.0
+   ],
+   "props": {
+    "name": "the Mesa",
+    "index": "1",
+    "captime": "12"
+   }
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -6.0,
+    0.05,
+    -60.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -6.0,
+    0.05,
+    -56.5
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -2.0,
+    0.05,
+    -60.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -2.0,
+    0.05,
+    -56.5
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    2.0,
+    0.05,
+    -60.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    2.0,
+    0.05,
+    -56.5
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    6.0,
+    0.05,
+    -60.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    6.0,
+    0.05,
+    -56.5
+   ]
+  },
+  {
+   "type": "resupply",
+   "team": "red",
+   "pos": [
+    0.0,
+    0.05,
+    -64.2
+   ],
+   "size": [
+    3.0,
+    2.6,
+    2.2
+   ]
+  },
+  {
+   "type": "spawn_room",
+   "team": "red",
+   "pos": [
+    0.0,
+    0.0,
+    -59.5
+   ],
+   "size": [
+    17.0,
+    4.5,
+    12.0
+   ]
+  },
+  {
+   "type": "light",
+   "pos": [
+    0.0,
+    3.9,
+    -59.5
+   ],
+   "props": {
+    "color": "#ffe2b8",
+    "range": "12",
+    "intensity": "1.2"
+   }
+  },
+  {
+   "type": "control_point",
+   "pos": [
+    0.0,
+    0.4,
+    -38.0
+   ],
+   "size": [
+    9.0,
+    3.0,
+    9.0
+   ],
+   "props": {
+    "name": "Red Base",
+    "index": "0",
+    "owner": "red",
+    "captime": "14"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    12.0,
+    0.0,
+    -44.0
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    -12.0,
+    0.0,
+    -44.0
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    0.0,
+    3.0,
+    -38.0
+   ],
+   "props": {
+    "color": "#ffe0b0",
+    "range": "12",
+    "intensity": "1.0"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    -22.0,
+    0.0,
+    -12.0
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    22.0,
+    0.0,
+    -12.0
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    -6.0,
+    3.8,
+    -48.0
+   ],
+   "props": {
+    "color": "#ffd49a",
+    "range": "11",
+    "intensity": "1.4"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    6.0,
+    3.8,
+    -48.0
+   ],
+   "props": {
+    "color": "#ffd49a",
+    "range": "11",
+    "intensity": "1.4"
+   }
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -6.0,
+    0.05,
+    60.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -6.0,
+    0.05,
+    56.5
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -2.0,
+    0.05,
+    60.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -2.0,
+    0.05,
+    56.5
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    2.0,
+    0.05,
+    60.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    2.0,
+    0.05,
+    56.5
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    6.0,
+    0.05,
+    60.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    6.0,
+    0.05,
+    56.5
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "resupply",
+   "team": "blue",
+   "pos": [
+    0.0,
+    0.05,
+    64.2
+   ],
+   "yaw": 180.0,
+   "size": [
+    3.0,
+    2.6,
+    2.2
+   ]
+  },
+  {
+   "type": "spawn_room",
+   "team": "blue",
+   "pos": [
+    0.0,
+    0.0,
+    59.5
+   ],
+   "size": [
+    17.0,
+    4.5,
+    12.0
+   ]
+  },
+  {
+   "type": "light",
+   "pos": [
+    0.0,
+    3.9,
+    59.5
+   ],
+   "props": {
+    "color": "#ffe2b8",
+    "range": "12",
+    "intensity": "1.2"
+   }
+  },
+  {
+   "type": "control_point",
+   "pos": [
+    0.0,
+    0.4,
+    38.0
+   ],
+   "size": [
+    9.0,
+    3.0,
+    9.0
+   ],
+   "props": {
+    "name": "Blue Base",
+    "index": "2",
+    "owner": "blue",
+    "captime": "14"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    12.0,
+    0.0,
+    44.0
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    -12.0,
+    0.0,
+    44.0
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    0.0,
+    3.0,
+    38.0
+   ],
+   "props": {
+    "color": "#ffe0b0",
+    "range": "12",
+    "intensity": "1.0"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    -22.0,
+    0.0,
+    12.0
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    22.0,
+    0.0,
+    12.0
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    -6.0,
+    3.8,
+    48.0
+   ],
+   "props": {
+    "color": "#ffd49a",
+    "range": "11",
+    "intensity": "1.4"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    6.0,
+    3.8,
+    48.0
+   ],
+   "props": {
+    "color": "#ffd49a",
+    "range": "11",
+    "intensity": "1.4"
+   }
+  }
+ ]
+}

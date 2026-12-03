@@ -1,0 +1,635 @@
+// Server-authoritative combat: hitscan with lag compensation, simulated projectiles with splash and
+// knockback (rocket jumps), heal beams with overheal, VR melee validation, pickups and hazard zones.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TFVR.Shared;
+using TFVR.Shared.Game;
+using TFVR.Shared.Maps;
+using TFVR.Shared.Net;
+
+namespace TFVR.Server
+{
+    public sealed class Projectile
+    {
+        public ushort Id;
+        public ServerPlayer Owner;
+        public Team Team;
+        public int WeaponIndex;
+        public WeaponDef Def;
+        public Vec3 Position;
+        public Vec3 Velocity;
+        public float SpawnTime;
+        public bool Bounced;
+        public bool Dead;
+    }
+
+    public sealed partial class GameServer
+    {
+        private readonly List<Projectile> projectiles = new List<Projectile>();
+        private ushort nextProjectileId = 1;
+        private readonly List<PickupState> pickups = new List<PickupState>();
+        private readonly List<(ZoneBox zone, Team team)> resupplyZones = new List<(ZoneBox, Team)>();
+        private readonly List<(ZoneBox zone, Team team)> spawnRooms = new List<(ZoneBox, Team)>();
+        private readonly List<(ZoneBox zone, float dps)> hurtZones = new List<(ZoneBox, float)>();
+
+        public IReadOnlyList<Projectile> Projectiles => projectiles;
+        public IReadOnlyList<PickupState> Pickups => pickups;
+
+        // ------------------------------------------------------------------ per-tick player update
+
+        private void UpdatePlayers(float dt)
+        {
+            foreach (var p in Players.ToList())
+            {
+                if (p.IsBot && p.InGame) UpdateBot(p, dt);
+                if (!p.Alive || !p.InGame) continue;
+
+                // Regeneration and overheal decay.
+                var cls = Defs.Class(p.ClassIndex);
+                if (cls != null && cls.Regen > 0 && p.Health < p.MaxHealth && Now - p.LastDamagedAt > 2f)
+                    p.Health = Math.Min(p.MaxHealth, p.Health + cls.Regen * dt);
+                if (p.Health > p.MaxHealth)
+                    p.Health = Math.Max(p.MaxHealth, p.Health - p.MaxHealth * 0.5f / 15f * dt);
+
+                for (var i = 0; i < p.Weapons.Length; i++)
+                {
+                    var ws = p.Weapons[i];
+                    if (ws.Reloading && Now >= ws.ReloadEnd) FinishReload(ws);
+                }
+
+                var active = p.Active;
+                if (active?.Def == null) continue;
+                var def = active.Def;
+                var firing = (p.Buttons & StateButtons.Fire) != 0;
+                var spinning = firing || (p.Buttons & StateButtons.AltFire) != 0;
+
+                if (def.Kind == WeaponKind.Beam)
+                {
+                    if (firing) UpdateBeam(p, def, dt);
+                    else p.HealTarget = null;
+                    continue;
+                }
+                if (!def.Automatic) continue;
+
+                if (def.SpinUp > 0) active.SpinUp = spinning ? Math.Min(def.SpinUp, active.SpinUp + dt) : Math.Max(0, active.SpinUp - dt * 2f);
+                if (!firing || active.SpinUp < def.SpinUp) continue;
+                var guard = 0;
+                while (Now >= active.NextFire && guard++ < 4)
+                {
+                    if (!CanFire(active)) { TryAutoReload(active); break; }
+                    FireWeapon(p, active, p.Pose.AimWorld, p.Pose.AimDir, p.RenderTime);
+                }
+            }
+        }
+
+        private static bool CanFire(WeaponState ws) => ws.Def != null && !ws.Reloading && (!ws.Def.UsesAmmo || ws.Clip > 0);
+
+        private void TryAutoReload(WeaponState ws)
+        {
+            if (ws.Def != null && ws.Def.Reloads && !ws.Reloading && ws.Clip < ws.Def.ClipSize && ws.Reserve > 0)
+                ws.ReloadEnd = Now + ws.Def.ReloadTime;
+        }
+
+        private void FinishReload(WeaponState ws)
+        {
+            ws.ReloadEnd = 0;
+            var need = ws.Def.ClipSize - ws.Clip;
+            var take = Math.Min(need, ws.Reserve);
+            ws.Clip += take;
+            ws.Reserve -= take;
+        }
+
+        public void StartReload(ServerPlayer p, int slot)
+        {
+            if (!p.Alive || slot < 0 || slot >= p.Weapons.Length) return;
+            TryAutoReload(p.Weapons[slot]);
+        }
+
+        // ------------------------------------------------------------------ firing
+
+        private void HandleFire(ServerPlayer p, FireMsg msg)
+        {
+            if (!p.Alive || msg.Slot >= p.Weapons.Length) return;
+            if (Rules.State == RoundState.RoundEnd && p.Team != Rules.LastWinner && Rules.LastWinner != Team.Unassigned) return; // humiliation
+            var ws = p.Weapons[msg.Slot];
+            var def = ws.Def;
+            if (def == null || def.Kind == WeaponKind.Melee || def.Kind == WeaponKind.Beam || def.Automatic) return;
+            if (Now + 0.06f < ws.NextFire) return; // faster than the weapon allows (small jitter tolerance)
+            if (!CanFire(ws)) { TryAutoReload(ws); return; }
+            if (msg.Slot != p.ActiveSlot) p.ActiveSlot = msg.Slot;
+
+            var expected = p.Pose.AimWorld;
+            var origin = msg.Origin.IsFinite && Vec3.Distance(msg.Origin, expected) <= 1.25f ? msg.Origin : expected;
+            var dir = msg.Direction.IsFinite && msg.Direction.LengthSq > 0.5f ? msg.Direction.Normalized : p.Pose.AimDir;
+            FireWeapon(p, ws, origin, dir, MathUtil.Clamp(msg.RenderTime, Now - GameConstants.MaxLagCompensation, Now));
+        }
+
+        private void FireWeapon(ServerPlayer p, WeaponState ws, Vec3 origin, Vec3 dir, float renderTime)
+        {
+            var def = ws.Def;
+            var charge = def.ChargeTime > 0 ? MathUtil.Clamp01((Now - ws.LastFire - def.FireInterval) / def.ChargeTime) : 0f;
+            if (def.UsesAmmo) ws.Clip--;
+            // Keep a steady cadence while firing continuously; after a pause the cadence restarts from now.
+            var next = ws.NextFire + def.FireInterval;
+            ws.NextFire = next < Now ? Now + def.FireInterval : next;
+            ws.LastFire = Now;
+            p.LastAttackAt = Now;
+            p.IdleSince = Now;
+
+            // Don't let shots start inside walls (e.g. gun poked through geometry in VR).
+            var head = p.HeadWorld;
+            var toMuzzle = origin - head;
+            var muzzleDist = toMuzzle.Length;
+            if (muzzleDist > 0.01f && Map.World.Trace(head, toMuzzle / muzzleDist, muzzleDist, out var blocked))
+                origin = blocked.Point - (toMuzzle / muzzleDist) * 0.05f;
+
+            if (def.Kind == WeaponKind.Hitscan) FireHitscan(p, ws, def, origin, dir, renderTime, charge);
+            else if (def.Kind == WeaponKind.Projectile) SpawnProjectile(p, ws, def, origin, dir);
+            if (def.UsesAmmo && ws.Clip <= 0) TryAutoReload(ws);
+        }
+
+        private struct ShotTarget
+        {
+            public ServerPlayer Player;
+            public float Distance;
+            public bool Head;
+        }
+
+        /// <summary>Closest player hit by a ray at the rewound time (lag compensation).</summary>
+        private ShotTarget TraceLagCompensated(ServerPlayer shooter, Vec3 origin, Vec3 dir, float maxDist, float renderTime, bool includeTeammates = false)
+        {
+            var best = new ShotTarget { Distance = maxDist };
+            foreach (var o in Players)
+            {
+                if (o == shooter || !o.Alive || !o.InGame) continue;
+                if (!includeTeammates && o.Team == shooter.Team && !MpFriendlyFire.Bool) continue;
+                var s = o.SampleAt(renderTime);
+                if (!s.Alive) continue;
+                var tHead = MathUtil.RaySphere(origin, dir, s.Head, GameConstants.HeadRadius);
+                ServerPlayer.Capsule(s, out var a, out var b);
+                var tBody = MathUtil.RayCapsule(origin, dir, a, b, GameConstants.PlayerRadius);
+                var headHit = tHead >= 0 && (tBody < 0 || tHead <= tBody + 0.05f);
+                var t = headHit ? tHead : tBody;
+                if (t >= 0 && t < best.Distance) best = new ShotTarget { Player = o, Distance = t, Head = headHit };
+            }
+            return best;
+        }
+
+        private void FireHitscan(ServerPlayer p, WeaponState ws, WeaponDef def, Vec3 origin, Vec3 dir, float renderTime, float charge)
+        {
+            var rng = new FastRandom((uint)(TickCount * 2654435761u) ^ ((uint)p.Id << 16) ^ (uint)ws.Clip);
+            var ends = new List<Vec3>(def.Pellets);
+            var totals = new Dictionary<ServerPlayer, (float dmg, bool head, Vec3 point)>();
+            for (var i = 0; i < def.Pellets; i++)
+            {
+                var pd = rng.Cone(dir, def.Spread);
+                var maxDist = def.Range;
+                if (Map.World.Trace(origin, pd, def.Range, out var wh)) maxDist = wh.Distance;
+                var hit = TraceLagCompensated(p, origin, pd, maxDist, renderTime);
+                var end = origin + pd * (hit.Player != null ? hit.Distance : maxDist);
+                ends.Add(end);
+                if (hit.Player == null) continue;
+                var dmg = def.Damage * def.FalloffMultiplier(hit.Distance);
+                if (def.ChargeMultiplier > 1) dmg *= MathUtil.Lerp(1f, def.ChargeMultiplier, charge);
+                if (hit.Head && def.HeadshotMultiplier > 1) dmg *= def.HeadshotMultiplier;
+                totals.TryGetValue(hit.Player, out var acc);
+                totals[hit.Player] = (acc.dmg + dmg, acc.head || hit.Head, end);
+            }
+            foreach (var kv in totals)
+            {
+                var flags = kv.Value.head && def.HeadshotMultiplier > 1 ? DamageFlags.Headshot : DamageFlags.None;
+                Damage(kv.Key, p, kv.Value.dmg, ws.WeaponIndex, flags, kv.Value.point);
+            }
+            SendFireFx(p, ws.WeaponIndex, origin, ends);
+        }
+
+        private void SendFireFx(ServerPlayer shooter, int weaponIndex, Vec3 origin, List<Vec3> ends)
+        {
+            var w = Protocol.BeginFrame((byte)S2C.FireFx, 32 + ends.Count * 12);
+            new FireFxMsg { ShooterId = shooter.Id, WeaponIndex = (byte)Math.Max(0, weaponIndex), Origin = origin, Ends = ends }.Write(w);
+            var frame = Protocol.EndFrame(w);
+            // The shooter already predicted the effect locally.
+            BroadcastFrame(frame, o => o != shooter && o.InGame);
+        }
+
+        // ------------------------------------------------------------------ projectiles
+
+        private void SpawnProjectile(ServerPlayer p, WeaponState ws, WeaponDef def, Vec3 origin, Vec3 dir)
+        {
+            if (projectiles.Count >= 256) projectiles.RemoveAt(0);
+            projectiles.Add(new Projectile
+            {
+                Id = nextProjectileId++, Owner = p, Team = p.Team, WeaponIndex = ws.WeaponIndex, Def = def,
+                Position = origin, Velocity = dir * def.ProjectileSpeed, SpawnTime = Now,
+            });
+            if (nextProjectileId == 0) nextProjectileId = 1;
+            SendFireFx(p, ws.WeaponIndex, origin, new List<Vec3>());
+        }
+
+        public void KillProjectiles() => projectiles.Clear();
+
+        private void UpdateProjectiles(float dt)
+        {
+            for (var i = projectiles.Count - 1; i >= 0; i--)
+            {
+                var pr = projectiles[i];
+                StepProjectile(pr, dt);
+                if (pr.Dead) projectiles.RemoveAt(i);
+            }
+        }
+
+        private void StepProjectile(Projectile pr, float dt)
+        {
+            var def = pr.Def;
+            if (Now - pr.SpawnTime > 12f || pr.Owner == null) { pr.Dead = true; return; }
+            if (def.Fuse > 0 && Now - pr.SpawnTime >= def.Fuse) { Explode(pr, pr.Position, null); return; }
+
+            pr.Velocity = pr.Velocity + Vec3.Down * (GameConstants.Gravity * def.ProjectileGravity * dt);
+            var move = pr.Velocity * dt;
+            var dist = move.Length;
+            if (dist < 1e-5f) return;
+            var dir = move / dist;
+
+            var worldHit = Map.World.Trace(pr.Position, dir, dist, out var wh, def.ProjectileRadius);
+            var limit = worldHit ? wh.Distance : dist;
+
+            // Direct hits on enemies (and the owner is immune to its own projectile for the first 0.25s).
+            ServerPlayer direct = null;
+            var directT = limit;
+            foreach (var o in Players)
+            {
+                if (!o.Alive || !o.InGame) continue;
+                if (o == pr.Owner) continue;
+                if (o.Team == pr.Team && !MpFriendlyFire.Bool) continue;
+                ServerPlayer.Capsule(new HitboxSample { Feet = o.Feet, Head = o.HeadWorld, Alive = true }, out var a, out var b);
+                var t = MathUtil.RayCapsule(pr.Position, dir, a, b, GameConstants.PlayerRadius + def.ProjectileRadius);
+                if (t < 0) t = MathUtil.RaySphere(pr.Position, dir, o.HeadWorld, GameConstants.HeadRadius + def.ProjectileRadius);
+                if (t >= 0 && t <= directT) { direct = o; directT = t; }
+            }
+
+            if (direct != null)
+            {
+                var at = pr.Position + dir * directT;
+                if (def.SplashRadius > 0) Explode(pr, at, direct);
+                else
+                {
+                    Damage(direct, pr.Owner, def.Damage, pr.WeaponIndex, DamageFlags.None, at);
+                    pr.Dead = true;
+                }
+                return;
+            }
+
+            if (worldHit)
+            {
+                if (def.Bounce)
+                {
+                    var v = pr.Velocity;
+                    var n = wh.Normal;
+                    v = (v - n * (2f * Vec3.Dot(v, n))) * 0.55f;
+                    // Friction along the surface so grenades settle.
+                    var normalPart = n * Vec3.Dot(v, n);
+                    v = normalPart + (v - normalPart) * 0.8f;
+                    pr.Velocity = v;
+                    pr.Position = wh.Point + n * 0.02f;
+                    pr.Bounced = true;
+                    if (v.LengthSq < 0.05f) pr.Velocity = Vec3.Zero;
+                }
+                else if (def.SplashRadius > 0) Explode(pr, wh.Point + wh.Normal * 0.05f, null);
+                else pr.Dead = true;
+                return;
+            }
+            pr.Position = pr.Position + move;
+            if (pr.Position.y < Map.World.Min.y - 30f) pr.Dead = true;
+        }
+
+        private void Explode(Projectile pr, Vec3 at, ServerPlayer direct)
+        {
+            pr.Dead = true;
+            var def = pr.Def;
+            var w = Protocol.BeginFrame((byte)S2C.Explosion);
+            new ExplosionMsg { Position = at, Radius = def.SplashRadius, WeaponIndex = (byte)Math.Max(0, pr.WeaponIndex), OwnerId = pr.Owner?.Id ?? 0 }.Write(w);
+            BroadcastFrame(Protocol.EndFrame(w), o => o.InGame);
+
+            foreach (var o in Players.ToList())
+            {
+                if (!o.Alive || !o.InGame) continue;
+                var self = o == pr.Owner;
+                var teammate = !self && o.Team == pr.Team;
+                if (teammate && !MpFriendlyFire.Bool) continue;
+
+                ServerPlayer.Capsule(new HitboxSample { Feet = o.Feet, Head = o.HeadWorld, Alive = true }, out var a, out var b);
+                var closest = MathUtil.ClosestOnSegment(a, b, at);
+                var d = Math.Max(0, Vec3.Distance(closest, at) - GameConstants.PlayerRadius);
+                if (o != direct && d > def.SplashRadius) continue;
+                if (o != direct && !Map.World.LineOfSight(at, closest) && !Map.World.LineOfSight(at, o.HeadWorld)) continue;
+
+                var falloff = o == direct ? 1f : MathUtil.Lerp(1f, 0.5f, d / Math.Max(0.01f, def.SplashRadius));
+                var dmg = def.Damage * falloff * (self ? def.SelfDamageScale : 1f);
+
+                if (def.Knockback > 0)
+                {
+                    var away = o.Center - at;
+                    var dirKb = (away.LengthSq < 1e-4f ? Vec3.Up : away.Normalized) + new Vec3(0, 0.35f, 0);
+                    var strength = def.Knockback * (1f - 0.5f * MathUtil.Clamp01(d / Math.Max(0.01f, def.SplashRadius)));
+                    if (self) strength *= 1.25f; // generous self-knockback makes rocket/grenade jumps fun
+                    ApplyImpulse(o, dirKb.Normalized * strength);
+                }
+                Damage(o, pr.Owner, dmg, pr.WeaponIndex, DamageFlags.Splash | (self ? DamageFlags.Self : DamageFlags.None), closest);
+            }
+        }
+
+        public void ApplyImpulse(ServerPlayer p, Vec3 velocity)
+        {
+            p.ImpulseAllowanceUntil = Now + 2.5f;
+            if (p.IsBot) { if (p.Bot != null) p.Bot.Velocity = p.Bot.Velocity + velocity; return; }
+            var w = Protocol.BeginFrame((byte)S2C.Impulse);
+            w.WriteVec3(velocity);
+            p.Send(Protocol.EndFrame(w));
+        }
+
+        // ------------------------------------------------------------------ beams and melee
+
+        private void UpdateBeam(ServerPlayer p, WeaponDef def, float dt)
+        {
+            var origin = p.Pose.AimWorld;
+            var aim = p.Pose.AimDir;
+            var target = p.HealTarget;
+            if (target != null)
+            {
+                var dist = Vec3.Distance(origin, target.Center);
+                var visible = Map.World.LineOfSight(origin, target.Center) || Map.World.LineOfSight(origin, target.HeadWorld);
+                if (!target.Alive || target.Team != p.Team || dist > def.Range * 1.25f) target = null;
+                else if (!visible)
+                {
+                    if (p.HealTargetLostAt < 0) p.HealTargetLostAt = Now;
+                    else if (Now - p.HealTargetLostAt > 1f) target = null;
+                }
+                else p.HealTargetLostAt = -1;
+            }
+            if (target == null)
+            {
+                // Acquire the teammate closest to the aim ray within a 12 degree cone.
+                var bestScore = float.MaxValue;
+                foreach (var o in Players)
+                {
+                    if (o == p || !o.Alive || o.Team != p.Team) continue;
+                    var to = o.Center - origin;
+                    var dist = to.Length;
+                    if (dist > def.Range || dist < 0.1f) continue;
+                    var angle = (float)Math.Acos(MathUtil.Clamp(Vec3.Dot(to / dist, aim), -1f, 1f)) * MathUtil.Rad2Deg;
+                    if (angle > 12f) continue;
+                    if (!Map.World.LineOfSight(origin, o.Center)) continue;
+                    var score = angle + dist * 0.2f;
+                    if (score < bestScore) { bestScore = score; target = o; }
+                }
+                p.HealTargetLostAt = -1;
+            }
+            p.HealTarget = target;
+            if (target == null) return;
+            // Heals faster on patients who haven't been hurt recently (up to 3x).
+            var ramp = 1f + 2f * MathUtil.Clamp01((Now - target.LastDamagedAt - 10f) / 5f);
+            var cap = target.MaxHealth * def.OverhealMax;
+            if (target.Health >= cap) return;
+            var amount = Math.Min(def.HealRate * ramp * dt, cap - target.Health);
+            target.Health += amount;
+            p.HealingDone += amount;
+            if ((int)(p.HealingDone / 600f) != (int)((p.HealingDone - amount) / 600f)) p.InfoDirty = true;
+        }
+
+        private void HandleMelee(ServerPlayer p, MeleeMsg msg)
+        {
+            if (!p.Alive || msg.Slot >= p.Weapons.Length) return;
+            var ws = p.Weapons[msg.Slot];
+            if (ws.Def == null || ws.Def.Kind != WeaponKind.Melee) return;
+            if (Now + 0.06f < ws.NextFire) return;
+            ws.NextFire = Now + ws.Def.FireInterval;
+            ws.LastFire = Now;
+            p.LastAttackAt = Now;
+            p.IdleSince = Now;
+
+            var target = PlayerById(msg.TargetId);
+            var expectedHand = p.Pose.Position + (p.Pose.RightPos.LengthSq > 0 ? p.Pose.RightPos : p.Pose.AimPos);
+            var handOk = msg.HandPos.IsFinite && (Vec3.Distance(msg.HandPos, expectedHand) < 1.5f || Vec3.Distance(msg.HandPos, p.Pose.Position + p.Pose.LeftPos) < 1.5f);
+            var swingOk = p.Platform == ClientPlatform.Desktop || p.IsBot || msg.HandVelocity.Length >= 1.2f;
+            if (target == null || !target.Alive || target == p || !handOk || !swingOk) return;
+            if (target.Team == p.Team && !MpFriendlyFire.Bool) return;
+            var s = target.SampleAt(MathUtil.Clamp(msg.RenderTime, Now - GameConstants.MaxLagCompensation, Now));
+            ServerPlayer.Capsule(s, out var a, out var b);
+            var reach = Vec3.Distance(MathUtil.ClosestOnSegment(a, b, msg.HandPos), msg.HandPos) - GameConstants.PlayerRadius;
+            var headReach = Vec3.Distance(s.Head, msg.HandPos) - GameConstants.HeadRadius;
+            if (Math.Min(reach, headReach) > ws.Def.Range * 0.5f + 0.35f) return;
+            if (!Map.World.LineOfSight(p.HeadWorld, msg.HandPos)) return;
+            Damage(target, p, ws.Def.Damage, ws.WeaponIndex, DamageFlags.Melee, msg.HandPos);
+        }
+
+        // ------------------------------------------------------------------ damage & death
+
+        public void Damage(ServerPlayer victim, ServerPlayer attacker, float amount, int weaponIndex, DamageFlags flags, Vec3 point)
+        {
+            if (victim == null || !victim.Alive || amount <= 0) return;
+            if (attacker != null && attacker != victim)
+            {
+                if (attacker.Team == victim.Team && !MpFriendlyFire.Bool) return;
+                if (Now - victim.SpawnedAt < MpSpawnProtect.Float) return;
+            }
+            var ev = new DamageEvent { Victim = victim, Attacker = attacker, Amount = amount, WeaponIndex = weaponIndex, Flags = flags };
+            Events.RaiseDamage(ev);
+            if (ev.Cancel || ev.Amount <= 0) return;
+            amount = ev.Amount;
+
+            victim.Health -= amount;
+            victim.LastDamagedAt = Now;
+            if (attacker != null && attacker != victim) victim.RecentDamagers[attacker.Id] = Now;
+
+            var msg = new DamageMsg
+            {
+                VictimId = victim.Id, AttackerId = attacker?.Id ?? 0, WeaponIndex = (byte)Math.Max(0, weaponIndex),
+                Amount = (short)Math.Max(1, Math.Round(amount)), VictimHealth = (short)Math.Max(0, Math.Ceiling(victim.Health)), Position = point, Flags = flags,
+            };
+            var w = Protocol.BeginFrame((byte)S2C.Damage);
+            msg.Write(w);
+            var frame = Protocol.EndFrame(w);
+            victim.Send(frame);
+            if (attacker != null && attacker != victim) attacker.Send(frame);
+            if (victim.Health <= 0) Kill(victim, attacker, weaponIndex, flags);
+        }
+
+        public void Kill(ServerPlayer victim, ServerPlayer killer, int weaponIndex, DamageFlags flags)
+        {
+            if (!victim.Alive) return;
+            victim.Alive = false;
+            victim.Health = 0;
+            victim.Deaths++;
+            victim.DiedAt = Now;
+            victim.KillStreak = 0;
+            victim.HealTarget = null;
+
+            ServerPlayer assister = null;
+            if (killer != null && killer != victim)
+            {
+                assister = victim.RecentDamagers.Where(kv => kv.Key != killer.Id && Now - kv.Value < 10f)
+                    .OrderByDescending(kv => kv.Value).Select(kv => PlayerById(kv.Key)).FirstOrDefault(a => a != null && a.Team != victim.Team);
+                assister ??= Players.FirstOrDefault(m => m.Alive && m.HealTarget == killer);
+                if (killer.Team != victim.Team) { killer.Kills++; killer.KillStreak++; }
+                killer.InfoDirty = true;
+            }
+            if (assister != null) { assister.Assists++; assister.InfoDirty = true; }
+            victim.RespawnAt = Rules.RespawnTimeFor(victim, Now);
+            victim.InfoDirty = true;
+            Rules.Mode?.OnPlayerKilled(victim, killer);
+
+            var msg = new DeathMsg
+            {
+                VictimId = victim.Id, KillerId = killer?.Id ?? 0, AssisterId = assister?.Id ?? 0, WeaponIndex = (byte)Math.Max(0, weaponIndex),
+                Flags = flags, RespawnDelay = Math.Max(0, victim.RespawnAt - Now), Position = victim.Feet,
+            };
+            var w = Protocol.BeginFrame((byte)S2C.Death);
+            msg.Write(w);
+            BroadcastFrame(Protocol.EndFrame(w));
+            var weaponName = Defs.Weapon(weaponIndex)?.Id ?? "world";
+            if (killer == null || killer == victim) ServerLog.Game($"\"{victim.DisplayName}<{victim.Id}><{Teams.Name(victim.Team)}>\" committed suicide with \"{weaponName}\"");
+            else ServerLog.Game($"\"{killer.DisplayName}<{killer.Id}><{Teams.Name(killer.Team)}>\" killed \"{victim.DisplayName}<{victim.Id}><{Teams.Name(victim.Team)}>\" with \"{weaponName}\"{((flags & DamageFlags.Headshot) != 0 ? " (headshot)" : "")}");
+            Events.RaisePlayerKilled(victim, killer, weaponIndex);
+        }
+
+        /// <summary>Removes a player from play without a death/kill (team change, class change in spawn).</summary>
+        public void KillSilently(ServerPlayer p)
+        {
+            if (!p.Alive) return;
+            p.Alive = false;
+            p.Health = 0;
+            p.DiedAt = Now;
+            p.HealTarget = null;
+            Rules.Mode?.OnPlayerRemoved(p);
+            p.CarriedFlag = null;
+            p.InfoDirty = true;
+            var w = Protocol.BeginFrame((byte)S2C.Death);
+            new DeathMsg { VictimId = p.Id, KillerId = 0, Flags = DamageFlags.Environment, RespawnDelay = 0, Position = p.Feet }.Write(w);
+            BroadcastFrame(Protocol.EndFrame(w));
+        }
+
+        // ------------------------------------------------------------------ pickups, resupply, hazards
+
+        private void BuildPickupsAndZones()
+        {
+            pickups.Clear();
+            resupplyZones.Clear();
+            spawnRooms.Clear();
+            hurtZones.Clear();
+            foreach (var e in Map.Data.Entities)
+            {
+                switch (e.Type)
+                {
+                    case EntityTypes.Health:
+                    case EntityTypes.Ammo:
+                        if (pickups.Count < 255)
+                            pickups.Add(new PickupState { Index = pickups.Count, Entity = e, IsHealth = e.Type == EntityTypes.Health, Fraction = EntityTypes.PickupFraction(e.Prop("size", "medium")) });
+                        break;
+                    case EntityTypes.Resupply:
+                        resupplyZones.Add((new ZoneBox(e.Pos, e.SizeOr(EntityTypes.DefaultResupplyZone)), e.Team));
+                        break;
+                    case EntityTypes.SpawnRoom:
+                        spawnRooms.Add((new ZoneBox(e.Pos, e.SizeOr(new Vec3(8, 4, 8))), e.Team));
+                        break;
+                    case EntityTypes.Hurt:
+                        hurtZones.Add((new ZoneBox(e.Pos, e.SizeOr(new Vec3(4, 2, 4))), e.PropFloat("damage", 1000f)));
+                        break;
+                }
+            }
+        }
+
+        public void ResetPickups()
+        {
+            foreach (var pk in pickups) { pk.Active = true; pk.RespawnAt = 0; }
+        }
+
+        public bool InOwnSpawnRoom(ServerPlayer p) => spawnRooms.Any(z => z.team == p.Team && z.zone.Contains(p.Feet)) ||
+                                                      resupplyZones.Any(z => z.team == p.Team && z.zone.Contains(p.Feet));
+
+        private void UpdatePickupsAndTriggers(float dt)
+        {
+            foreach (var pk in pickups)
+            {
+                if (!pk.Active)
+                {
+                    if (Now >= pk.RespawnAt) { pk.Active = true; SendPickupEvent(pk, 0); }
+                    continue;
+                }
+                foreach (var p in Players)
+                {
+                    if (!p.Alive || !p.InGame) continue;
+                    var d = p.Feet - pk.Entity.Pos;
+                    if (d.HorizontalLength > 0.85f || d.y < -0.8f || d.y > 1.4f) continue;
+                    if (pk.IsHealth ? Heal(p, pk.Fraction) : Refill(p, pk.Fraction))
+                    {
+                        pk.Active = false;
+                        pk.RespawnAt = Now + 10f;
+                        SendPickupEvent(pk, p.Id);
+                        break;
+                    }
+                }
+            }
+
+            foreach (var p in Players)
+            {
+                if (!p.Alive || !p.InGame) continue;
+                if (Now >= p.ResupplyCooldownUntil)
+                {
+                    foreach (var z in resupplyZones)
+                    {
+                        if ((z.team != Team.Unassigned && z.team != p.Team) || !z.zone.Contains(p.Feet)) continue;
+                        var healed = Heal(p, 1f);
+                        var refilled = Refill(p, 1f);
+                        p.ResupplyCooldownUntil = Now + 3f;
+                        if (healed || refilled) SendMessage(p, MessageKind.Hint, "Resupplied", 1.5f);
+                        break;
+                    }
+                }
+                foreach (var z in hurtZones)
+                {
+                    if (!z.zone.Contains(p.Feet)) continue;
+                    if (z.dps >= 1000f) Kill(p, null, -1, DamageFlags.Environment);
+                    else Damage(p, null, z.dps * dt, -1, DamageFlags.Environment, p.Feet);
+                    break;
+                }
+                if (p.Alive && p.Feet.y < Map.World.Min.y - 25f) Kill(p, null, -1, DamageFlags.Environment);
+            }
+        }
+
+        private void SendPickupEvent(PickupState pk, byte playerId)
+        {
+            var w = Protocol.BeginFrame((byte)S2C.PickupEvent);
+            new PickupEventMsg { PickupIndex = (byte)pk.Index, Active = pk.Active, PlayerId = playerId }.Write(w);
+            BroadcastFrame(Protocol.EndFrame(w), o => o.InGame);
+        }
+
+        /// <summary>Heals up to max health by a fraction of max health. Returns true if anything was healed.</summary>
+        public bool Heal(ServerPlayer p, float fraction)
+        {
+            if (p.Health >= p.MaxHealth) return false;
+            p.Health = Math.Min(p.MaxHealth, p.Health + p.MaxHealth * fraction);
+            return true;
+        }
+
+        public bool Refill(ServerPlayer p, float fraction)
+        {
+            var any = false;
+            foreach (var ws in p.Weapons)
+            {
+                if (ws.Def == null || !ws.Def.UsesAmmo) continue;
+                if (ws.Def.MaxReserve > 0 && ws.Reserve < ws.Def.MaxReserve)
+                {
+                    ws.Reserve = Math.Min(ws.Def.MaxReserve, ws.Reserve + Math.Max(1, (int)Math.Ceiling(ws.Def.MaxReserve * fraction)));
+                    any = true;
+                }
+                else if (ws.Def.MaxReserve == 0 && ws.Clip < ws.Def.ClipSize)
+                {
+                    ws.Clip = Math.Min(ws.Def.ClipSize, ws.Clip + Math.Max(1, (int)Math.Ceiling(ws.Def.ClipSize * fraction)));
+                    any = true;
+                }
+            }
+            return any;
+        }
+    }
+}

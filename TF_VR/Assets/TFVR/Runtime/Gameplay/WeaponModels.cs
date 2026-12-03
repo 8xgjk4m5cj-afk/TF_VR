@@ -1,0 +1,115 @@
+using UnityEngine;
+
+namespace TFVR.Client
+{
+    /// <summary>Weapon models assembled from primitives (stand-ins until real art exists). +Z is the barrel direction.</summary>
+    public static class WeaponModels
+    {
+        public sealed class Built
+        {
+            public GameObject Root;
+            public Transform Muzzle;
+            public Transform Spinner; // minigun barrels
+        }
+
+        public static Built Build(string model, Color teamColor, MaterialLibrary mats, Transform parent)
+        {
+            var root = new GameObject("Weapon " + model);
+            root.transform.SetParent(parent, false);
+            var dark = mats.Lit(new Color(0.16f, 0.16f, 0.17f), 0.5f, 0.6f);
+            var metal = mats.Lit(new Color(0.55f, 0.56f, 0.58f), 0.6f, 0.7f);
+            var wood = mats.Get("wood");
+            var team = mats.Lit(teamColor, 0.3f);
+            var b = new Built { Root = root };
+            Transform muzzle(float z, float y = 0f) { var m = new GameObject("Muzzle").transform; m.SetParent(root.transform, false); m.localPosition = new Vector3(0, y, z); return m; }
+
+            switch (model)
+            {
+                case "scattergun":
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.05f), new Vector3(0.05f, 0.07f, 0.2f), wood);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(-0.015f, 0.02f, 0.3f), new Vector3(0.035f, 0.2f, 0.035f), dark, 90);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0.015f, 0.02f, 0.3f), new Vector3(0.035f, 0.2f, 0.035f), dark, 90);
+                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.05f, -0.03f), new Vector3(0.035f, 0.1f, 0.04f), team);
+                    b.Muzzle = muzzle(0.5f, 0.02f);
+                    break;
+                case "shotgun":
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.0f), new Vector3(0.05f, 0.07f, 0.22f), wood);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.02f, 0.3f), new Vector3(0.04f, 0.22f, 0.04f), dark, 90);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, -0.02f, 0.25f), new Vector3(0.045f, 0.12f, 0.045f), team, 90);
+                    b.Muzzle = muzzle(0.52f, 0.02f);
+                    break;
+                case "rocket":
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.07f, 0.15f), new Vector3(0.13f, 0.42f, 0.13f), mats.Lit(new Color(0.33f, 0.37f, 0.28f), 0.3f, 0.2f), 90);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.07f, 0.57f), new Vector3(0.15f, 0.02f, 0.15f), team, 90);
+                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.04f, 0.02f), new Vector3(0.04f, 0.12f, 0.05f), dark);
+                    b.Muzzle = muzzle(0.6f, 0.07f);
+                    break;
+                case "minigun":
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.05f), new Vector3(0.16f, 0.16f, 0.3f), dark);
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.1f, 0.05f), new Vector3(0.04f, 0.04f, 0.22f), team);
+                    var spinner = new GameObject("Barrels").transform;
+                    spinner.SetParent(root.transform, false);
+                    spinner.localPosition = new Vector3(0, 0, 0.42f);
+                    for (var i = 0; i < 6; i++)
+                    {
+                        var a = i / 6f * Mathf.PI * 2f;
+                        Part(spinner.gameObject, PrimitiveType.Cylinder, new Vector3(Mathf.Cos(a) * 0.04f, Mathf.Sin(a) * 0.04f, 0), new Vector3(0.025f, 0.22f, 0.025f), metal, 90);
+                    }
+                    b.Spinner = spinner;
+                    b.Muzzle = muzzle(0.66f);
+                    break;
+                case "beam":
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.04f), new Vector3(0.08f, 0.1f, 0.22f), mats.Lit(new Color(0.85f, 0.85f, 0.82f), 0.5f));
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.02f, 0.22f), new Vector3(0.06f, 0.08f, 0.06f), team, 90);
+                    Part(root, PrimitiveType.Sphere, new Vector3(0, 0.02f, 0.32f), new Vector3(0.06f, 0.06f, 0.06f), mats.Unlit(teamColor));
+                    b.Muzzle = muzzle(0.34f, 0.02f);
+                    break;
+                case "syringe":
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.05f), new Vector3(0.06f, 0.08f, 0.22f), mats.Lit(new Color(0.8f, 0.82f, 0.85f), 0.5f));
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.07f, 0.08f), new Vector3(0.05f, 0.1f, 0.05f), mats.Lit(new Color(0.4f, 0.9f, 0.5f, 1f), 0.8f), 90);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.0f, 0.25f), new Vector3(0.02f, 0.08f, 0.02f), metal, 90);
+                    b.Muzzle = muzzle(0.34f);
+                    break;
+                case "grenade":
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.02f), new Vector3(0.06f, 0.08f, 0.2f), wood);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.03f, 0.12f), new Vector3(0.11f, 0.05f, 0.11f), dark, 90);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.03f, 0.3f), new Vector3(0.07f, 0.14f, 0.07f), team, 90);
+                    b.Muzzle = muzzle(0.45f, 0.03f);
+                    break;
+                case "rifle":
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.02f), new Vector3(0.05f, 0.08f, 0.34f), wood);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.03f, 0.45f), new Vector3(0.025f, 0.28f, 0.025f), dark, 90);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.08f, 0.08f), new Vector3(0.04f, 0.1f, 0.04f), dark, 90);
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.08f, 0.08f), new Vector3(0.02f, 0.02f, 0.02f), team);
+                    b.Muzzle = muzzle(0.74f, 0.03f);
+                    break;
+                case "smg":
+                case "pistol":
+                    var len = model == "smg" ? 0.2f : 0.14f;
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.02f, len * 0.5f), new Vector3(0.035f, 0.05f, len), dark);
+                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.04f, 0.0f), new Vector3(0.03f, 0.09f, 0.04f), team);
+                    b.Muzzle = muzzle(len + 0.02f, 0.02f);
+                    break;
+                default: // melee
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0, 0.18f), new Vector3(0.035f, 0.2f, 0.035f), wood, 90);
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.42f), new Vector3(0.06f, 0.06f, 0.12f), metal);
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.02f), new Vector3(0.045f, 0.045f, 0.06f), team);
+                    b.Muzzle = muzzle(0.45f);
+                    break;
+            }
+            return b;
+        }
+
+        private static GameObject Part(GameObject root, PrimitiveType type, Vector3 pos, Vector3 scale, Material mat, float pitch = 0f)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            Object.Destroy(go.GetComponent<Collider>());
+            go.transform.SetParent(root.transform, false);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+            go.transform.localScale = scale;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go;
+        }
+    }
+}

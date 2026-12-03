@@ -1,0 +1,2696 @@
+{
+ "format": "tfvr-map",
+ "version": 1,
+ "name": "ctf_drydock",
+ "title": "Drydock",
+ "author": "TF_VR",
+ "description": "Capture the Flag across a dry canal. Steal the enemy flag from the back of their warehouse and bring it to your own flag room. Covered bridge in the middle, stairs into the canal on the flanks.",
+ "mode": "ctf",
+ "settings": {
+  "ctf_caplimit": "3",
+  "flag_return_time": "45",
+  "round_time": "900"
+ },
+ "environment": {
+  "skyTop": "#6f8fb3",
+  "skyHorizon": "#d6dde2",
+  "ground": "#5d5a55",
+  "sunColor": "#f4f1e8",
+  "sunIntensity": 1.05,
+  "sunPitch": 38,
+  "sunYaw": 150,
+  "ambient": "#8f9aa6",
+  "fogColor": "#c9d2d8",
+  "fogDensity": 0.007
+ },
+ "materials": [],
+ "brushes": [
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    -3.5,
+    0.0
+   ],
+   "size": [
+    80.0,
+    1.0,
+    16.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    -2.875,
+    0.0
+   ],
+   "size": [
+    80.0,
+    0.25,
+    16.0
+   ],
+   "mat": "water",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    -0.25,
+    0.0
+   ],
+   "size": [
+    8.0,
+    0.5,
+    16.0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -3.9,
+    0.5,
+    0.0
+   ],
+   "size": [
+    0.2,
+    1.0,
+    16.0
+   ],
+   "mat": "wood_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    3.9,
+    0.5,
+    0.0
+   ],
+   "size": [
+    0.2,
+    1.0,
+    16.0
+   ],
+   "mat": "wood_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    3.8,
+    0.0
+   ],
+   "size": [
+    9.2,
+    0.4,
+    17.0
+   ],
+   "mat": "roof"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -4.2,
+    0.3,
+    -8.2
+   ],
+   "size": [
+    0.5,
+    6.6,
+    0.5
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -4.2,
+    0.3,
+    0.0
+   ],
+   "size": [
+    0.5,
+    6.6,
+    0.5
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -4.2,
+    0.3,
+    8.2
+   ],
+   "size": [
+    0.5,
+    6.6,
+    0.5
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    4.2,
+    0.3,
+    -8.2
+   ],
+   "size": [
+    0.5,
+    6.6,
+    0.5
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    4.2,
+    0.3,
+    0.0
+   ],
+   "size": [
+    0.5,
+    6.6,
+    0.5
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    4.2,
+    0.3,
+    8.2
+   ],
+   "size": [
+    0.5,
+    6.6,
+    0.5
+   ],
+   "mat": "wood_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -42.0,
+    3.0,
+    0.0
+   ],
+   "size": [
+    4.0,
+    14.0,
+    148.0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    42.0,
+    3.0,
+    0.0
+   ],
+   "size": [
+    4.0,
+    14.0,
+    148.0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    -2.0,
+    -43.0
+   ],
+   "size": [
+    80.0,
+    4.0,
+    62.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    -2.0,
+    -10.0
+   ],
+   "size": [
+    52.0,
+    4.0,
+    4.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -35.0,
+    -2.0,
+    -10.0
+   ],
+   "size": [
+    10.0,
+    4.0,
+    4.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    35.0,
+    -2.0,
+    -10.0
+   ],
+   "size": [
+    10.0,
+    4.0,
+    4.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -28.0,
+    -3.5,
+    -10.0
+   ],
+   "size": [
+    4.0,
+    1.0,
+    4.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    -28.0,
+    -1.5,
+    -10.0
+   ],
+   "size": [
+    4.0,
+    3.0,
+    4.0
+   ],
+   "rot": [
+    0,
+    180,
+    0
+   ],
+   "mat": "concrete",
+   "steps": 12
+  },
+  {
+   "shape": "box",
+   "pos": [
+    28.0,
+    -3.5,
+    -10.0
+   ],
+   "size": [
+    4.0,
+    1.0,
+    4.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    28.0,
+    -1.5,
+    -10.0
+   ],
+   "size": [
+    4.0,
+    3.0,
+    4.0
+   ],
+   "rot": [
+    0,
+    180,
+    0
+   ],
+   "mat": "concrete",
+   "steps": 12
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    3.0,
+    -76.0
+   ],
+   "size": [
+    88.0,
+    14.0,
+    4.0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -18.0,
+    0.45,
+    -9.0
+   ],
+   "size": [
+    0.6,
+    0.9,
+    0.6
+   ],
+   "mat": "metal_dark",
+   "sides": 10
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -10.0,
+    0.45,
+    -9.0
+   ],
+   "size": [
+    0.6,
+    0.9,
+    0.6
+   ],
+   "mat": "metal_dark",
+   "sides": 10
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    10.0,
+    0.45,
+    -9.0
+   ],
+   "size": [
+    0.6,
+    0.9,
+    0.6
+   ],
+   "mat": "metal_dark",
+   "sides": 10
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    18.0,
+    0.45,
+    -9.0
+   ],
+   "size": [
+    0.6,
+    0.9,
+    0.6
+   ],
+   "mat": "metal_dark",
+   "sides": 10
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    4.25,
+    -63.7
+   ],
+   "size": [
+    30.0,
+    8.5,
+    0.6
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -14.2,
+    4.25,
+    -38.3
+   ],
+   "size": [
+    1.6,
+    8.5,
+    0.6
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -12.2,
+    2.3,
+    -38.3
+   ],
+   "size": [
+    2.4,
+    4.6,
+    0.6
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -12.2,
+    7.95,
+    -38.3
+   ],
+   "size": [
+    2.4,
+    1.1,
+    0.6
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -9.8,
+    4.25,
+    -38.3
+   ],
+   "size": [
+    2.4,
+    8.5,
+    0.6
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -7.0,
+    5.95,
+    -38.3
+   ],
+   "size": [
+    3.2,
+    5.1,
+    0.6
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -3.7,
+    4.25,
+    -38.3
+   ],
+   "size": [
+    3.4,
+    8.5,
+    0.6
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    6.15,
+    -38.3
+   ],
+   "size": [
+    4.0,
+    4.7,
+    0.6
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    3.7,
+    4.25,
+    -38.3
+   ],
+   "size": [
+    3.4,
+    8.5,
+    0.6
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    7.0,
+    5.95,
+    -38.3
+   ],
+   "size": [
+    3.2,
+    5.1,
+    0.6
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    9.8,
+    4.25,
+    -38.3
+   ],
+   "size": [
+    2.4,
+    8.5,
+    0.6
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    12.2,
+    2.3,
+    -38.3
+   ],
+   "size": [
+    2.4,
+    4.6,
+    0.6
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    12.2,
+    7.95,
+    -38.3
+   ],
+   "size": [
+    2.4,
+    1.1,
+    0.6
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    14.2,
+    4.25,
+    -38.3
+   ],
+   "size": [
+    1.6,
+    8.5,
+    0.6
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -14.7,
+    4.25,
+    -51.0
+   ],
+   "size": [
+    0.6,
+    8.5,
+    24.8
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    14.7,
+    4.25,
+    -51.0
+   ],
+   "size": [
+    0.6,
+    8.5,
+    24.8
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    8.75,
+    -51.0
+   ],
+   "size": [
+    30.0,
+    0.5,
+    26.0
+   ],
+   "mat": "red_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    4.35,
+    -57.2
+   ],
+   "size": [
+    28.8,
+    0.5,
+    12.4
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -12.5,
+    4.35,
+    -44.8
+   ],
+   "size": [
+    3.8,
+    0.5,
+    12.4
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    12.5,
+    4.35,
+    -44.8
+   ],
+   "size": [
+    3.8,
+    0.5,
+    12.4
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    -8.3,
+    2.3,
+    -47.5
+   ],
+   "size": [
+    3.0,
+    4.6,
+    7.0
+   ],
+   "rot": [
+    0,
+    180,
+    0
+   ],
+   "mat": "concrete",
+   "steps": 16
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    8.3,
+    2.3,
+    -47.5
+   ],
+   "size": [
+    3.0,
+    4.6,
+    7.0
+   ],
+   "rot": [
+    0,
+    180,
+    0
+   ],
+   "mat": "concrete",
+   "steps": 16
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    4.35,
+    -36.5
+   ],
+   "size": [
+    30.0,
+    0.5,
+    3.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    5.1,
+    -35.1
+   ],
+   "size": [
+    30.0,
+    1.0,
+    0.2
+   ],
+   "mat": "metal_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    0.02,
+    -59.2
+   ],
+   "size": [
+    12.0,
+    0.04,
+    8.4
+   ],
+   "mat": "red",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.0,
+    0.7,
+    -48.0
+   ],
+   "size": [
+    1.4,
+    1.4,
+    1.4
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    4.5,
+    0.7,
+    -46.5
+   ],
+   "size": [
+    1.4,
+    1.4,
+    1.4
+   ],
+   "rot": [
+    0,
+    20.0,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -25.0,
+    0.025,
+    -60.0
+   ],
+   "size": [
+    13.0,
+    0.05,
+    11.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -25.0,
+    2.25,
+    -65.75
+   ],
+   "size": [
+    14.0,
+    4.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -30.4,
+    2.25,
+    -54.25
+   ],
+   "size": [
+    3.2,
+    4.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -27.5,
+    3.75,
+    -54.25
+   ],
+   "size": [
+    2.6,
+    1.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -25.0,
+    2.25,
+    -54.25
+   ],
+   "size": [
+    2.4,
+    4.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -22.5,
+    3.75,
+    -54.25
+   ],
+   "size": [
+    2.6,
+    1.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -19.6,
+    2.25,
+    -54.25
+   ],
+   "size": [
+    3.2,
+    4.5,
+    0.5
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -31.75,
+    2.25,
+    -60.0
+   ],
+   "size": [
+    0.5,
+    4.5,
+    11.0
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -18.25,
+    2.25,
+    -60.0
+   ],
+   "size": [
+    0.5,
+    4.5,
+    11.0
+   ],
+   "mat": "red_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -25.0,
+    4.75,
+    -60.0
+   ],
+   "size": [
+    14.0,
+    0.5,
+    12.0
+   ],
+   "mat": "red_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -25.0,
+    3.9,
+    -53.94
+   ],
+   "size": [
+    14.0,
+    0.6,
+    0.12
+   ],
+   "mat": "red_trim",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -27.5,
+    1.5,
+    -54.25
+   ],
+   "size": [
+    2.6,
+    3.0,
+    0.5
+   ],
+   "mat": "forcefield_red",
+   "blocks": "blue"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -22.5,
+    1.5,
+    -54.25
+   ],
+   "size": [
+    2.6,
+    3.0,
+    0.5
+   ],
+   "mat": "forcefield_red",
+   "blocks": "blue"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -25.0,
+    1.15,
+    -65.2
+   ],
+   "size": [
+    2.8,
+    2.3,
+    0.6
+   ],
+   "mat": "metal_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -25.0,
+    2.375,
+    -65.2
+   ],
+   "size": [
+    2.8,
+    0.15,
+    0.6
+   ],
+   "mat": "red_trim"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -22.0,
+    1.3,
+    -28.0
+   ],
+   "size": [
+    2.5,
+    2.6,
+    6.2
+   ],
+   "mat": "container_rust"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -22.0,
+    3.9,
+    -27.5
+   ],
+   "size": [
+    2.5,
+    2.6,
+    6.2
+   ],
+   "rot": [
+    0,
+    8.0,
+    0
+   ],
+   "mat": "container_blue"
+  },
+  {
+   "shape": "wedge",
+   "pos": [
+    -22.0,
+    1.3,
+    -34.05
+   ],
+   "size": [
+    4.0,
+    2.6,
+    5.9
+   ],
+   "mat": "metal"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    21.0,
+    1.3,
+    -24.0
+   ],
+   "size": [
+    6.2,
+    2.6,
+    2.5
+   ],
+   "mat": "container_green"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    25.0,
+    1.3,
+    -31.0
+   ],
+   "size": [
+    2.5,
+    2.6,
+    6.2
+   ],
+   "rot": [
+    0,
+    -6.0,
+    0
+   ],
+   "mat": "container_rust"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    12.0,
+    0.65,
+    -18.0
+   ],
+   "size": [
+    1.3,
+    1.3,
+    1.3
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -12.0,
+    0.65,
+    -17.0
+   ],
+   "size": [
+    1.3,
+    1.3,
+    1.3
+   ],
+   "rot": [
+    0,
+    25.0,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -8.0,
+    2.0,
+    -33.0
+   ],
+   "size": [
+    0.22,
+    4.0,
+    0.22
+   ],
+   "mat": "metal_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -8.0,
+    4.1,
+    -33.0
+   ],
+   "size": [
+    0.6,
+    0.2,
+    0.6
+   ],
+   "mat": "glow",
+   "solid": false
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    8.0,
+    2.0,
+    -33.0
+   ],
+   "size": [
+    0.22,
+    4.0,
+    0.22
+   ],
+   "mat": "metal_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    8.0,
+    4.1,
+    -33.0
+   ],
+   "size": [
+    0.6,
+    0.2,
+    0.6
+   ],
+   "mat": "glow",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    -2.0,
+    43.0
+   ],
+   "size": [
+    80.0,
+    4.0,
+    62.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    -2.0,
+    10.0
+   ],
+   "size": [
+    52.0,
+    4.0,
+    4.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -35.0,
+    -2.0,
+    10.0
+   ],
+   "size": [
+    10.0,
+    4.0,
+    4.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    35.0,
+    -2.0,
+    10.0
+   ],
+   "size": [
+    10.0,
+    4.0,
+    4.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -28.0,
+    -3.5,
+    10.0
+   ],
+   "size": [
+    4.0,
+    1.0,
+    4.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    -28.0,
+    -1.5,
+    10.0
+   ],
+   "size": [
+    4.0,
+    3.0,
+    4.0
+   ],
+   "mat": "concrete",
+   "steps": 12
+  },
+  {
+   "shape": "box",
+   "pos": [
+    28.0,
+    -3.5,
+    10.0
+   ],
+   "size": [
+    4.0,
+    1.0,
+    4.0
+   ],
+   "mat": "concrete_dark"
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    28.0,
+    -1.5,
+    10.0
+   ],
+   "size": [
+    4.0,
+    3.0,
+    4.0
+   ],
+   "mat": "concrete",
+   "steps": 12
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    3.0,
+    76.0
+   ],
+   "size": [
+    88.0,
+    14.0,
+    4.0
+   ],
+   "mat": "rock"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -18.0,
+    0.45,
+    9.0
+   ],
+   "size": [
+    0.6,
+    0.9,
+    0.6
+   ],
+   "mat": "metal_dark",
+   "sides": 10
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -10.0,
+    0.45,
+    9.0
+   ],
+   "size": [
+    0.6,
+    0.9,
+    0.6
+   ],
+   "mat": "metal_dark",
+   "sides": 10
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    10.0,
+    0.45,
+    9.0
+   ],
+   "size": [
+    0.6,
+    0.9,
+    0.6
+   ],
+   "mat": "metal_dark",
+   "sides": 10
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    18.0,
+    0.45,
+    9.0
+   ],
+   "size": [
+    0.6,
+    0.9,
+    0.6
+   ],
+   "mat": "metal_dark",
+   "sides": 10
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -14.2,
+    4.25,
+    38.3
+   ],
+   "size": [
+    1.6,
+    8.5,
+    0.6
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -12.2,
+    2.3,
+    38.3
+   ],
+   "size": [
+    2.4,
+    4.6,
+    0.6
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -12.2,
+    7.95,
+    38.3
+   ],
+   "size": [
+    2.4,
+    1.1,
+    0.6
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -9.8,
+    4.25,
+    38.3
+   ],
+   "size": [
+    2.4,
+    8.5,
+    0.6
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -7.0,
+    5.95,
+    38.3
+   ],
+   "size": [
+    3.2,
+    5.1,
+    0.6
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -3.7,
+    4.25,
+    38.3
+   ],
+   "size": [
+    3.4,
+    8.5,
+    0.6
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    6.15,
+    38.3
+   ],
+   "size": [
+    4.0,
+    4.7,
+    0.6
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    3.7,
+    4.25,
+    38.3
+   ],
+   "size": [
+    3.4,
+    8.5,
+    0.6
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    7.0,
+    5.95,
+    38.3
+   ],
+   "size": [
+    3.2,
+    5.1,
+    0.6
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    9.8,
+    4.25,
+    38.3
+   ],
+   "size": [
+    2.4,
+    8.5,
+    0.6
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    12.2,
+    2.3,
+    38.3
+   ],
+   "size": [
+    2.4,
+    4.6,
+    0.6
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    12.2,
+    7.95,
+    38.3
+   ],
+   "size": [
+    2.4,
+    1.1,
+    0.6
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    14.2,
+    4.25,
+    38.3
+   ],
+   "size": [
+    1.6,
+    8.5,
+    0.6
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    4.25,
+    63.7
+   ],
+   "size": [
+    30.0,
+    8.5,
+    0.6
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -14.7,
+    4.25,
+    51.0
+   ],
+   "size": [
+    0.6,
+    8.5,
+    24.8
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    14.7,
+    4.25,
+    51.0
+   ],
+   "size": [
+    0.6,
+    8.5,
+    24.8
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    8.75,
+    51.0
+   ],
+   "size": [
+    30.0,
+    0.5,
+    26.0
+   ],
+   "mat": "blue_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    4.35,
+    57.2
+   ],
+   "size": [
+    28.8,
+    0.5,
+    12.4
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -12.5,
+    4.35,
+    44.8
+   ],
+   "size": [
+    3.8,
+    0.5,
+    12.4
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    12.5,
+    4.35,
+    44.8
+   ],
+   "size": [
+    3.8,
+    0.5,
+    12.4
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    -8.3,
+    2.3,
+    47.5
+   ],
+   "size": [
+    3.0,
+    4.6,
+    7.0
+   ],
+   "mat": "concrete",
+   "steps": 16
+  },
+  {
+   "shape": "stairs",
+   "pos": [
+    8.3,
+    2.3,
+    47.5
+   ],
+   "size": [
+    3.0,
+    4.6,
+    7.0
+   ],
+   "mat": "concrete",
+   "steps": 16
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    4.35,
+    36.5
+   ],
+   "size": [
+    30.0,
+    0.5,
+    3.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    5.1,
+    35.1
+   ],
+   "size": [
+    30.0,
+    1.0,
+    0.2
+   ],
+   "mat": "metal_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    0.0,
+    0.02,
+    59.2
+   ],
+   "size": [
+    12.0,
+    0.04,
+    8.4
+   ],
+   "mat": "blue",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -4.0,
+    0.7,
+    48.0
+   ],
+   "size": [
+    1.4,
+    1.4,
+    1.4
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    4.5,
+    0.7,
+    46.5
+   ],
+   "size": [
+    1.4,
+    1.4,
+    1.4
+   ],
+   "rot": [
+    0,
+    160.0,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -25.0,
+    0.025,
+    60.0
+   ],
+   "size": [
+    13.0,
+    0.05,
+    11.0
+   ],
+   "mat": "concrete"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -30.4,
+    2.25,
+    54.25
+   ],
+   "size": [
+    3.2,
+    4.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -27.5,
+    3.75,
+    54.25
+   ],
+   "size": [
+    2.6,
+    1.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -25.0,
+    2.25,
+    54.25
+   ],
+   "size": [
+    2.4,
+    4.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -22.5,
+    3.75,
+    54.25
+   ],
+   "size": [
+    2.6,
+    1.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -19.6,
+    2.25,
+    54.25
+   ],
+   "size": [
+    3.2,
+    4.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -25.0,
+    2.25,
+    65.75
+   ],
+   "size": [
+    14.0,
+    4.5,
+    0.5
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -31.75,
+    2.25,
+    60.0
+   ],
+   "size": [
+    0.5,
+    4.5,
+    11.0
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -18.25,
+    2.25,
+    60.0
+   ],
+   "size": [
+    0.5,
+    4.5,
+    11.0
+   ],
+   "mat": "blue_wall"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -25.0,
+    4.75,
+    60.0
+   ],
+   "size": [
+    14.0,
+    0.5,
+    12.0
+   ],
+   "mat": "blue_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -25.0,
+    3.9,
+    53.94
+   ],
+   "size": [
+    14.0,
+    0.6,
+    0.12
+   ],
+   "mat": "blue_trim",
+   "solid": false
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -27.5,
+    1.5,
+    54.25
+   ],
+   "size": [
+    2.6,
+    3.0,
+    0.5
+   ],
+   "mat": "forcefield_blue",
+   "blocks": "red"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -22.5,
+    1.5,
+    54.25
+   ],
+   "size": [
+    2.6,
+    3.0,
+    0.5
+   ],
+   "mat": "forcefield_blue",
+   "blocks": "red"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -25.0,
+    1.15,
+    65.2
+   ],
+   "size": [
+    2.8,
+    2.3,
+    0.6
+   ],
+   "mat": "metal_dark"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -25.0,
+    2.375,
+    65.2
+   ],
+   "size": [
+    2.8,
+    0.15,
+    0.6
+   ],
+   "mat": "blue_trim"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -22.0,
+    1.3,
+    28.0
+   ],
+   "size": [
+    2.5,
+    2.6,
+    6.2
+   ],
+   "mat": "container_rust"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -22.0,
+    3.9,
+    27.5
+   ],
+   "size": [
+    2.5,
+    2.6,
+    6.2
+   ],
+   "rot": [
+    0,
+    172.0,
+    0
+   ],
+   "mat": "container_blue"
+  },
+  {
+   "shape": "wedge",
+   "pos": [
+    -22.0,
+    1.3,
+    34.05
+   ],
+   "size": [
+    4.0,
+    2.6,
+    5.9
+   ],
+   "rot": [
+    0,
+    180,
+    0
+   ],
+   "mat": "metal"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    21.0,
+    1.3,
+    24.0
+   ],
+   "size": [
+    6.2,
+    2.6,
+    2.5
+   ],
+   "mat": "container_green"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    25.0,
+    1.3,
+    31.0
+   ],
+   "size": [
+    2.5,
+    2.6,
+    6.2
+   ],
+   "rot": [
+    0,
+    186.0,
+    0
+   ],
+   "mat": "container_rust"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    12.0,
+    0.65,
+    18.0
+   ],
+   "size": [
+    1.3,
+    1.3,
+    1.3
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -12.0,
+    0.65,
+    17.0
+   ],
+   "size": [
+    1.3,
+    1.3,
+    1.3
+   ],
+   "rot": [
+    0,
+    155.0,
+    0
+   ],
+   "mat": "wood"
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    -8.0,
+    2.0,
+    33.0
+   ],
+   "size": [
+    0.22,
+    4.0,
+    0.22
+   ],
+   "mat": "metal_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    -8.0,
+    4.1,
+    33.0
+   ],
+   "size": [
+    0.6,
+    0.2,
+    0.6
+   ],
+   "mat": "glow",
+   "solid": false
+  },
+  {
+   "shape": "cylinder",
+   "pos": [
+    8.0,
+    2.0,
+    33.0
+   ],
+   "size": [
+    0.22,
+    4.0,
+    0.22
+   ],
+   "mat": "metal_dark",
+   "sides": 8
+  },
+  {
+   "shape": "box",
+   "pos": [
+    8.0,
+    4.1,
+    33.0
+   ],
+   "size": [
+    0.6,
+    0.2,
+    0.6
+   ],
+   "mat": "glow",
+   "solid": false
+  }
+ ],
+ "entities": [
+  {
+   "type": "flag",
+   "team": "red",
+   "pos": [
+    0.0,
+    0.04,
+    -60.0
+   ]
+  },
+  {
+   "type": "capture_zone",
+   "team": "red",
+   "pos": [
+    0.0,
+    0.04,
+    -59.0
+   ],
+   "size": [
+    9.0,
+    3.0,
+    7.0
+   ]
+  },
+  {
+   "type": "light",
+   "pos": [
+    0.0,
+    3.6,
+    -58.0
+   ],
+   "props": {
+    "color": "#fff2d0",
+    "range": "12",
+    "intensity": "1.3"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    0.0,
+    7.8,
+    -45.0
+   ],
+   "props": {
+    "color": "#fff2d0",
+    "range": "14",
+    "intensity": "1.0"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    13.0,
+    0.0,
+    -62.0
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    -13.0,
+    0.0,
+    -62.0
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    0.0,
+    4.6,
+    -62.0
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    -12.5,
+    4.6,
+    -40.0
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -30.0,
+    0.05,
+    -63.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -30.0,
+    0.05,
+    -59.5
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -27.0,
+    0.05,
+    -63.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -27.0,
+    0.05,
+    -59.5
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -23.0,
+    0.05,
+    -63.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -23.0,
+    0.05,
+    -59.5
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -20.0,
+    0.05,
+    -63.0
+   ]
+  },
+  {
+   "type": "spawn",
+   "team": "red",
+   "pos": [
+    -20.0,
+    0.05,
+    -59.5
+   ]
+  },
+  {
+   "type": "resupply",
+   "team": "red",
+   "pos": [
+    -25.0,
+    0.05,
+    -64.2
+   ],
+   "size": [
+    3.0,
+    2.6,
+    2.2
+   ]
+  },
+  {
+   "type": "spawn_room",
+   "team": "red",
+   "pos": [
+    -25.0,
+    0.0,
+    -60.0
+   ],
+   "size": [
+    13.0,
+    4.5,
+    11.0
+   ]
+  },
+  {
+   "type": "light",
+   "pos": [
+    -25.0,
+    3.9,
+    -60.0
+   ],
+   "props": {
+    "color": "#ffe2b8",
+    "range": "12",
+    "intensity": "1.2"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    30.0,
+    0.0,
+    -20.0
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    -30.0,
+    0.0,
+    -20.0
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    -8.0,
+    3.8,
+    -33.0
+   ],
+   "props": {
+    "color": "#ffd49a",
+    "range": "11",
+    "intensity": "1.4"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    8.0,
+    3.8,
+    -33.0
+   ],
+   "props": {
+    "color": "#ffd49a",
+    "range": "11",
+    "intensity": "1.4"
+   }
+  },
+  {
+   "type": "flag",
+   "team": "blue",
+   "pos": [
+    0.0,
+    0.04,
+    60.0
+   ]
+  },
+  {
+   "type": "capture_zone",
+   "team": "blue",
+   "pos": [
+    0.0,
+    0.04,
+    59.0
+   ],
+   "size": [
+    9.0,
+    3.0,
+    7.0
+   ]
+  },
+  {
+   "type": "light",
+   "pos": [
+    0.0,
+    3.6,
+    58.0
+   ],
+   "props": {
+    "color": "#fff2d0",
+    "range": "12",
+    "intensity": "1.3"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    0.0,
+    7.8,
+    45.0
+   ],
+   "props": {
+    "color": "#fff2d0",
+    "range": "14",
+    "intensity": "1.0"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    13.0,
+    0.0,
+    62.0
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    -13.0,
+    0.0,
+    62.0
+   ],
+   "props": {
+    "size": "medium"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    0.0,
+    4.6,
+    62.0
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    -12.5,
+    4.6,
+    40.0
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -30.0,
+    0.05,
+    63.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -30.0,
+    0.05,
+    59.5
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -27.0,
+    0.05,
+    63.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -27.0,
+    0.05,
+    59.5
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -23.0,
+    0.05,
+    63.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -23.0,
+    0.05,
+    59.5
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -20.0,
+    0.05,
+    63.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "spawn",
+   "team": "blue",
+   "pos": [
+    -20.0,
+    0.05,
+    59.5
+   ],
+   "yaw": 180.0
+  },
+  {
+   "type": "resupply",
+   "team": "blue",
+   "pos": [
+    -25.0,
+    0.05,
+    64.2
+   ],
+   "yaw": 180.0,
+   "size": [
+    3.0,
+    2.6,
+    2.2
+   ]
+  },
+  {
+   "type": "spawn_room",
+   "team": "blue",
+   "pos": [
+    -25.0,
+    0.0,
+    60.0
+   ],
+   "size": [
+    13.0,
+    4.5,
+    11.0
+   ]
+  },
+  {
+   "type": "light",
+   "pos": [
+    -25.0,
+    3.9,
+    60.0
+   ],
+   "props": {
+    "color": "#ffe2b8",
+    "range": "12",
+    "intensity": "1.2"
+   }
+  },
+  {
+   "type": "health",
+   "pos": [
+    30.0,
+    0.0,
+    20.0
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "ammo",
+   "pos": [
+    -30.0,
+    0.0,
+    20.0
+   ],
+   "props": {
+    "size": "small"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    -8.0,
+    3.8,
+    33.0
+   ],
+   "props": {
+    "color": "#ffd49a",
+    "range": "11",
+    "intensity": "1.4"
+   }
+  },
+  {
+   "type": "light",
+   "pos": [
+    8.0,
+    3.8,
+    33.0
+   ],
+   "props": {
+    "color": "#ffd49a",
+    "range": "11",
+    "intensity": "1.4"
+   }
+  }
+ ]
+}

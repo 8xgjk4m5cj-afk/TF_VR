@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using TFVR.Shared;
+using TFVR.Shared.Net;
+using UnityEngine;
+
+namespace TFVR.Client
+{
+    /// <summary>Player preferences, persisted as JSON in PlayerPrefs.</summary>
+    public sealed class AppSettings
+    {
+        private const string Key = "tfvr.settings.v1";
+
+        public string PlayerName = "";
+        public string PlayerGuid = "";
+        public bool LeftHanded;
+        public bool SnapTurn = true;
+        public float SnapAngle = 45f;
+        public float SmoothTurnSpeed = 120f;
+        public float HeightOffset;            // seated play: added to head height (meters)
+        public bool HeadRelativeMovement = true;
+        public float Volume = 0.8f;
+        public float MouseSensitivity = 1f;
+        public bool ForceDesktop;
+        public string MasterServers = "";
+        public List<string> Favorites = new List<string>();
+        public List<string> History = new List<string>();
+
+        public string HostName = "";
+        public string HostMap = "koth_ridgeline";
+        public int HostMaxPlayers = 12;
+        public int HostBots = 6;
+        public string HostPassword = "";
+        public bool HostLanOnly = true;
+
+        public static AppSettings Load()
+        {
+            var s = new AppSettings();
+            var json = PlayerPrefs.GetString(Key, "");
+            if (!string.IsNullOrEmpty(json) && JsonValue.TryParse(json, out var j, out _))
+            {
+                s.PlayerName = j["playerName"].AsString(s.PlayerName);
+                s.PlayerGuid = j["playerGuid"].AsString(s.PlayerGuid);
+                s.LeftHanded = j["leftHanded"].AsBool(s.LeftHanded);
+                s.SnapTurn = j["snapTurn"].AsBool(s.SnapTurn);
+                s.SnapAngle = j["snapAngle"].AsFloat(s.SnapAngle);
+                s.SmoothTurnSpeed = j["smoothTurnSpeed"].AsFloat(s.SmoothTurnSpeed);
+                s.HeightOffset = j["heightOffset"].AsFloat(s.HeightOffset);
+                s.HeadRelativeMovement = j["headRelativeMovement"].AsBool(s.HeadRelativeMovement);
+                s.Volume = j["volume"].AsFloat(s.Volume);
+                s.MouseSensitivity = j["mouseSensitivity"].AsFloat(s.MouseSensitivity);
+                s.ForceDesktop = j["forceDesktop"].AsBool(s.ForceDesktop);
+                s.MasterServers = j["masterServers"].AsString(s.MasterServers);
+                s.Favorites = j["favorites"].AsStringList();
+                s.History = j["history"].AsStringList();
+                s.HostName = j["hostName"].AsString(s.HostName);
+                s.HostMap = j["hostMap"].AsString(s.HostMap);
+                s.HostMaxPlayers = j["hostMaxPlayers"].AsInt(s.HostMaxPlayers);
+                s.HostBots = j["hostBots"].AsInt(s.HostBots);
+                s.HostPassword = j["hostPassword"].AsString(s.HostPassword);
+                s.HostLanOnly = j["hostLanOnly"].AsBool(s.HostLanOnly);
+            }
+            if (string.IsNullOrEmpty(s.PlayerGuid)) s.PlayerGuid = Guid.NewGuid().ToString("N");
+            if (string.IsNullOrWhiteSpace(s.PlayerName)) s.PlayerName = "Player" + UnityEngine.Random.Range(100, 999);
+            if (string.IsNullOrWhiteSpace(s.HostName)) s.HostName = s.PlayerName + "'s server";
+            return s;
+        }
+
+        public void Save()
+        {
+            JsonValue List(List<string> l) { var a = JsonValue.NewArray(); foreach (var x in l) a.Add(JsonValue.From(x)); return a; }
+            var j = JsonValue.NewObject()
+                .Set("playerName", PlayerName).Set("playerGuid", PlayerGuid).Set("leftHanded", LeftHanded).Set("snapTurn", SnapTurn)
+                .Set("snapAngle", SnapAngle).Set("smoothTurnSpeed", SmoothTurnSpeed).Set("heightOffset", HeightOffset)
+                .Set("headRelativeMovement", HeadRelativeMovement).Set("volume", Volume).Set("mouseSensitivity", MouseSensitivity)
+                .Set("forceDesktop", ForceDesktop).Set("masterServers", MasterServers)
+                .Set("favorites", List(Favorites)).Set("history", List(History))
+                .Set("hostName", HostName).Set("hostMap", HostMap).Set("hostMaxPlayers", HostMaxPlayers).Set("hostBots", HostBots)
+                .Set("hostPassword", HostPassword).Set("hostLanOnly", HostLanOnly);
+            PlayerPrefs.SetString(Key, j.ToJson(false));
+            PlayerPrefs.Save();
+        }
+
+        public void AddHistory(string address)
+        {
+            History.Remove(address);
+            History.Insert(0, address);
+            if (History.Count > 20) History.RemoveRange(20, History.Count - 20);
+            Save();
+        }
+
+        public void ToggleFavorite(string address)
+        {
+            if (!Favorites.Remove(address)) Favorites.Add(address);
+            Save();
+        }
+    }
+
+    /// <summary>Command line options (desktop builds and the editor): -desktop, -connect host:port, -host, -map, -bots, -name.</summary>
+    public static class CommandLine
+    {
+        private static string[] args;
+        private static string[] Args => args ??= Environment.GetCommandLineArgs();
+
+        public static bool Has(string flag) => Array.Exists(Args, a => string.Equals(a, flag, StringComparison.OrdinalIgnoreCase));
+
+        public static string Get(string flag)
+        {
+            for (var i = 0; i < Args.Length - 1; i++)
+                if (string.Equals(Args[i], flag, StringComparison.OrdinalIgnoreCase)) return Args[i + 1];
+            return null;
+        }
+
+        public static int GetInt(string flag, int fallback) => int.TryParse(Get(flag), out var v) ? v : fallback;
+    }
+
+    public static class ClientPaths
+    {
+        /// <summary>User-made and downloaded maps. Drop .json maps here to play them in Create Server.</summary>
+        public static string MapsDir => Ensure(Path.Combine(Application.persistentDataPath, "maps"));
+        public static string DownloadCacheDir => Ensure(Path.Combine(Application.persistentDataPath, "maps", "downloaded"));
+        public static string ListenServerDir => Ensure(Path.Combine(Application.persistentDataPath, "server"));
+
+        private static string Ensure(string dir)
+        {
+            try { Directory.CreateDirectory(dir); } catch (Exception e) { Debug.LogWarning($"TF_VR: cannot create {dir}: {e.Message}"); }
+            return dir;
+        }
+
+        public static bool TryParseAddress(string text, out string host, out int port)
+        {
+            host = null;
+            port = Protocol.DefaultPort;
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            text = text.Trim();
+            var colon = text.LastIndexOf(':');
+            if (colon > 0 && text.IndexOf(':') == colon)
+            {
+                if (!int.TryParse(text.Substring(colon + 1), out port) || port <= 0 || port > 65535) return false;
+                host = text.Substring(0, colon);
+            }
+            else host = text;
+            return host.Length > 0;
+        }
+    }
+}

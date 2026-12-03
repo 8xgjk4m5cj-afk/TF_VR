@@ -1,0 +1,393 @@
+using System.Collections;
+using System.Linq;
+using TFVR.Shared.Net;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.XR;
+
+namespace TFVR.Client
+{
+    /// <summary>
+    /// The game. Boots automatically into the blank menu world (no scene setup needed), places the fixed menu screen in
+    /// front of the player, and owns the flow between menu, connecting, and in-game.
+    /// </summary>
+    [DefaultExecutionOrder(-100)]
+    public sealed class GameApp : MonoBehaviour
+    {
+        public static GameApp I { get; private set; }
+        /// <summary>Set by editor tools (e.g. when previewing maps) to stop the game from booting in Play Mode.</summary>
+        public static bool DisableAutoBoot;
+
+        public AppSettings Settings { get; private set; }
+        public PlayerRig Rig { get; private set; }
+        public MenuScreen Menu { get; private set; }
+        public Hud Hud { get; private set; }
+        public SoundBank Sounds { get; private set; }
+        public Effects Fx { get; private set; }
+        public MaterialLibrary Mats { get; private set; }
+        public MenuWorld MenuWorld { get; private set; }
+        public ServerBrowser Browser { get; } = new ServerBrowser();
+        public ListenServerHost Listen { get; private set; }
+        public NetClient Net { get; private set; }
+        public ClientSession Session { get; private set; }
+        public bool IsXR { get; private set; }
+        public bool Ready { get; private set; }
+        public string LastConsoleOutput = "";
+
+        private string pendingPassword = "";
+        private bool helloSent;
+        private bool scoreboardHeld;
+
+        public bool InGame => Session != null && Session.State == ClientSession.Phase.InGame;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void AutoBoot()
+        {
+            if (I != null || DisableAutoBoot || FindAnyObjectByType<GameApp>() != null) return;
+            var go = new GameObject("TF_VR");
+            DontDestroyOnLoad(go);
+            go.AddComponent<GameApp>();
+        }
+
+        private void Awake()
+        {
+            if (I != null && I != this) { Destroy(gameObject); return; }
+            I = this;
+            DontDestroyOnLoad(gameObject);
+        }
+
+        private IEnumerator Start()
+        {
+            Application.runInBackground = true;
+            Settings = AppSettings.Load();
+            var cmdName = CommandLine.Get("-name");
+            if (!string.IsNullOrWhiteSpace(cmdName)) Settings.PlayerName = cmdName;
+
+            var forceDesktop = Settings.ForceDesktop || CommandLine.Has("-desktop") || Application.isBatchMode;
+            var xr = false;
+            yield return XRBoot.TryStart(forceDesktop, ok => xr = ok);
+            IsXR = xr;
+            if (!IsXR) QualitySettings.vSyncCount = 1;
+
+            // Scene cameras (e.g. in an editor scene) would fight with the rig camera.
+            foreach (var cam in FindObjectsByType<Camera>()) cam.gameObject.SetActive(false);
+            foreach (var listener in FindObjectsByType<AudioListener>()) listener.enabled = false;
+
+            Mats = new MaterialLibrary();
+            Sounds = SoundBank.Create(transform);
+            Sounds.Volume = Settings.Volume;
+            Fx = Effects.Create(transform, Mats);
+            Rig = PlayerRig.Create(IsXR, Settings, Mats.Unlit(new Color(1f, 0.85f, 0.5f, 0.9f)), Mats.Lit(new Color(0.85f, 0.8f, 0.72f), 0.3f));
+            UIFactory.EnsureEventSystem();
+            Menu = MenuScreen.Create(Rig.Camera, IsXR, Mats);
+            Hud = Hud.Create(Rig);
+            MenuWorld = MenuWorld.Create(Mats);
+            Ready = true;
+            Debug.Log($"TF_VR {Protocol.GameVersion} ready ({XRBoot.RuntimeDescription}).");
+            EnterMenu();
+            yield return null; // let tracking settle so the menu lands in front of the real head position
+            if (IsXR) PlaceMenu();
+            HandleCommandLine();
+        }
+
+        // ------------------------------------------------------------------ flow
+
+        public void EnterMenu(string message = null, string title = "Disconnected")
+        {
+            Session?.Dispose();
+            Session = null;
+            MenuWorld.SetVisible(true);
+            Hud.SetVisible(false);
+            Hud.ClearTransient();
+            Hud.ShowScoreboard(false, null);
+            Rig.Body.enabled = true;
+            Rig.Teleport(Vector3.zero, 0f);
+            Rig.Motor.MovementEnabled = true;
+            Rig.Motor.Speed = 2.5f;
+            Rig.Motor.SpeedScale = 1f;
+            Rig.Motor.MaxJumps = 1;
+            Rig.SetGloveColor(new Color(0.85f, 0.8f, 0.72f));
+            OpenMenu(new MainMenuPage(), true);
+            if (!string.IsNullOrEmpty(message)) Menu.ShowModal(title, message);
+        }
+
+        /// <summary>Called by the session once the map is built.</summary>
+        public void EnterWorld(ClientSession s)
+        {
+            MenuWorld.SetVisible(false);
+            Hud.SetVisible(true);
+            Hud.ClearTransient();
+        }
+
+        public void PlaceMenu()
+        {
+            var inMenuWorld = !InGame;
+            Menu.PlaceInFront(Rig.Head, IsXR ? 1.45f : 1.25f, Rig.FeetPosition.y, inMenuWorld);
+        }
+
+        public void OpenMenu(MenuPage page, bool reset)
+        {
+            if (!Menu.Visible || InGame) PlaceMenu();
+            Menu.SetVisible(true);
+            if (reset) Menu.ResetTo(page);
+            else Menu.Show(page);
+            SetGameplayInput(false);
+        }
+
+        public void CloseMenus()
+        {
+            if (!InGame) return;
+            Menu.CloseModal();
+            Menu.SetVisible(false);
+            SetGameplayInput(true);
+        }
+
+        public void ShowTeamSelect() => OpenMenu(new TeamSelectPage(), true);
+        public void ShowClassSelect() => OpenMenu(new ClassSelectPage(), true);
+
+        /// <summary>Gameplay = rays hidden, cursor locked (desktop). Menu = rays visible, cursor free.</summary>
+        public void SetGameplayInput(bool gameplay)
+        {
+            Rig.SetPointersEnabled(!gameplay || !InGame);
+            if (!IsXR)
+            {
+                var lockCursor = gameplay && InGame && !Application.isBatchMode;
+                Cursor.lockState = lockCursor ? CursorLockMode.Locked : CursorLockMode.None;
+                Cursor.visible = !lockCursor;
+                Rig.Motor.MouseLookRequiresButton = !lockCursor;
+            }
+            Hud.SetCrosshair(gameplay && InGame);
+        }
+
+        // ------------------------------------------------------------------ connect / host
+
+        public void Connect(string host, int port, string password = "")
+        {
+            ShutdownConnection(false);
+            pendingPassword = password ?? "";
+            helloSent = false;
+            Net = new NetClient();
+            Net.OnClosed += OnNetClosed;
+            Session = new ClientSession(this, Net, $"{host}:{port}");
+            Net.Connect(host, port);
+            OpenMenu(new ConnectingPage($"{host}:{port}"), true);
+        }
+
+        public void HostGame(HostConfig cfg)
+        {
+            ShutdownConnection(true);
+            Listen = new ListenServerHost();
+            if (!Listen.Start(cfg, out var error))
+            {
+                Listen = null;
+                Menu.ShowModal("Could not start the server", error);
+                return;
+            }
+            Connect("127.0.0.1", cfg.Port, cfg.Password);
+        }
+
+        public void Disconnect(string reason = "You left the game.")
+        {
+            ShutdownConnection(true);
+            EnterMenu(reason, "Disconnected");
+        }
+
+        private void ShutdownConnection(bool stopListenServer)
+        {
+            if (Net != null)
+            {
+                Net.OnClosed -= OnNetClosed;
+                Net.Disconnect();
+                Net = null;
+            }
+            Session?.Dispose();
+            Session = null;
+            if (stopListenServer && Listen != null)
+            {
+                Listen.Stop();
+                Listen = null;
+            }
+        }
+
+        private void OnNetClosed(string reason)
+        {
+            ShutdownConnection(true);
+            EnterMenu(reason, "Disconnected");
+        }
+
+        // ------------------------------------------------------------------ per frame
+
+        private void Update()
+        {
+            if (!Ready) return;
+            Net?.Poll();
+            if (Net != null && Net.State == NetClient.Status.Connected && !helloSent)
+            {
+                helloSent = true;
+                var hello = new HelloMsg
+                {
+                    Name = Settings.PlayerName, PlayerGuid = Settings.PlayerGuid, Password = pendingPassword,
+                    Platform = IsXR ? (Application.platform == RuntimePlatform.Android ? ClientPlatform.QuestStandalone : ClientPlatform.PcVr) : ClientPlatform.Desktop,
+                };
+                Net.Send(C2S.Hello, w => hello.Write(w));
+            }
+            Session?.Update(Time.deltaTime);
+            Browser.Update();
+            HandleGlobalInput();
+            Menu.SetFooter($"{Protocol.GameName} {Protocol.GameVersion}  ·  {XRBoot.RuntimeDescription}  ·  {Settings.PlayerName}" + (Net != null && Net.RttMs > 0 ? $"  ·  ping {Mathf.RoundToInt(Net.RttMs)} ms" : ""));
+        }
+
+        private void HandleGlobalInput()
+        {
+            var input = Rig.Input;
+            if (input.Menu.WasPressedThisFrame())
+            {
+                if (ScreenKeyboard.IsOpen) Menu.CloseModal();
+                else if (InGame)
+                {
+                    if (Menu.Visible && Session.Alive) CloseMenus();
+                    else if (!Menu.Visible) OpenMenu(new PausePage(), true);
+                }
+                else if (Session == null)
+                {
+                    PlaceMenu();
+                    Menu.SetVisible(true);
+                }
+            }
+            if (InGame)
+            {
+                var held = input.Scoreboard.IsPressed();
+                if (held != scoreboardHeld) { scoreboardHeld = held; Hud.ShowScoreboard(held, Session); }
+                else if (held && Time.frameCount % 15 == 0) Hud.ShowScoreboard(true, Session);
+                if (!IsXR && !Menu.Visible && input.Chat.WasPressedThisFrame()) OpenChat(false);
+                if (!IsXR && !Menu.Visible && Cursor.lockState != CursorLockMode.Locked && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+                    SetGameplayInput(true);
+            }
+        }
+
+        public void OpenChat(bool team)
+        {
+            if (Session == null) return;
+            OpenMenu(new PausePage(), true);
+            ScreenKeyboard.Open(team ? "Team chat" : "Chat", "", false, text =>
+            {
+                Session?.SendChat(text, team);
+                CloseMenus();
+            });
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        public void Haptic(float amplitude, float duration, bool both = false)
+        {
+            if (!IsXR) return;
+            var weaponLeft = Settings.LeftHanded;
+            SendHaptic(weaponLeft ? UnityEngine.InputSystem.CommonUsages.LeftHand : UnityEngine.InputSystem.CommonUsages.RightHand, amplitude, duration);
+            if (both) SendHaptic(weaponLeft ? UnityEngine.InputSystem.CommonUsages.RightHand : UnityEngine.InputSystem.CommonUsages.LeftHand, amplitude, duration);
+        }
+
+        private static void SendHaptic(string usage, float amplitude, float duration)
+        {
+            var device = InputSystem.GetDevice<XRControllerWithRumble>(usage);
+            device?.SendImpulse(Mathf.Clamp01(amplitude), duration);
+        }
+
+        public void SaveSettings()
+        {
+            Settings.Save();
+            Sounds.Volume = Settings.Volume;
+        }
+
+        public void Quit()
+        {
+            ShutdownConnection(true);
+            Settings.Save();
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        private void OnApplicationQuit()
+        {
+            ShutdownConnection(true);
+            Settings?.Save();
+            Browser.Dispose();
+            XRBoot.Stop();
+        }
+
+        // ------------------------------------------------------------------ command line, play-testing, self-test
+
+        private void HandleCommandLine()
+        {
+#if UNITY_EDITOR
+            var playtest = UnityEditor.SessionState.GetString("TFVR.PlaytestMap", "");
+            if (!string.IsNullOrEmpty(playtest))
+            {
+                UnityEditor.SessionState.EraseString("TFVR.PlaytestMap");
+                HostGame(new HostConfig { Name = "Play-test", Map = playtest, Bots = UnityEditor.SessionState.GetInt("TFVR.PlaytestBots", 4), MaxPlayers = 12, LanOnly = true });
+                return;
+            }
+#endif
+            var connect = CommandLine.Get("-connect");
+            if (CommandLine.Has("-host"))
+            {
+                HostGame(new HostConfig
+                {
+                    Name = Settings.HostName, Map = CommandLine.Get("-map") ?? Settings.HostMap, Bots = CommandLine.GetInt("-bots", Settings.HostBots),
+                    MaxPlayers = CommandLine.GetInt("-maxplayers", 12), Port = CommandLine.GetInt("-port", Protocol.DefaultPort), LanOnly = true,
+                });
+            }
+            else if (!string.IsNullOrEmpty(connect) && ClientPaths.TryParseAddress(connect, out var host, out var port))
+                Connect(host, port, CommandLine.Get("-password") ?? "");
+            if (CommandLine.Has("-autotest")) StartCoroutine(AutoTest(CommandLine.GetInt("-autotest", 20)));
+        }
+
+        /// <summary>
+        /// Headless end-to-end check used in CI / by Claude: run a build with
+        ///   -batchmode -nographics -desktop -connect 127.0.0.1:27015 -autotest 20
+        /// It joins a team, picks a class, spawns, fires, and exits with code 0 on success.
+        /// </summary>
+        private IEnumerator AutoTest(int seconds)
+        {
+            Debug.Log("AUTOTEST: started");
+            var deadline = Time.realtimeSinceStartup + 25f;
+            while (!InGame && Time.realtimeSinceStartup < deadline) yield return null;
+            if (!InGame) { Debug.LogError("AUTOTEST: FAIL - never got in game: " + (Net?.CloseReason ?? "no connection")); Exit(2); yield break; }
+            Debug.Log($"AUTOTEST: in game on {Session.MapName} ({Session.World.Data.Brushes.Count} brushes) as player {Session.LocalId}");
+            Session.JoinTeam(Team.Unassigned, true);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Session.JoinClass(1);
+            deadline = Time.realtimeSinceStartup + 15f;
+            while (!Session.Alive && Time.realtimeSinceStartup < deadline) yield return null;
+            if (!Session.Alive) { Debug.LogError("AUTOTEST: FAIL - never spawned"); Exit(3); yield break; }
+            Debug.Log($"AUTOTEST: spawned at {Rig.FeetPosition} team {Session.LocalTeam} class {Session.Defs.Class(Session.LocalClass)?.Name}");
+            var end = Time.realtimeSinceStartup + seconds;
+            var shots = 0;
+            while (Time.realtimeSinceStartup < end && Session != null)
+            {
+                if (Session.Alive && Time.frameCount % 60 == 0)
+                {
+                    var head = Rig.Head;
+                    Session.SendFire(new FireMsg { Slot = 0, Origin = head.position.ToVec3(), Direction = head.forward.ToVec3(), RenderTime = Session.RenderTime });
+                    shots++;
+                }
+                yield return null;
+            }
+            if (Session == null) { Debug.LogError("AUTOTEST: FAIL - disconnected: " + (Net?.CloseReason ?? "")); Exit(4); yield break; }
+            var avatars = Session.Avatars.Values.Count(a => a.gameObject.activeSelf);
+            Debug.Log($"AUTOTEST: PASS players={Session.Players.Count} visibleAvatars={avatars} shots={shots} health={Session.Local.Health} state={Session.Game?.State} rtt={Net?.RttMs:0}ms udp={Net?.UdpActive}");
+            Exit(0);
+        }
+
+        private static void Exit(int code)
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit(code);
+#endif
+        }
+    }
+}

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/Core/">
+    <Project Path="TFVR.Shared/TFVR.Shared.csproj" />
+    <Project Path="TFVR.Server.Core/TFVR.Server.Core.csproj" />
+  </Folder>
+  <Project Path="TFVR.Server/TFVR.Server.csproj" />
+  <Project Path="TFVR.TestClient/TFVR.TestClient.csproj" />
+  <Folder Name="/Plugins/">
+    <Project Path="Plugins/ExamplePlugin/ExamplePlugin.csproj" />
+  </Folder>
+</Solution>

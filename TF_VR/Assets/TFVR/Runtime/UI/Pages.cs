@@ -1,0 +1,482 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TFVR.Shared.Game;
+using TFVR.Shared.Net;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TFVR.Client
+{
+    // ============================================================================ main menu
+
+    public sealed class MainMenuPage : MenuPage
+    {
+        public override string Title => "TF_VR";
+        public override string Subtitle => "class-based team combat in VR";
+
+        public override void Build(RectTransform root)
+        {
+            var row = UIFactory.HStack(root, 40, new RectOffset(0, 0, 10, 10), TextAnchor.UpperLeft);
+            UIFactory.Stretch(row);
+            var left = UIFactory.VStack(row, 16, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(left, 620, null, 0, 1);
+            UIFactory.Button(left, "Find a Server", () => App.Menu.Show(new ServerBrowserPage()), ButtonStyle.Primary, 40, 104);
+            UIFactory.Button(left, "Create Server", () => App.Menu.Show(new CreateServerPage()), ButtonStyle.Secondary, 36, 92);
+            UIFactory.Button(left, "Direct Connect", () => App.Menu.Show(new DirectConnectPage()), ButtonStyle.Secondary, 36, 92);
+            UIFactory.Button(left, "Level Creator", () => App.Menu.Show(new LevelCreatorPage()), ButtonStyle.Secondary, 36, 92);
+            UIFactory.Button(left, "Settings", () => App.Menu.Show(new SettingsPage()), ButtonStyle.Secondary, 36, 92);
+            UIFactory.Spacer(left);
+            UIFactory.Button(left, "Quit", () => App.Quit(), ButtonStyle.Danger, 32, 80);
+
+            var right = UIFactory.VStack(row, 14, new RectOffset(30, 30, 24, 24));
+            UIFactory.Size(right, null, null, 1, 1);
+            right.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.04f);
+            UIFactory.Size(UIFactory.Label(right, $"Welcome, {App.Settings.PlayerName}", 40, TextAnchor.MiddleLeft, UIFactory.AccentLight, FontStyle.Bold), null, 56);
+            var mode = App.IsXR ? "You're in VR. Point a controller at this screen and pull the trigger to click."
+                                : "Desktop mode (no headset found). Click with the mouse; hold right-click to look around.";
+            UIFactory.Size(UIFactory.Label(right, mode, 28, TextAnchor.UpperLeft, UIFactory.TextDim), null, 80);
+            var controls = App.IsXR
+                ? "Move: left stick   Turn: right stick   Jump: A\nFire: trigger   Alt-fire: grip   Next weapon: B\nScores: hold Y   Menu: left menu button"
+                : "Move: WASD   Look: mouse   Jump: Space\nFire: left click   Alt-fire: right click   Weapons: 1-3 / wheel\nScores: Tab   Chat: T   Menu: Esc";
+            UIFactory.Size(UIFactory.Label(right, controls, 26, TextAnchor.UpperLeft), null, 120);
+            UIFactory.Size(UIFactory.Label(right, "Quick start: Create Server picks a map and fills it with bots so you can play right away. " +
+                                                  "To host for friends, run TFVR_Server on your PC and use Find a Server or Direct Connect.", 26, TextAnchor.UpperLeft, UIFactory.TextDim), null, 140);
+            UIFactory.Spacer(right);
+            UIFactory.Size(UIFactory.Button(right, "Recenter this screen", () => App.PlaceMenu(), ButtonStyle.Ghost, 26, 60), 380, 60);
+        }
+    }
+
+    // ============================================================================ server browser
+
+    public sealed class ServerBrowserPage : MenuPage
+    {
+        public override string Title => "Find a Server";
+        private RectTransform list;
+        private Text status;
+        private ServerInfo selected;
+        private ServerBrowser.Source source = ServerBrowser.Source.Lan;
+        private int lastCount = -1;
+        private Button connect, favorite;
+
+        public override void Build(RectTransform root)
+        {
+            var col = UIFactory.VStack(root, 14, new RectOffset(0, 0, 0, 0));
+            UIFactory.Stretch(col);
+            var tabs = UIFactory.HStack(col, 12, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(tabs, null, 70);
+            foreach (ServerBrowser.Source s in Enum.GetValues(typeof(ServerBrowser.Source)))
+            {
+                var src = s;
+                var b = UIFactory.Button(tabs, s.ToString(), () => { source = src; App.Menu.Rebuild(); }, src == source ? ButtonStyle.Primary : ButtonStyle.Secondary, 28, 70);
+                UIFactory.Size(b, 220, 70);
+            }
+            UIFactory.Size(UIFactory.Rect("Spacer", tabs), null, null, 1, -1);
+            UIFactory.Size(UIFactory.Button(tabs, "Refresh", Refresh, ButtonStyle.Secondary, 28, 70), 200, 70);
+
+            var header = UIFactory.Label(col, "  Server name                                              Map                     Players     Ping", 24, TextAnchor.MiddleLeft, UIFactory.TextDim);
+            UIFactory.Size(header, null, 30);
+            list = UIFactory.ScrollList(col);
+            status = UIFactory.Label(col, "", 26, TextAnchor.MiddleLeft, UIFactory.TextDim);
+            UIFactory.Size(status, null, 36);
+
+            var bottom = UIFactory.HStack(col, 16, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(bottom, null, 84);
+            UIFactory.Size(UIFactory.Button(bottom, "Back", () => App.Menu.Back(), ButtonStyle.Secondary), 200, 84);
+            UIFactory.Size(UIFactory.Rect("Spacer", bottom), null, null, 1, -1);
+            favorite = UIFactory.Button(bottom, "Add Favorite", ToggleFavorite, ButtonStyle.Secondary, 30);
+            UIFactory.Size(favorite, 280, 84);
+            connect = UIFactory.Button(bottom, "Connect", Connect, ButtonStyle.Primary, 34);
+            UIFactory.Size(connect, 300, 84);
+            Refresh();
+        }
+
+        private void Refresh()
+        {
+            selected = null;
+            lastCount = -1;
+            App.Browser.Refresh(source, App.Settings);
+        }
+
+        private string Addr(ServerInfo s) => $"{s.EndPoint.Address}:{s.EndPoint.Port}";
+
+        private void Connect()
+        {
+            if (selected == null) { App.Menu.Toast("Select a server first"); return; }
+            if (selected.Password)
+                ScreenKeyboard.Open("Server password", "", true, pw => App.Connect(selected.EndPoint.Address.ToString(), selected.EndPoint.Port, pw));
+            else App.Connect(selected.EndPoint.Address.ToString(), selected.EndPoint.Port);
+        }
+
+        private void ToggleFavorite()
+        {
+            if (selected == null) return;
+            App.Settings.ToggleFavorite(Addr(selected));
+            App.Menu.Toast(App.Settings.Favorites.Contains(Addr(selected)) ? "Added to favorites" : "Removed from favorites");
+        }
+
+        public override void Tick()
+        {
+            status.text = App.Browser.Status;
+            if (App.Browser.Results.Count == lastCount) return;
+            lastCount = App.Browser.Results.Count;
+            UIFactory.Clear(list);
+            foreach (var s in App.Browser.Results.OrderBy(r => r.PingMs))
+            {
+                var info = s;
+                var compatible = info.ProtocolVersion == 0 || info.ProtocolVersion == Protocol.Version;
+                var name = (info.Password ? "[locked] " : "") + info.Name + (compatible ? "" : "  (different version)");
+                var text = $"{Pad(name, 52)} {Pad(info.Map, 22)} {info.Players - info.Bots}/{info.MaxPlayers}{(info.Bots > 0 ? $" +{info.Bots}" : ""),-8} {info.PingMs} ms";
+                var b = UIFactory.Button(list, text, () => { selected = info; App.Menu.Toast(info.Name + " selected"); }, ButtonStyle.Ghost, 26, 58);
+                var t = b.GetComponentInChildren<Text>();
+                t.alignment = TextAnchor.MiddleLeft;
+                t.fontStyle = FontStyle.Normal;
+                if (!compatible) b.interactable = false;
+            }
+        }
+
+        private static string Pad(string s, int n) => s.Length > n ? s.Substring(0, n - 1) + "~" : s.PadRight(n);
+    }
+
+    public sealed class DirectConnectPage : MenuPage
+    {
+        public override string Title => "Direct Connect";
+        private string address = "";
+        private string password = "";
+
+        public override void Build(RectTransform root)
+        {
+            if (address.Length == 0 && App.Settings.History.Count > 0) address = App.Settings.History[0];
+            var col = UIFactory.VStack(root, 18, new RectOffset(0, 600, 0, 0));
+            UIFactory.Stretch(col);
+            UIFactory.Size(UIFactory.Label(col, "Enter the server's IP address (and port if it isn't 27015). On your own network that's the LAN address the server prints when it starts, e.g. 192.168.1.20.", 28, TextAnchor.UpperLeft, UIFactory.TextDim), null, 90);
+            UIFactory.TextField(col, "Address", () => address, v => address = v.Trim(), false, "192.168.1.20:27015");
+            UIFactory.TextField(col, "Password (if the server has one)", () => password, v => password = v, true, "(none)");
+            var row = UIFactory.HStack(col, 16, new RectOffset(0, 0, 10, 0));
+            UIFactory.Size(row, null, 94);
+            UIFactory.Size(UIFactory.Button(row, "Back", () => App.Menu.Back(), ButtonStyle.Secondary), 200, 84);
+            UIFactory.Size(UIFactory.Button(row, "Connect", () =>
+            {
+                if (!ClientPaths.TryParseAddress(address, out var host, out var port)) { App.Menu.Toast("That address doesn't look right"); return; }
+                App.Connect(host, port, password);
+            }), 320, 84);
+            if (App.Settings.History.Count > 0)
+            {
+                UIFactory.Size(UIFactory.Label(col, "Recent:", 26, TextAnchor.MiddleLeft, UIFactory.TextDim), null, 36);
+                foreach (var h in App.Settings.History.Take(4))
+                {
+                    var addr = h;
+                    UIFactory.Button(col, addr, () => { address = addr; App.Menu.Rebuild(); }, ButtonStyle.Ghost, 26, 52);
+                }
+            }
+        }
+    }
+
+    // ============================================================================ create server
+
+    public sealed class CreateServerPage : MenuPage
+    {
+        public override string Title => "Create Server";
+        public override string Subtitle => "runs a server inside the game (a listen server)";
+        private List<string> maps;
+        private int mapIndex;
+
+        public override void Build(RectTransform root)
+        {
+            var s = App.Settings;
+            maps = MapCatalog.AllLocalMaps();
+            mapIndex = Mathf.Max(0, maps.IndexOf(s.HostMap));
+            var row = UIFactory.HStack(root, 40, new RectOffset(0, 0, 0, 0), TextAnchor.UpperLeft);
+            UIFactory.Stretch(row);
+
+            var left = UIFactory.VStack(row, 10, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(left, 680, null, 0, 1);
+            UIFactory.Size(UIFactory.Label(left, "Map", 28, TextAnchor.MiddleLeft, UIFactory.TextDim), null, 34);
+            var list = UIFactory.ScrollList(left);
+            for (var i = 0; i < maps.Count; i++)
+            {
+                var idx = i;
+                var name = maps[i];
+                var b = UIFactory.Button(list, $"{name}   <size=22>({GameModes.Title(GameModes.FromMapName(name))})</size>", () => { mapIndex = idx; s.HostMap = name; App.Menu.Rebuild(); },
+                    i == mapIndex ? ButtonStyle.Primary : ButtonStyle.Ghost, 28, 64);
+                b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
+            }
+
+            var right = UIFactory.VStack(row, 8, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(right, null, null, 1, 1);
+            UIFactory.TextField(right, "Server name", () => s.HostName, v => s.HostName = v);
+            UIFactory.Slider(right, "Max players", 2, 24, s.HostMaxPlayers, true, v => ((int)v).ToString(), v => s.HostMaxPlayers = (int)v);
+            UIFactory.Slider(right, "Bots", 0, 16, s.HostBots, true, v => v == 0 ? "none" : ((int)v).ToString(), v => s.HostBots = (int)v);
+            UIFactory.TextField(right, "Password (optional)", () => s.HostPassword, v => s.HostPassword = v, true, "(none)");
+            UIFactory.Toggle(right, "LAN only (don't announce to the master server)", s.HostLanOnly, v => s.HostLanOnly = v, 26);
+            UIFactory.Spacer(right);
+            var buttons = UIFactory.HStack(right, 16, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(buttons, null, 90);
+            UIFactory.Size(UIFactory.Button(buttons, "Back", () => App.Menu.Back(), ButtonStyle.Secondary), 180, 84);
+            UIFactory.Size(UIFactory.Button(buttons, "Start", () =>
+            {
+                s.Save();
+                App.HostGame(new HostConfig
+                {
+                    Name = s.HostName, Map = maps.Count > 0 ? maps[mapIndex] : "koth_ridgeline", MaxPlayers = s.HostMaxPlayers,
+                    Bots = s.HostBots, Password = s.HostPassword, LanOnly = s.HostLanOnly, MasterServer = s.MasterServers,
+                });
+            }, ButtonStyle.Primary, 36), 300, 84);
+        }
+    }
+
+    // ============================================================================ settings
+
+    public sealed class SettingsPage : MenuPage
+    {
+        public override string Title => "Settings";
+
+        public override void Build(RectTransform root)
+        {
+            var s = App.Settings;
+            var row = UIFactory.HStack(root, 50, new RectOffset(0, 0, 0, 0), TextAnchor.UpperLeft);
+            UIFactory.Stretch(row);
+            var left = UIFactory.VStack(row, 6, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(left, null, null, 1, 1);
+            UIFactory.TextField(left, "Player name", () => s.PlayerName, v => { if (!string.IsNullOrWhiteSpace(v)) s.PlayerName = v.Trim(); });
+            UIFactory.Toggle(left, "Snap turning (off = smooth)", s.SnapTurn, v => s.SnapTurn = v, 28);
+            UIFactory.Slider(left, "Snap angle", 15, 90, s.SnapAngle, true, v => $"{v:0}°", v => s.SnapAngle = Mathf.Round(v / 15f) * 15f);
+            UIFactory.Slider(left, "Smooth turn speed", 30, 360, s.SmoothTurnSpeed, true, v => $"{v:0}°/s", v => s.SmoothTurnSpeed = v);
+            UIFactory.Toggle(left, "Move where I look (off = where my hand points)", s.HeadRelativeMovement, v => s.HeadRelativeMovement = v, 26);
+            UIFactory.Toggle(left, "Left-handed (weapon in left hand) - restart to apply", s.LeftHanded, v => s.LeftHanded = v, 26);
+
+            var right = UIFactory.VStack(row, 6, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(right, null, null, 1, 1);
+            UIFactory.Slider(right, "Seated height boost", 0, 0.8f, s.HeightOffset, false, v => $"{v * 100:0} cm", v => { s.HeightOffset = v; if (App.Rig.IsXR) App.Rig.HeightOffset.localPosition = new Vector3(0, v, 0); });
+            UIFactory.Slider(right, "Volume", 0, 1, s.Volume, false, v => $"{v * 100:0}%", v => { s.Volume = v; App.Sounds.Volume = v; });
+            UIFactory.Slider(right, "Mouse sensitivity", 0.2f, 3f, s.MouseSensitivity, false, v => $"{v:0.0}x", v => s.MouseSensitivity = v);
+            UIFactory.TextField(right, "Master server(s) for the Internet tab", () => s.MasterServers, v => s.MasterServers = v.Trim(), false, "host:27010");
+            UIFactory.Toggle(right, "Force desktop mode (no VR) - restart to apply", s.ForceDesktop, v => s.ForceDesktop = v, 26);
+            UIFactory.Size(UIFactory.Label(right, $"Your player ID (give it to a server admin to be added to admins.cfg):\n<color=#ffd27a>{s.PlayerGuid}</color>", 22, TextAnchor.UpperLeft, UIFactory.TextDim), null, 70);
+            UIFactory.Spacer(right);
+            var buttons = UIFactory.HStack(right, 16, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleRight);
+            UIFactory.Size(buttons, null, 84);
+            UIFactory.Size(UIFactory.Rect("Spacer", buttons), null, null, 1, -1);
+            UIFactory.Size(UIFactory.Button(buttons, "Save & Back", () => { App.SaveSettings(); App.Menu.Back(); }), 320, 84);
+        }
+
+        public override void OnClosed() => App.SaveSettings();
+    }
+
+    // ============================================================================ level creator info
+
+    public sealed class LevelCreatorPage : MenuPage
+    {
+        public override string Title => "Level Creator";
+
+        public override void Build(RectTransform root)
+        {
+            var col = UIFactory.VStack(root, 16, new RectOffset(0, 0, 0, 0));
+            UIFactory.Stretch(col);
+            var text =
+                "<b>Build maps in the Unity editor:</b> open the project and choose <color=#ffd27a>TF_VR > Level Creator</color>. Add boxes, ramps, stairs and " +
+                "cylinders, drop in spawns, control points, flags, health/ammo and resupply lockers, then press <b>Play-test</b> to jump straight in with bots.\n\n" +
+                "<b>Or describe a map to Claude:</b> maps are plain JSON (docs/LEVEL_CREATION.md), so an assistant can write a complete, playable map from a description.\n\n" +
+                "<b>Sharing:</b> put the .json in your server's tfvr/maps folder. Players without the map download it automatically when they join, like TF2's map downloads.\n\n" +
+                $"<b>Your local maps folder</b> (maps here appear in Create Server):\n<color=#b8ad9e>{ClientPaths.MapsDir}</color>";
+            UIFactory.Size(UIFactory.Label(col, text, 28, TextAnchor.UpperLeft), null, null, -1, 1);
+            var row = UIFactory.HStack(col, 16, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(row, null, 84);
+            UIFactory.Size(UIFactory.Button(row, "Back", () => App.Menu.Back(), ButtonStyle.Secondary), 200, 84);
+            if (!App.IsXR && !Application.isMobilePlatform)
+                UIFactory.Size(UIFactory.Button(row, "Open maps folder", () => Application.OpenURL("file://" + ClientPaths.MapsDir), ButtonStyle.Secondary, 30), 340, 84);
+        }
+    }
+
+    // ============================================================================ connecting
+
+    public sealed class ConnectingPage : MenuPage
+    {
+        private readonly string address;
+        private Text status;
+        private Image bar;
+        public ConnectingPage(string address) { this.address = address; }
+        public override string Title => "Connecting";
+        public override string Subtitle => address;
+
+        public override void Build(RectTransform root)
+        {
+            var col = UIFactory.VStack(root, 24, new RectOffset(120, 120, 120, 0));
+            UIFactory.Stretch(col);
+            status = UIFactory.Label(col, "Connecting...", 40, TextAnchor.MiddleCenter);
+            UIFactory.Size(status, null, 80);
+            var bg = UIFactory.Panel(col, UIFactory.PanelLight, "Progress");
+            UIFactory.Size(bg, null, 30);
+            bar = UIFactory.Panel(bg.transform, UIFactory.Accent, "Fill");
+            bar.rectTransform.anchorMin = Vector2.zero;
+            bar.rectTransform.anchorMax = new Vector2(0, 1);
+            bar.rectTransform.offsetMin = bar.rectTransform.offsetMax = Vector2.zero;
+            UIFactory.Spacer(col, 40, 0);
+            var b = UIFactory.Button(col, "Cancel", () => App.Disconnect("Cancelled."), ButtonStyle.Secondary);
+            UIFactory.Size(b, 300, 84);
+        }
+
+        public override void Tick()
+        {
+            var s = App.Session;
+            var n = App.Net;
+            if (s == null || n == null) return;
+            var text = n.State == NetClient.Status.Resolving ? "Looking up server..." :
+                       n.State == NetClient.Status.Connecting ? "Connecting..." :
+                       s.State == ClientSession.Phase.Handshake ? "Joining..." : s.StatusText;
+            status.text = text;
+            var p = s.State == ClientSession.Phase.DownloadingMap ? s.Progress : n.State == NetClient.Status.Connected ? 0.5f : 0.1f + Mathf.PingPong(Time.time * 0.3f, 0.3f);
+            bar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(p), 1);
+        }
+    }
+
+    // ============================================================================ in-game: team, class, pause, admin
+
+    public sealed class TeamSelectPage : MenuPage
+    {
+        public override string Title => "Choose a Team";
+        public override string Subtitle => App.Session != null ? $"{App.Session.MapName}  ·  {GameModes.Title(App.Session.Mode)}" : "";
+
+        public override void Build(RectTransform root)
+        {
+            var s = App.Session;
+            var col = UIFactory.VStack(root, 24, new RectOffset(0, 0, 10, 0));
+            UIFactory.Stretch(col);
+            var row = UIFactory.HStack(col, 40, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleCenter);
+            UIFactory.Size(row, null, 360);
+            int Count(Team t) => s?.Players.Values.Count(p => p.Team == t) ?? 0;
+            UIFactory.Size(UIFactory.Button(row, $"RED\n<size=30>{Count(Team.Red)} players</size>", () => s?.JoinTeam(Team.Red), ButtonStyle.Red, 64, 340), 560, 340);
+            UIFactory.Size(UIFactory.Button(row, $"BLUE\n<size=30>{Count(Team.Blue)} players</size>", () => s?.JoinTeam(Team.Blue), ButtonStyle.Blue, 64, 340), 560, 340);
+            var row2 = UIFactory.HStack(col, 30, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleCenter);
+            UIFactory.Size(row2, null, 90);
+            UIFactory.Size(UIFactory.Button(row2, "Auto-assign", () => s?.JoinTeam(Team.Unassigned, true), ButtonStyle.Primary), 360, 84);
+            UIFactory.Size(UIFactory.Button(row2, "Spectate", () => s?.JoinTeam(Team.Spectator), ButtonStyle.Secondary), 300, 84);
+            UIFactory.Size(UIFactory.Button(row2, "Disconnect", () => App.Disconnect(), ButtonStyle.Danger), 300, 84);
+        }
+    }
+
+    public sealed class ClassSelectPage : MenuPage
+    {
+        public override string Title => "Choose a Class";
+        public override string Subtitle => App.Session != null ? $"Team {Teams.Name(App.Session.LocalTeam)}" : "";
+
+        public override void Build(RectTransform root)
+        {
+            var s = App.Session;
+            var defs = s?.Defs ?? GameDefs.CreateDefault();
+            var col = UIFactory.VStack(root, 18, new RectOffset(0, 0, 0, 0));
+            UIFactory.Stretch(col);
+            var grid = UIFactory.Grid(col, new Vector2(490, 290), new Vector2(20, 20), 3);
+            UIFactory.Size(grid, null, 620);
+            for (var i = 0; i < defs.Classes.Count; i++)
+            {
+                var idx = i;
+                var c = defs.Classes[i];
+                var weapons = string.Join(", ", c.Weapons.Select(w => defs.Weapon(defs.WeaponIndexOf(w))?.Name ?? w));
+                var label = $"<b><size=40>{c.Name}</size></b>\n<size=24>{c.Health} HP · speed {c.Speed:0.#}{(c.Jumps > 1 ? " · double jump" : "")}</size>\n<size=22>{weapons}</size>\n<size=21><color=#3a2e22>{c.Description}</color></size>";
+                var b = UIFactory.Button(grid, label, () => s?.JoinClass(idx), s != null && s.LocalClass == idx ? ButtonStyle.Primary : ButtonStyle.Secondary, 26, 290);
+                var img = b.GetComponent<Image>();
+                var accent = MaterialLibrary.Hex(c.Color);
+                var colors = b.colors;
+                colors.normalColor = Color.Lerp(UIFactory.PanelLight, accent, 0.35f);
+                colors.highlightedColor = Color.Lerp(UIFactory.PanelLight, accent, 0.7f);
+                b.colors = colors;
+                var t = b.GetComponentInChildren<Text>();
+                t.alignment = TextAnchor.MiddleCenter;
+                t.fontStyle = FontStyle.Normal;
+                t.color = UIFactory.TextColor;
+            }
+            var row = UIFactory.HStack(col, 20, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(row, null, 84);
+            UIFactory.Size(UIFactory.Button(row, "Change team", () => App.ShowTeamSelect(), ButtonStyle.Secondary), 300, 84);
+            if (s != null && s.Alive) UIFactory.Size(UIFactory.Button(row, "Resume", () => App.CloseMenus(), ButtonStyle.Secondary), 240, 84);
+        }
+    }
+
+    public sealed class PausePage : MenuPage
+    {
+        public override string Title => App.Session?.ServerName ?? "Paused";
+        public override string Subtitle => App.Session != null ? $"{App.Session.MapName}  ·  {GameModes.Title(App.Session.Mode)}" : "";
+
+        public override void Build(RectTransform root)
+        {
+            var s = App.Session;
+            var row = UIFactory.HStack(root, 40, new RectOffset(0, 0, 0, 0), TextAnchor.UpperLeft);
+            UIFactory.Stretch(row);
+            var left = UIFactory.VStack(row, 14, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(left, 560, null, 0, 1);
+            UIFactory.Button(left, "Resume", () => App.CloseMenus(), ButtonStyle.Primary, 40, 96);
+            UIFactory.Button(left, "Change Class", () => App.ShowClassSelect(), ButtonStyle.Secondary);
+            UIFactory.Button(left, "Change Team", () => App.ShowTeamSelect(), ButtonStyle.Secondary);
+            UIFactory.Button(left, "Chat", () => App.OpenChat(false), ButtonStyle.Secondary);
+            UIFactory.Button(left, "Team Chat", () => App.OpenChat(true), ButtonStyle.Secondary);
+            if (s != null && s.IsAdmin) UIFactory.Button(left, "Server Admin", () => App.Menu.Show(new AdminPage()), ButtonStyle.Secondary);
+            UIFactory.Button(left, "Settings", () => App.Menu.Show(new SettingsPage()), ButtonStyle.Secondary);
+            UIFactory.Spacer(left);
+            UIFactory.Button(left, App.Listen != null ? "Stop Server & Leave" : "Disconnect", () => App.Disconnect(), ButtonStyle.Danger);
+
+            var right = UIFactory.VStack(row, 10, new RectOffset(20, 20, 10, 10));
+            UIFactory.Size(right, null, null, 1, 1);
+            right.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.04f);
+            var players = s?.Players.Values.OrderBy(p => p.Team).ThenByDescending(p => p.Score).ToList() ?? new List<PlayerInfoEntry>();
+            UIFactory.Size(UIFactory.Label(right, $"Players ({players.Count})", 30, TextAnchor.MiddleLeft, UIFactory.AccentLight, FontStyle.Bold), null, 44);
+            var list = UIFactory.ScrollList(right, 4);
+            foreach (var p in players)
+            {
+                var color = p.Team == Team.Red ? "#e0574a" : p.Team == Team.Blue ? "#5c93db" : "#b8ad9e";
+                var cls = s.Defs.Class(p.ClassId == Protocol.NoClass ? -1 : p.ClassId)?.Name ?? "-";
+                UIFactory.Size(UIFactory.Label(list, $"<color={color}>{p.Name}</color>  <size=22><color=#b8ad9e>{cls} · {p.Score} pts · {(p.IsBot ? "bot" : p.Ping + " ms")}</color></size>", 26), null, 38);
+            }
+            if (s != null && !string.IsNullOrWhiteSpace(s.Motd))
+                UIFactory.Size(UIFactory.Label(right, s.Motd, 22, TextAnchor.UpperLeft, UIFactory.TextDim), null, 90);
+        }
+    }
+
+    /// <summary>In-game admin tools (for players listed in the server's admins.cfg, or the host of a listen server).</summary>
+    public sealed class AdminPage : MenuPage
+    {
+        public override string Title => "Server Admin";
+
+        public override void Build(RectTransform root)
+        {
+            var s = App.Session;
+            var row = UIFactory.HStack(root, 30, new RectOffset(0, 0, 0, 0), TextAnchor.UpperLeft);
+            UIFactory.Stretch(row);
+
+            var maps = UIFactory.VStack(row, 8, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(maps, 520, null, 0, 1);
+            UIFactory.Size(UIFactory.Label(maps, "Change map", 28, TextAnchor.MiddleLeft, UIFactory.TextDim), null, 36);
+            var list = UIFactory.ScrollList(maps);
+            foreach (var m in s.MapList.Maps)
+            {
+                var map = m;
+                var b = UIFactory.Button(list, map, () => App.Menu.ShowModal("Change map?", $"Switch everyone to {map}?", "Change", () => s.SendAdmin("changelevel " + map), "Cancel"), map == s.MapName ? ButtonStyle.Primary : ButtonStyle.Ghost, 28, 60);
+                b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
+            }
+
+            var tools = UIFactory.VStack(row, 12, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(tools, 420, null, 0, 1);
+            UIFactory.Size(UIFactory.Label(tools, "Round & bots", 28, TextAnchor.MiddleLeft, UIFactory.TextDim), null, 36);
+            UIFactory.Button(tools, "Restart round", () => s.SendAdmin("mp_restartgame 3"), ButtonStyle.Secondary, 30, 76);
+            UIFactory.Button(tools, "Add 2 bots", () => s.SendAdmin("bot_add 2"), ButtonStyle.Secondary, 30, 76);
+            UIFactory.Button(tools, "Remove all bots", () => s.SendAdmin("tfvr_bot_quota 0; bot_kick all"), ButtonStyle.Secondary, 30, 76);
+            UIFactory.Button(tools, "Show server status", () => s.SendAdmin("status"), ButtonStyle.Secondary, 30, 76);
+            UIFactory.Button(tools, "Type a console command", () => ScreenKeyboard.Open("Console command", "", false, cmd => s.SendAdmin(cmd)), ButtonStyle.Secondary, 30, 76);
+            UIFactory.Spacer(tools);
+            UIFactory.Button(tools, "Back", () => App.Menu.Back(), ButtonStyle.Secondary, 30, 80);
+
+            var players = UIFactory.VStack(row, 8, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(players, null, null, 1, 1);
+            UIFactory.Size(UIFactory.Label(players, "Players (tap to kick)", 28, TextAnchor.MiddleLeft, UIFactory.TextDim), null, 36);
+            var plist = UIFactory.ScrollList(players);
+            foreach (var p in s.Players.Values.Where(p => p.Id != s.LocalId).OrderBy(p => p.Name))
+            {
+                var id = p.Id;
+                var name = p.Name;
+                UIFactory.Button(plist, $"{name}{(p.IsBot ? " (bot)" : "")}", () => App.Menu.ShowModal("Kick player?", $"Kick {name} from the server?", "Kick", () => s.SendAdmin($"kick #{id}"), "Cancel"), ButtonStyle.Ghost, 26, 56);
+            }
+            var output = UIFactory.Label(players, App.LastConsoleOutput, 20, TextAnchor.UpperLeft, UIFactory.TextDim);
+            UIFactory.Size(output, null, 180);
+        }
+    }
+}

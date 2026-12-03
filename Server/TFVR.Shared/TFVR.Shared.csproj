@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Protocol, map format, math and game definitions shared with the Unity client.
+    The source lives in the Unity project (TF_VR/Assets/TFVR/Shared) so both sides always compile the same code.
+    netstandard2.1 + C# 9 = exactly what Unity 6 supports, so this build also proves Unity compatibility.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>TFVR.Shared</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../TF_VR/Assets/TFVR/Shared/**/*.cs" />
+  </ItemGroup>
+</Project>

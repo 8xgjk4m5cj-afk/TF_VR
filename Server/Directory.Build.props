@@ -1,0 +1,11 @@
+<Project>
+  <!-- Shared settings for every project in the TF_VR server solution. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Company>TF_VR</Company>
+    <Product>TF_VR Dedicated Server</Product>
+    <Deterministic>true</Deterministic>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+</Project>
