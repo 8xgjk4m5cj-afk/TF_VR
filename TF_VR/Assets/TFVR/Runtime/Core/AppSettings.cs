@@ -20,6 +20,8 @@ namespace TFVR.Client
         public float SmoothTurnSpeed = 120f;
         public float HeightOffset;            // seated play: added to head height (meters)
         public bool HeadRelativeMovement = true;
+        public bool MirrorControls;           // swap sticks and face buttons between hands (weapon hand unchanged)
+        public Dictionary<string, string> Bindings = new Dictionary<string, string>(); // action -> "weapon:trigger" etc.; missing = default
         public float Volume = 0.8f;
         public float MouseSensitivity = 1f;
         public bool ForceDesktop;
@@ -48,6 +50,8 @@ namespace TFVR.Client
                 s.SmoothTurnSpeed = j["smoothTurnSpeed"].AsFloat(s.SmoothTurnSpeed);
                 s.HeightOffset = j["heightOffset"].AsFloat(s.HeightOffset);
                 s.HeadRelativeMovement = j["headRelativeMovement"].AsBool(s.HeadRelativeMovement);
+                s.MirrorControls = j["mirrorControls"].AsBool(s.MirrorControls);
+                foreach (var kv in j["bindings"].Members) s.Bindings[kv.Key] = kv.Value.AsString();
                 s.Volume = j["volume"].AsFloat(s.Volume);
                 s.MouseSensitivity = j["mouseSensitivity"].AsFloat(s.MouseSensitivity);
                 s.ForceDesktop = j["forceDesktop"].AsBool(s.ForceDesktop);
@@ -70,7 +74,10 @@ namespace TFVR.Client
         public void Save()
         {
             JsonValue List(List<string> l) { var a = JsonValue.NewArray(); foreach (var x in l) a.Add(JsonValue.From(x)); return a; }
+            var binds = JsonValue.NewObject();
+            foreach (var kv in Bindings) binds.Set(kv.Key, kv.Value);
             var j = JsonValue.NewObject()
+                .Set("mirrorControls", MirrorControls).Set("bindings", binds)
                 .Set("playerName", PlayerName).Set("playerGuid", PlayerGuid).Set("leftHanded", LeftHanded).Set("snapTurn", SnapTurn)
                 .Set("snapAngle", SnapAngle).Set("smoothTurnSpeed", SmoothTurnSpeed).Set("heightOffset", HeightOffset)
                 .Set("headRelativeMovement", HeadRelativeMovement).Set("volume", Volume).Set("mouseSensitivity", MouseSensitivity)

@@ -85,8 +85,18 @@ namespace TFVR.Client
             Ready = true;
             Debug.Log($"TF_VR {Protocol.GameVersion} ready ({XRBoot.RuntimeDescription}).");
             EnterMenu();
-            yield return null; // let tracking settle so the menu lands in front of the real head position
-            if (IsXR) PlaceMenu();
+            if (IsXR)
+            {
+                // Wait for real head tracking (Steam Link / Link can take a moment) so you start centered on the
+                // platform with the screen at your actual eye height, instead of wherever the head was at frame 1.
+                var waited = 0f;
+                while (waited < 3f && (Rig.Head.localPosition.y < 0.3f || waited < 0.25f)) { waited += Time.unscaledDeltaTime; yield return null; }
+                if (Session == null)
+                {
+                    Rig.Teleport(Vector3.zero, 0f);
+                    PlaceMenu();
+                }
+            }
             HandleCommandLine();
         }
 
@@ -103,10 +113,13 @@ namespace TFVR.Client
             Rig.Body.enabled = true;
             Rig.Teleport(Vector3.zero, 0f);
             Rig.Motor.MovementEnabled = true;
+            Rig.Motor.Flying = true; // boot world: free flight, steered by the off-hand controller
+            Rig.Motor.FlySpeed = 4f;
             Rig.Motor.Speed = 2.5f;
             Rig.Motor.SpeedScale = 1f;
             Rig.Motor.MaxJumps = 1;
             Rig.SetGloveColor(new Color(0.85f, 0.8f, 0.72f));
+            PlaceMenu(); // back on the platform, screen in front; it stays put from here on
             OpenMenu(new MainMenuPage(), true);
             if (!string.IsNullOrEmpty(message)) Menu.ShowModal(title, message);
         }
@@ -114,15 +127,26 @@ namespace TFVR.Client
         /// <summary>Called by the session once the map is built.</summary>
         public void EnterWorld(ClientSession s)
         {
+            Rig.Motor.Flying = false;
             MenuWorld.SetVisible(false);
             Hud.SetVisible(true);
             Hud.ClearTransient();
         }
 
+        /// <summary>
+        /// Puts the screen in front of the player. In the boot world it then stays locked to that spot in the world
+        /// (walk/fly around it, lean in); only the recenter button (X / Menu) or the Recenter button moves it.
+        /// </summary>
         public void PlaceMenu()
         {
-            var inMenuWorld = !InGame;
-            Menu.PlaceInFront(Rig.Head, IsXR ? 1.45f : 1.25f, Rig.FeetPosition.y, inMenuWorld);
+            if (InGame)
+            {
+                Menu.PlaceInFront(Rig.Head, IsXR ? 1.45f : 1.25f, Rig.FeetPosition.y, false);
+                return;
+            }
+            // Boot world: the lectern stands on the real floor (y = 0), and only when you're near it.
+            var nearFloor = Rig.Head.position.y < 2.6f;
+            Menu.PlaceInFront(Rig.Head, IsXR ? 1.45f : 1.25f, 0f, nearFloor);
         }
 
         public void OpenMenu(MenuPage page, bool reset)
@@ -295,6 +319,7 @@ namespace TFVR.Client
         public void SaveSettings()
         {
             Settings.Save();
+            Rig.RebuildInput(Settings); // controller mapping / mirror changes apply immediately
             Sounds.Volume = Settings.Volume;
         }
 

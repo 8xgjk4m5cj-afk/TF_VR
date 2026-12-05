@@ -105,6 +105,7 @@ namespace TFVR.Shared.Game
         public float Speed = 3.5f;
         public int Jumps = 1;
         public float JumpHeight = 1.1f;
+        public float AirJumpHeight;          // height of double/multi jumps; 0 = same as JumpHeight
         public float Regen;
         public string Color = "#cccccc";
         public List<string> Weapons = new List<string>();
@@ -115,7 +116,7 @@ namespace TFVR.Shared.Game
             foreach (var w in Weapons) weapons.Add(JsonValue.From(w));
             return JsonValue.NewObject()
                 .Set("id", Id).Set("name", Name).Set("description", Description).Set("health", Health).Set("speed", Speed)
-                .Set("jumps", Jumps).Set("jumpHeight", JumpHeight).Set("regen", Regen).Set("color", Color).Set("weapons", weapons);
+                .Set("jumps", Jumps).Set("jumpHeight", JumpHeight).Set("airJumpHeight", AirJumpHeight).Set("regen", Regen).Set("color", Color).Set("weapons", weapons);
         }
 
         public static ClassDef FromJson(JsonValue j) => new ClassDef
@@ -123,6 +124,7 @@ namespace TFVR.Shared.Game
             Id = j["id"].AsString("class"), Name = j["name"].AsString("Class"), Description = j["description"].AsString(),
             Health = Math.Max(1, j["health"].AsInt(150)), Speed = MathUtil.Clamp(j["speed"].AsFloat(3.5f), 0.5f, 12f),
             Jumps = MathUtil.Clamp(j["jumps"].AsInt(1), 0, 4), JumpHeight = MathUtil.Clamp(j["jumpHeight"].AsFloat(1.1f), 0f, 5f),
+            AirJumpHeight = MathUtil.Clamp(j["airJumpHeight"].AsFloat(0f), 0f, 6f),
             Regen = j["regen"].AsFloat(0), Color = j["color"].AsString("#cccccc"), Weapons = j["weapons"].AsStringList(),
         };
     }
@@ -235,7 +237,7 @@ namespace TFVR.Shared.Game
             });
             d.Classes.AddRange(new[]
             {
-                new ClassDef { Id = "runner", Name = "Runner", Description = "Fastest class. Double jump. Close-range scattergun bursts.", Health = 125, Speed = 5.0f, Jumps = 2, Color = "#e8c547", Weapons = { "scattergun", "pistol", "bat" } },
+                new ClassDef { Id = "runner", Name = "Runner", Description = "Fastest class. Double jump. Close-range scattergun bursts.", Health = 125, Speed = 6.0f, Jumps = 2, AirJumpHeight = 2.2f, Color = "#e8c547", Weapons = { "scattergun", "pistol", "bat" } },
                 new ClassDef { Id = "rocketeer", Name = "Rocketeer", Description = "Splash damage soldier. Rocket-jump with your own blasts.", Health = 200, Speed = 3.4f, Color = "#c8553d", Weapons = { "rocket_launcher", "shotgun", "shovel" } },
                 new ClassDef { Id = "bulwark", Name = "Bulwark", Description = "Huge health and a minigun. Slows down while firing.", Health = 300, Speed = 2.8f, JumpHeight = 0.9f, Color = "#7a5c3e", Weapons = { "minigun", "shotgun", "fists" } },
                 new ClassDef { Id = "mender", Name = "Mender", Description = "Heals and overheals teammates with the beam. Regenerates.", Health = 150, Speed = 4.0f, Regen = 3, Color = "#5fb49c", Weapons = { "heal_beam", "syringe_gun", "bonesaw" } },

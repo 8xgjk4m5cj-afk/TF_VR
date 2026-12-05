@@ -35,9 +35,16 @@ Play:
      `TF_VR.exe`. It then shows up in the SteamVR library.
 3. No headset connected? The game starts in desktop mode instead (mouse and keyboard), which is handy for testing.
 
-Controls (right-handed; swap hands in Settings):
+Controls (right-handed defaults):
 left stick move · right stick turn (snap or smooth) · **A** jump · **trigger** fire / click menus · **grip** alt-fire ·
-**B** next weapon · **right stick click** reload · hold **Y** scoreboard · **left menu button** pause menu.
+**B** next weapon · **right stick click** reload · hold **Y** scoreboard · **X** (or the left menu button) opens/closes the
+menu in a match and recenters the menu screen in the boot world.
+
+Every button can be remapped in **Settings > Controller mapping**, which also has **Mirror controls** (swap sticks and
+A/B with X/Y between hands). **Left-handed** in Settings moves the weapon to the left hand.
+
+Movement: walking follows your **head** and stays flat on the floor. **Flying** (the boot world, and future jetpacks)
+follows your **left controller** in 3D: point it where you want to go.
 
 ## 2. Developing on the Mac
 

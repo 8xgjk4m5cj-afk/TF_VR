@@ -17,6 +17,15 @@ namespace TFVR.Client
         public float SpeedScale = 1f;
         public int MaxJumps = 1;
         public float JumpHeight = 1.1f;
+        /// <summary>Height of mid-air jumps (double jump). 0 = same as <see cref="JumpHeight"/>.</summary>
+        public float AirJumpHeight;
+        /// <summary>
+        /// Free flight (boot world now; jetpacks and other flight items later). Flight is steered by the off-hand
+        /// controller in full 3D - point where you want to go. Walking on the floor stays head-directed and flat.
+        /// </summary>
+        public bool Flying;
+        public float FlySpeed = 4f;
+        public float FlyCeiling = 60f;
         public bool MovementEnabled = true;
         public bool LookEnabled = true;
         public bool MouseLookRequiresButton;
@@ -60,6 +69,11 @@ namespace TFVR.Client
             }
 
             var input = MovementEnabled ? rig.Input.MoveValue : Vector2.zero;
+            if (Flying)
+            {
+                Fly(input, dt);
+                return;
+            }
             Vector3 fwd, right;
             if (rig.IsXR && settings.HeadRelativeMovement) { fwd = rig.Head.forward; right = rig.Head.right; }
             else if (rig.IsXR) { fwd = rig.OffHand.forward; right = rig.OffHand.right; }
@@ -89,7 +103,8 @@ namespace TFVR.Client
                 if (Grounded || canCoyote) jumpsUsed = 0;
                 if (jumpsUsed < MaxJumps)
                 {
-                    vy = Mathf.Sqrt(2f * GameConstants.Gravity * JumpHeight);
+                    var height = jumpsUsed > 0 && AirJumpHeight > 0f ? AirJumpHeight : JumpHeight;
+                    vy = Mathf.Sqrt(2f * GameConstants.Gravity * height);
                     jumpsUsed++;
                     Grounded = false;
                     lastGroundedTime = -1;
@@ -109,6 +124,18 @@ namespace TFVR.Client
                 if (Velocity.y < 0) Velocity.y = -1f;
             }
             if ((flags & CollisionFlags.Above) != 0 && Velocity.y > 0) Velocity.y = 0;
+        }
+
+        private void Fly(Vector2 input, float dt)
+        {
+            // Controller-directed: the off hand's pointer is the steering wheel (desktop: where the camera looks).
+            var steer = rig.IsXR ? rig.OffAim : rig.Head;
+            var wish = (steer.forward * input.y + steer.right * input.x) * (FlySpeed * SpeedScale);
+            Velocity = Vector3.MoveTowards(Velocity, wish, 14f * dt);
+            if (rig.FeetPosition.y > FlyCeiling && Velocity.y > 0) Velocity.y = 0;
+            rig.Body.Move(Velocity * dt);
+            Grounded = false;
+            jumpsUsed = 0;
         }
 
         private void SyncCapsuleToHead()

@@ -63,7 +63,7 @@ namespace TFVR.Client
             Clear();
             var def = Current;
             if (def == null) return;
-            model = WeaponModels.Build(def.Model, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, app.Rig.WeaponMount);
+            model = WeaponModels.Build(def.Model, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, def.Model == "minigun" ? app.Rig.GripMount : app.Rig.WeaponMount);
             if (!app.Rig.IsXR) model.Root.transform.localScale = Vector3.one * 0.9f;
             if (def.Model == "minigun" || def.Model == "beam") loop = app.Sounds.Loop(def.Model == "beam" ? "beam" : "spin", model.Root.transform, 0.45f);
             nextFire = Mathf.Max(nextFire, Time.time + 0.25f);

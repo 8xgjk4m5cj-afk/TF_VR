@@ -35,6 +35,7 @@ namespace TFVR.Client
         private TextMesh nameTag;
         private Transform healthBar, healthFill;
         private WeaponModels.Built weapon;
+        private bool weaponKeepsGripHold;
         private MaterialLibrary mats;
         private GameDefs defs;
         private LineRenderer beam;
@@ -150,6 +151,7 @@ namespace TFVR.Client
             if (def != null)
             {
                 weapon = WeaponModels.Build(def.Model, MaterialLibrary.TeamColor(Team), mats, RightHandT);
+                weaponKeepsGripHold = def.Model == "minigun";
                 weapon.Root.transform.localRotation = Quaternion.Euler(gripPitch, 0, 0);
                 if (def.Model == "minigun" || def.Model == "beam") loop = GameApp.I.Sounds.Loop(def.Model == "beam" ? "beam" : "spin", transform, 0.5f);
             }
@@ -211,6 +213,8 @@ namespace TFVR.Client
             leftHand.rotation = p.LeftRot.ToUnity();
             RightHandT.position = feet + p.RightPos.ToUnity();
             RightHandT.rotation = p.RightRot.ToUnity();
+            // Held weapons point along the player's real aim ray (the minigun keeps its grip-tilted hold).
+            if (weapon != null && !weaponKeepsGripHold) weapon.Root.transform.rotation = p.AimRot.ToUnity();
             HitCapsule.center = new Vector3(p.HeadPos.x, headY * 0.5f, p.HeadPos.z);
             HitCapsule.height = headY + 0.2f;
 

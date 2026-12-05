@@ -43,7 +43,7 @@ namespace TFVR.Client
             UIFactory.Size(UIFactory.Label(right, "Quick start: Create Server picks a map and fills it with bots so you can play right away. " +
                                                   "To host for friends, run TFVR_Server on your PC and use Find a Server or Direct Connect.", 26, TextAnchor.UpperLeft, UIFactory.TextDim), null, 140);
             UIFactory.Spacer(right);
-            UIFactory.Size(UIFactory.Button(right, "Recenter this screen", () => App.PlaceMenu(), ButtonStyle.Ghost, 26, 60), 380, 60);
+            UIFactory.Size(UIFactory.Button(right, "Recenter screen (X button)", () => App.PlaceMenu(), ButtonStyle.Ghost, 26, 60), 380, 60);
         }
     }
 
@@ -257,7 +257,78 @@ namespace TFVR.Client
             var buttons = UIFactory.HStack(right, 16, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleRight);
             UIFactory.Size(buttons, null, 84);
             UIFactory.Size(UIFactory.Rect("Spacer", buttons), null, null, 1, -1);
+            UIFactory.Size(UIFactory.Button(buttons, "Controller mapping", () => App.Menu.Show(new ControlsPage()), ButtonStyle.Secondary, 30), 340, 84);
             UIFactory.Size(UIFactory.Button(buttons, "Save & Back", () => { App.SaveSettings(); App.Menu.Back(); }), 320, 84);
+        }
+
+        public override void OnClosed() => App.SaveSettings();
+    }
+
+    // ============================================================================ controller mapping
+
+    /// <summary>Remap every VR button action, and mirror the stick/face-button layout between hands.</summary>
+    public sealed class ControlsPage : MenuPage
+    {
+        public override string Title => "Controller Mapping";
+        public override string Subtitle => "Click a button to cycle through inputs";
+
+        private readonly List<(string action, Button button)> rows = new List<(string, Button)>();
+
+        public override void Build(RectTransform root)
+        {
+            var s = App.Settings;
+            rows.Clear();
+            var col = UIFactory.VStack(root, 10, new RectOffset(0, 0, 0, 0));
+            UIFactory.Stretch(col);
+            UIFactory.Toggle(col, "Mirror controls (swap sticks and A/B with X/Y; trigger and grip stay on the weapon hand)", s.MirrorControls,
+                v => { s.MirrorControls = v; Refresh(); }, 26);
+
+            var grid = UIFactory.HStack(col, 40, new RectOffset(0, 0, 0, 0), TextAnchor.UpperLeft);
+            UIFactory.Size(grid, null, null, 1, 1);
+            var half = (RigInput.Remappable.Length + 1) / 2;
+            for (var c = 0; c < 2; c++)
+            {
+                var list = UIFactory.VStack(grid, 6, new RectOffset(0, 0, 0, 0));
+                UIFactory.Size(list, null, null, 1, 1);
+                for (var i = c * half; i < Mathf.Min(RigInput.Remappable.Length, (c + 1) * half); i++)
+                {
+                    var action = RigInput.Remappable[i];
+                    UIFactory.Size(UIFactory.Label(list, RigInput.ActionLabel(action), 26, TextAnchor.LowerLeft, UIFactory.TextDim), null, 36);
+                    var b = UIFactory.Button(list, "", () => Cycle(action), ButtonStyle.Secondary, 30, 66);
+                    rows.Add((action, b));
+                }
+            }
+            var hand = s.LeftHanded ? "left" : "right";
+            UIFactory.Size(UIFactory.Label(col, $"Weapon hand: {hand} (change in Settings > Left-handed). Moving and turning sticks swap with Mirror controls. " +
+                "The left controller's menu button always opens the menu.", 22, TextAnchor.UpperLeft, UIFactory.TextDim), null, 60);
+            var buttons = UIFactory.HStack(col, 16, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleRight);
+            UIFactory.Size(buttons, null, 84);
+            UIFactory.Size(UIFactory.Rect("Spacer", buttons), null, null, 1, -1);
+            UIFactory.Size(UIFactory.Button(buttons, "Reset to defaults", () => { s.Bindings.Clear(); s.MirrorControls = false; App.Menu.Replace(new ControlsPage()); }, ButtonStyle.Ghost, 28), 340, 84);
+            UIFactory.Size(UIFactory.Button(buttons, "Save & Back", () => { App.SaveSettings(); App.Menu.Back(); }), 320, 84);
+            Refresh();
+        }
+
+        private void Cycle(string action)
+        {
+            var s = App.Settings;
+            var current = RigInput.BindingFor(s, action);
+            var i = System.Array.IndexOf(RigInput.Options, current);
+            s.Bindings[action] = RigInput.Options[(i + 1) % RigInput.Options.Length];
+            Refresh();
+        }
+
+        private void Refresh()
+        {
+            var s = App.Settings;
+            foreach (var (action, button) in rows)
+            {
+                var binding = RigInput.BindingFor(s, action);
+                var label = RigInput.OptionLabel(s, binding);
+                // Flag inputs used by more than one action so double-bindings are obvious.
+                var shared = binding != "none" && rows.Exists(r => r.action != action && RigInput.BindingFor(s, r.action) == binding);
+                UIFactory.SetButtonText(button, shared ? label + "  <color=#ff8a5c>(shared)</color>" : label);
+            }
         }
 
         public override void OnClosed() => App.SaveSettings();

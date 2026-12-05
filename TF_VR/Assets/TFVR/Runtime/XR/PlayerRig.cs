@@ -38,7 +38,11 @@ namespace TFVR.Client
         public Transform WeaponHand => LeftHanded ? LeftHand : RightHand;
         public Transform OffHand => LeftHanded ? RightHand : LeftHand;
         public Transform WeaponAim => LeftHanded ? LeftAim : RightAim;
+        public Transform OffAim => LeftHanded ? RightAim : LeftAim;
+        /// <summary>Weapons hang here: in VR it sits at the grip but points exactly along the aim ray shots use.</summary>
         public Transform WeaponMount { get; private set; }
+        /// <summary>The original grip-tilted mount, kept for the minigun (player preference).</summary>
+        public Transform GripMount { get; private set; }
         private GameObject leftGlove, rightGlove;
         private bool pointersEnabled = true;
 
@@ -49,7 +53,7 @@ namespace TFVR.Client
             var rig = go.AddComponent<PlayerRig>();
             rig.IsXR = xr;
             rig.LeftHanded = settings.LeftHanded;
-            rig.Input = new RigInput(settings.LeftHanded);
+            rig.Input = new RigInput(settings);
             rig.Body = go.AddComponent<CharacterController>();
             rig.Body.height = 1.75f;
             rig.Body.radius = GameConstantsUnity.PlayerRadius;
@@ -64,9 +68,10 @@ namespace TFVR.Client
             rig.leftGlove = BuildGlove(rig.LeftHand, gloveMaterial, true);
             rig.rightGlove = BuildGlove(rig.RightHand, gloveMaterial, false);
             rig.WeaponMount = new GameObject("Weapon Mount").transform;
-            rig.WeaponMount.SetParent(rig.WeaponHand, false);
-            // Weapons point along the aim ray; in VR the grip pose is tilted relative to it.
-            rig.WeaponMount.localRotation = xr ? Quaternion.Euler(35f, 0, 0) : Quaternion.identity;
+            rig.WeaponMount.SetParent(xr ? rig.WeaponAim : rig.WeaponHand, false);
+            rig.GripMount = new GameObject("Grip Mount").transform;
+            rig.GripMount.SetParent(rig.WeaponHand, false);
+            rig.GripMount.localRotation = xr ? Quaternion.Euler(35f, 0, 0) : Quaternion.identity;
             rig.Motor = go.AddComponent<PlayerMotor>();
             rig.Motor.Init(rig, settings);
             return rig;
@@ -298,6 +303,17 @@ namespace TFVR.Client
             // If the runtime doesn't provide an aim pose, derive it from the grip pose.
             FixAim(LeftAim, LeftHand);
             FixAim(RightAim, RightHand);
+            // Grip and aim are rigid on the same controller, so this offset stays right through the
+            // before-render pose update too. Result: the barrel points exactly where shots go, held in the hand.
+            WeaponMount.localPosition = WeaponAim.InverseTransformPoint(WeaponHand.position);
+            WeaponMount.localRotation = Quaternion.identity;
+        }
+
+        /// <summary>Re-creates the input bindings after the player changes controller mapping settings.</summary>
+        public void RebuildInput(AppSettings settings)
+        {
+            Input?.Dispose();
+            Input = new RigInput(settings);
         }
 
         private static void FixAim(Transform aim, Transform grip)
