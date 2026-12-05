@@ -128,6 +128,13 @@ namespace TFVR.Server
             position = Pose.Position + (leftIsOff ? Pose.LeftPos : Pose.RightPos);
             forward = (leftIsOff ? Pose.LeftRot : Pose.RightRot).Forward;
         }
+        /// <summary>This player's barrier wall right now (false if their class has none).</summary>
+        public bool Shield(ClassDef cls, out ShieldWall wall)
+        {
+            OffHand(out _, out var fwd);
+            return ShieldWall.For(cls, Pose.Position, HeadWorld, fwd, out wall);
+        }
+
         public WeaponState Active => ActiveSlot < Weapons.Length ? Weapons[ActiveSlot] : null;
 
         public string DisplayName => string.IsNullOrEmpty(Name) ? $"player{Id}" : Name;

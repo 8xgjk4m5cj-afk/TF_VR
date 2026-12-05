@@ -156,12 +156,14 @@ namespace TFVR.Shared.Game
         public float Scale = 1;
         /// <summary>In the air the move stick only turns your momentum (and brakes); it never adds speed.</summary>
         public bool AirSteerOnly;
-        /// <summary>Off-hand shield, facing where the off hand points: width of the protected cone in degrees
-        /// (0 = no shield). Rockets/grenades/stickies that hit the disc explode on it.</summary>
+        /// <summary>Barrier shield (see ShieldWall): a flat translucent wall ShieldDistance in front of the body that swings
+        /// around you, steered by where the off hand points. ShieldArc = how wide it is, in degrees as seen from your
+        /// body (0 = no shield). Rockets/grenades/stickies that hit its outer face explode on it.</summary>
         public float ShieldArc;
-        public float ShieldRadius = 0.3f;      // size of the shield disc (m) that projectiles collide with
-        public float ShieldBlastResist = 0.4f; // fraction of blast damage AND knockback removed for blasts in front of it
-        public float ShieldBulletResist = 0.5f;// fraction of bullet damage removed when the bullet passes through the disc
+        public float ShieldDistance = 2.5f;    // m from the body's centre to the wall
+        public float ShieldHeight = 2.4f;      // m, from the feet up
+        public float ShieldBlastResist = 0.4f; // fraction of blast damage AND knockback removed when the wall is between you and the blast
+        public float ShieldBulletResist = 0.5f;// fraction of bullet damage removed when the bullet passes through the wall
         public string Color = "#cccccc";
         public List<string> Weapons = new List<string>();
 
@@ -171,7 +173,7 @@ namespace TFVR.Shared.Game
             foreach (var w in Weapons) weapons.Add(JsonValue.From(w));
             return JsonValue.NewObject()
                 .Set("id", Id).Set("name", Name).Set("description", Description).Set("health", Health).Set("speed", Speed).Set("accel", Accel).Set("airAccel", AirAccel)
-                .Set("jumps", Jumps).Set("jumpHeight", JumpHeight).Set("airJumpHeight", AirJumpHeight).Set("regen", Regen).Set("scale", Scale).Set("airSteerOnly", AirSteerOnly).Set("shieldArc", ShieldArc).Set("shieldRadius", ShieldRadius)
+                .Set("jumps", Jumps).Set("jumpHeight", JumpHeight).Set("airJumpHeight", AirJumpHeight).Set("regen", Regen).Set("scale", Scale).Set("airSteerOnly", AirSteerOnly).Set("shieldArc", ShieldArc).Set("shieldDistance", ShieldDistance).Set("shieldHeight", ShieldHeight)
                 .Set("shieldBlastResist", ShieldBlastResist).Set("shieldBulletResist", ShieldBulletResist)
                 .Set("color", Color).Set("weapons", weapons);
         }
@@ -192,7 +194,8 @@ namespace TFVR.Shared.Game
                 Scale = MathUtil.Clamp(j["scale"].AsFloat(d.Scale), 0.5f, 2f),
                 AirSteerOnly = j["airSteerOnly"].AsBool(d.AirSteerOnly),
                 ShieldArc = MathUtil.Clamp(j["shieldArc"].AsFloat(d.ShieldArc), 0f, 180f),
-                ShieldRadius = MathUtil.Clamp(j["shieldRadius"].AsFloat(d.ShieldRadius), 0.05f, 1.5f),
+                ShieldDistance = MathUtil.Clamp(j["shieldDistance"].AsFloat(d.ShieldDistance), 0.3f, 6f),
+                ShieldHeight = MathUtil.Clamp(j["shieldHeight"].AsFloat(d.ShieldHeight), 0.3f, 5f),
                 ShieldBlastResist = MathUtil.Clamp01(j["shieldBlastResist"].AsFloat(d.ShieldBlastResist)),
                 ShieldBulletResist = MathUtil.Clamp01(j["shieldBulletResist"].AsFloat(d.ShieldBulletResist)),
                 Weapons = j.Has("weapons") ? j["weapons"].AsStringList() : new List<string>(d.Weapons),
@@ -268,7 +271,11 @@ namespace TFVR.Shared.Game
                 cn.Add($"accel {F(c.Accel)} m/s^2 ({F(c.Speed / Math.Max(1f, c.Accel))} s to full speed)");
                 if (c.AirAccel > 0) cn.Add($"air accel {F(c.AirAccel)} m/s^2 up to run speed ({F(c.Speed / c.AirAccel)} s)");
                 else if (c.AirSteerOnly) cn.Add("air control only turns momentum");
-                if (c.ShieldArc > 0) cn.Add($"off-hand shield ({F(c.ShieldArc)} degree cone): blasts -{F(c.ShieldBlastResist * 100)}% damage and knockback, bullets through it -{F(c.ShieldBulletResist * 100)}%, stops rockets/grenades");
+                if (c.ShieldArc > 0)
+                {
+                    var width = 2f * c.ShieldDistance * (float)Math.Tan(c.ShieldArc * 0.5 * Math.PI / 180.0);
+                    cn.Add($"barrier wall {F(c.ShieldDistance)} m out, {F(width)} m wide ({F(c.ShieldArc)} degrees), {F(c.ShieldHeight)} m tall, steered by the off hand: blasts -{F(c.ShieldBlastResist * 100)}% damage and knockback, bullets through it -{F(c.ShieldBulletResist * 100)}%, stops rockets/grenades");
+                }
                 sb.AppendLine($"| {c.Name} | {c.Health} | {F(c.Speed)} | {c.Jumps} | {F(c.JumpHeight)}{(c.AirJumpHeight > 0 ? " / " + F(c.AirJumpHeight) : "")} | {F(c.Regen)} | {string.Join(", ", c.Weapons.ConvertAll(id => Weapon(WeaponIndexOf(id))?.Name ?? id))} | {string.Join("; ", cn)} |");
             }
             sb.AppendLine("\n## Weapons\n");
@@ -381,7 +388,7 @@ namespace TFVR.Shared.Game
             {
                 new ClassDef { Id = "runner", Name = "Runner", Description = "Fastest class. Double jump. Close-range scattergun bursts.", Health = 125, Speed = 9.0f, Accel = 120f, AirAccel = 40f, Jumps = 2, JumpHeight = 2.2f, AirJumpHeight = 4.4f, AirSteerOnly = true, Color = "#e8c547", Weapons = { "scattergun", "pistol", "bat" } },
                 new ClassDef { Id = "rocketeer", Name = "Rocketeer", Description = "Splash damage soldier. Rocket-jump with your own blasts.", Health = 200, Speed = 3.4f, Color = "#c8553d", Weapons = { "rocket_launcher", "shotgun", "shovel" } },
-                new ClassDef { Id = "bulwark", Name = "Bulwark", Description = "Huge health, huge body, a minigun, and an off-hand shield that stops rockets and grenades. Slows down while firing.", Health = 300, Speed = 2.8f, JumpHeight = 0.9f, Scale = 1.5f, ShieldArc = 30f, Color = "#7a5c3e", Weapons = { "minigun", "shotgun", "fists" } },
+                new ClassDef { Id = "bulwark", Name = "Bulwark", Description = "Huge health, huge body, a minigun, and a barrier wall you swing around you with your off hand. Slows down while firing.", Health = 300, Speed = 2.8f, JumpHeight = 0.9f, Scale = 1.5f, ShieldArc = 20f, Color = "#7a5c3e", Weapons = { "minigun", "shotgun", "fists" } },
                 new ClassDef { Id = "mender", Name = "Mender", Description = "Heals and overheals teammates with the beam. Regenerates.", Health = 150, Speed = 4.0f, Regen = 3, Color = "#5fb49c", Weapons = { "heal_beam", "syringe_gun", "bonesaw" } },
                 new ClassDef { Id = "bomber", Name = "Bomber", Description = "Bouncing grenades, plus sticky bombs you detonate with grip.", Health = 175, Speed = 3.6f, Color = "#3f6c9e", Weapons = { "grenade_launcher", "sticky_launcher", "mallet" } },
                 new ClassDef { Id = "marksman", Name = "Marksman", Description = "Long range. Patient shots charge up; headshots triple.", Health = 125, Speed = 3.8f, Color = "#6b8f3a", Weapons = { "rifle", "smg", "machete" } },

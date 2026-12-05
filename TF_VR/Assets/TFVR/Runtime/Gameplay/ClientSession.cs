@@ -324,8 +324,9 @@ namespace TFVR.Client
                 string line;
                 if (killer == null || d.KillerId == d.VictimId) line = $"{Colored(d.VictimId)} <color=#b8ad9e>bit the dust</color>";
                 else line = $"{Colored(d.KillerId)}{(d.AssisterId != 0 ? " + " + Colored(d.AssisterId) : "")} <color=#b8ad9e>[{weapon}{((d.Flags & DamageFlags.Headshot) != 0 ? " HS" : "")}]</color> {Colored(d.VictimId)}";
-                if (d.KillerId == LocalId || d.VictimId == LocalId) line = "<b>" + line + "</b>";
-                App.Hud.KillFeed(line);
+                var mine = d.KillerId == LocalId || d.VictimId == LocalId || (d.AssisterId != 0 && d.AssisterId == LocalId);
+                if (mine) line = "<b>" + line + "</b>";
+                App.Hud.KillFeed(line, mine);
             }
             if (!silent && d.KillerId == LocalId && d.VictimId != LocalId) App.Sounds.Play2D("killding", 0.9f);
             if (d.VictimId == LocalId)

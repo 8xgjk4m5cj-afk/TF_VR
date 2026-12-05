@@ -34,7 +34,10 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
 ## Class roles (the owner's vision, 2026-12-05)
 Internal names: Runner = scout, Rocketeer = soldier, Bulwark = heavy, Mender = medic, Bomber = demo,
 Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to design his buildings.
-- Heavy: meat shield (1.5x body) that forces enemies out of his path. His off-hand shield resists blasts and bullets.
+- Heavy: meat shield (1.5x body) that forces enemies out of his path. His shield (2026-12-05, playtest pending) is a
+  flat translucent **barrier wall** 2.5 m out, 20 degrees wide, swinging around his body and steered by the off hand
+  (`Shared/Game/ShieldWall.cs`, the same geometry on client and server). It resists blasts and bullets and stops
+  projectiles; it does not block movement. The owner worries he may be too strong.
 - Demo: lays walls of damage behind the heavy, or lands high-damage direct hits.
 - Scout: flanks, dodges, surgically removes enemies.
 - Soldier: "goes apeshit". Free rocket jumps: no self-damage unless the blast also hits an enemy.

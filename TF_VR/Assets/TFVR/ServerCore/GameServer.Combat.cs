@@ -324,13 +324,10 @@ namespace TFVR.Server
                 if (!o.Alive || !o.InGame) continue;
                 if (o == pr.Owner) continue;
                 if (o.Team == pr.Team && !MpFriendlyFire.Bool) continue;
-                // Enemy blast shields stop rockets, grenades and stickies that fly into them.
-                var cls = Defs.Class(o.ClassIndex);
-                if (cls != null && cls.ShieldArc > 0)
+                // Enemy barrier walls stop rockets, grenades and stickies that fly into their outer face.
+                if (o.Shield(Defs.Class(o.ClassIndex), out var wall) && wall.Ray(pr.Position, dir, def.ProjectileRadius, out var ts) && ts <= directT)
                 {
-                    o.OffHand(out var hand, out var fwd);
-                    var ts = MathUtil.RaySphere(pr.Position, dir, hand + fwd * 0.08f, cls.ShieldRadius + def.ProjectileRadius);
-                    if (ts >= 0 && ts <= directT) { direct = null; directT = ts; shieldT = ts; }
+                    direct = null; directT = ts; shieldT = ts;
                 }
                 if (def.Sticky) continue; // stickies only attach to the world; they never go off on players
                 var hb = o.Hitbox;
@@ -469,25 +466,15 @@ namespace TFVR.Server
             {
                 if (!o.Alive || !o.InGame || o.Team != victim.Team || o == shooter) continue;
                 var cls = Defs.Class(o.ClassIndex);
-                if (cls == null || cls.ShieldArc <= 0 || cls.ShieldBulletResist <= best) continue;
-                o.OffHand(out var hand, out var fwd);
-                var t = MathUtil.RaySphere(origin, dir, hand + fwd * 0.08f, cls.ShieldRadius);
-                if (t >= 0 && t <= dist + 0.05f && Vec3.Dot(dir, fwd) < 0f) best = cls.ShieldBulletResist; // hit the front face
+                if (cls == null || cls.ShieldBulletResist <= best || !o.Shield(cls, out var wall)) continue;
+                if (wall.Ray(origin, dir, 0f, out var t) && t <= dist + 0.05f) best = cls.ShieldBulletResist; // through the outer face
             }
             return best;
         }
 
-        /// <summary>True if <paramref name="o"/> holds a blast shield facing the explosion at <paramref name="at"/>.</summary>
-        private bool ShieldBlocks(ServerPlayer o, Vec3 at)
-        {
-            var cls = Defs.Class(o.ClassIndex);
-            if (cls == null || cls.ShieldArc <= 0) return false;
-            o.OffHand(out var hand, out var fwd);
-            var to = at - hand;
-            if (to.LengthSq < 1e-4f) return true;
-            var cos = Vec3.Dot(to.Normalized, fwd.Normalized);
-            return cos >= Math.Cos(cls.ShieldArc * 0.5f * Math.PI / 180.0);
-        }
+        /// <summary>True if <paramref name="o"/>'s barrier wall stands between them and the explosion at <paramref name="at"/>.</summary>
+        private bool ShieldBlocks(ServerPlayer o, Vec3 at) =>
+            o.Shield(Defs.Class(o.ClassIndex), out var wall) && wall.Blocks(at, o.Center);
 
         public void ApplyImpulse(ServerPlayer p, Vec3 velocity) => ApplyImpulse(p, velocity, true);
 

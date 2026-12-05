@@ -37,18 +37,33 @@ namespace TFVR.Client
             public const float HurtEdge = 140f;  // px width of the red damage glow at the visor edges
         }
 
+        /// <summary>VR comfort: the HUD normally floats VrDistance ahead. When a wall or player is closer than that, it
+        /// slides in front of them (never nearer than MinDistance), keeping the same apparent size, so your eyes never
+        /// see it "inside" something. It comes in fast and drifts back out slowly.</summary>
+        public static class DepthTuning
+        {
+            public const float VrDistance = 1.0f;   // m, normal HUD distance
+            public const float MinDistance = 0.45f; // m, closest it will come
+            public const float Margin = 0.12f;      // m, kept in front of the obstacle
+            public const float ProbeRadius = 0.25f; // m, width of the "is something in front of me" check
+            public const float InSpeed = 14f;       // how fast it moves closer (higher = faster)
+            public const float OutSpeed = 3f;       // how fast it returns
+        }
+
         private const float W = 1600, H = 900;
-        /// <summary>VR: distance of the HUD plane from the eyes (m).</summary>
-        private const float VrDistance = 1.0f;
+        private const float VrDistance = DepthTuning.VrDistance;
+        private const float VrScale = 0.00068f; // m per HUD pixel at VrDistance
+        private float depth = VrDistance;
         private Canvas canvas;
-        private Text health, healthLabel, ammo, weaponName, timer, objective, center, chat, feed, respawn, scoreboardText, hint;
+        private Text health, healthLabel, ammo, weaponName, timer, objective, center, chat, respawn, scoreboardText, hint;
+        private RectTransform feedRoot;
         private Image healthBar, hitMarker, crosshair, scoreboardBg;
         private Image[] healthSegments;
         private readonly List<Image> hurtImages = new List<Image>();
         private float hurtStrength;
         private Color textColor = UIFactory.TextColor;
         private float centerUntil, hintUntil, hitUntil, hurtUntil;
-        private readonly List<(string text, float until)> feedLines = new List<(string, float)>();
+        private readonly List<(string text, float until, bool mine)> feedLines = new List<(string, float, bool)>();
         private readonly List<(string text, float until)> chatLines = new List<(string, float)>();
         private bool xr, helmet, crosshairOn;
         private static Material onTopMaterial;
@@ -70,7 +85,7 @@ namespace TFVR.Client
                 hud.canvas.renderMode = RenderMode.WorldSpace;
                 var rt = (RectTransform)go.transform;
                 rt.sizeDelta = new Vector2(W, H);
-                rt.localScale = Vector3.one * 0.00068f;
+                rt.localScale = Vector3.one * VrScale;
                 hud.canvas.sortingOrder = 10;
             }
             else
@@ -108,7 +123,7 @@ namespace TFVR.Client
             if (helmet) BuildHelmet(); else BuildClassic();
 
             if (xr) DrawOnTop();
-            feed.text = string.Join("\n", feedLines.Select(f => f.text));
+            RenderFeed();
             chat.text = string.Join("\n", chatLines.Select(c => c.text));
             crosshair.gameObject.SetActive(!xr && crosshairOn);
         }
@@ -124,6 +139,39 @@ namespace TFVR.Client
                 onTopMaterial.renderQueue = (int)RenderQueue.Overlay;
             }
             foreach (var g in canvas.GetComponentsInChildren<Graphic>(true)) g.material = onTopMaterial;
+        }
+
+        /// <summary>Kill feed colours: every line sits in its own box; lines about you (your kills, assists and deaths)
+        /// get a bright box with dark text, like the classic team shooter feed.</summary>
+        private static class FeedLook
+        {
+            public static readonly Color ClassicBox = new Color(0.08f, 0.07f, 0.065f, 0.72f);
+            public static readonly Color ClassicMine = new Color(0.93f, 0.89f, 0.8f, 0.95f);
+            public static readonly Color HelmetBox = new Color(0.01f, 0.05f, 0.07f, 0.55f);
+            public static readonly Color HelmetMine = new Color(0.88f, 0.97f, 1f, 0.92f);
+            public static readonly Color MineText = new Color(0.1f, 0.09f, 0.08f);
+            public const string DimTag = "#b8ad9e";     // grey used for weapon names in the feed text
+            public const string MineDimTag = "#5a4e42"; // the same, darkened to read on a bright box
+        }
+
+        private void RenderFeed()
+        {
+            var old = new List<Transform>();
+            foreach (Transform child in feedRoot) old.Add(child);
+            foreach (var t in old) { t.SetParent(null, false); Destroy(t.gameObject); }
+            foreach (var (text, _, mine) in feedLines)
+            {
+                var box = UIFactory.Panel(feedRoot, mine ? (helmet ? FeedLook.HelmetMine : FeedLook.ClassicMine) : (helmet ? FeedLook.HelmetBox : FeedLook.ClassicBox), "Feed Line");
+                box.raycastTarget = false;
+                var row = box.gameObject.AddComponent<HorizontalLayoutGroup>();
+                row.padding = new RectOffset(14, 14, 5, 5);
+                row.childControlWidth = row.childControlHeight = true;
+                row.childForceExpandWidth = row.childForceExpandHeight = false;
+                box.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+                var label = UIFactory.Label(box.transform, mine ? text.Replace(FeedLook.DimTag, FeedLook.MineDimTag) : text, 24, TextAnchor.MiddleRight, mine ? FeedLook.MineText : textColor);
+                label.horizontalOverflow = HorizontalWrapMode.Overflow;
+                if (xr && onTopMaterial != null) { box.material = onTopMaterial; label.material = onTopMaterial; }
+            }
         }
 
         private Text L(string text, int size, TextAnchor align, Vector2 anchor, Vector2 pos, Vector2 sizePx, FontStyle style = FontStyle.Bold) =>
@@ -289,8 +337,14 @@ namespace TFVR.Client
             hint = L("", 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, -170), new Vector2(1200, 60), FontStyle.Normal);
             respawn = L("", 40, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(1200, 160));
 
-            feed = L("", 24, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(xr ? -230 : -30, xr ? -130 : -20), new Vector2(700, 260), FontStyle.Normal);
-            feed.rectTransform.pivot = new Vector2(1, 1);
+            feedRoot = UIFactory.Rect("Kill Feed", root);
+            UIFactory.Anchor(feedRoot, new Vector2(1, 1), new Vector2(1, 1), new Vector2(xr ? -230 : -30, xr ? -130 : -20), new Vector2(760, 300));
+            var stack = feedRoot.gameObject.AddComponent<VerticalLayoutGroup>();
+            stack.spacing = 4;
+            stack.childAlignment = TextAnchor.UpperRight;
+            stack.childControlWidth = false;
+            stack.childControlHeight = true;
+            stack.childForceExpandWidth = stack.childForceExpandHeight = false;
             chat = L("", 24, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(xr ? 220 : 40, (xr ? 280 : 170) + (helmet ? 14 : 0)), new Vector2(760, 240), FontStyle.Normal);
             chat.rectTransform.pivot = new Vector2(0, 0);
 
@@ -408,11 +462,12 @@ namespace TFVR.Client
 
         public void SetRespawn(string text) => respawn.text = text ?? "";
 
-        public void KillFeed(string line)
+        /// <param name="mine">The line is about you (you killed, assisted or died): highlighted.</param>
+        public void KillFeed(string line, bool mine = false)
         {
-            feedLines.Add((line, Time.time + 6f));
+            feedLines.Add((line, Time.time + (mine ? 9f : 6f), mine));
             if (feedLines.Count > 6) feedLines.RemoveAt(0);
-            feed.text = string.Join("\n", feedLines.Select(f => f.text));
+            RenderFeed();
         }
 
         public void Chat(string line)
@@ -466,8 +521,26 @@ namespace TFVR.Client
                 var c = img.color;
                 img.color = new Color(c.r, c.g, c.b, hurt * hurtStrength);
             }
-            if (feedLines.Count > 0 && feedLines[0].until < now) { feedLines.RemoveAt(0); feed.text = string.Join("\n", feedLines.Select(f => f.text)); }
+            if (feedLines.RemoveAll(f => f.until < now) > 0) RenderFeed();
             if (chatLines.Count > 0 && chatLines[0].until < now) { chatLines.RemoveAt(0); chat.text = string.Join("\n", chatLines.Select(c => c.text)); }
+        }
+
+        private void LateUpdate()
+        {
+            if (!xr || !canvas.enabled) return;
+            var head = transform.parent;
+            if (head == null) return;
+            var target = VrDistance;
+            // Walls and other solid map geometry only: skip UI (5) and Ignore Raycast (2), which holds your own body
+            // capsule and other players' hit capsules.
+            const int solidWorld = ~((1 << 5) | (1 << 2));
+            if (Physics.SphereCast(head.position, DepthTuning.ProbeRadius, head.forward, out var hit, VrDistance, solidWorld, QueryTriggerInteraction.Ignore))
+                target = Mathf.Clamp(Vector3.Dot(hit.point - head.position, head.forward) - DepthTuning.Margin, DepthTuning.MinDistance, VrDistance);
+            var speed = target < depth ? DepthTuning.InSpeed : DepthTuning.OutSpeed;
+            depth = Mathf.Lerp(depth, target, 1f - Mathf.Exp(-speed * Time.deltaTime));
+            var k = depth / VrDistance;
+            transform.localPosition = new Vector3(0, -0.02f * k, depth);
+            transform.localScale = Vector3.one * (VrScale * k);
         }
 
         public void SetCrosshair(bool on)
@@ -480,7 +553,8 @@ namespace TFVR.Client
         {
             feedLines.Clear();
             chatLines.Clear();
-            feed.text = chat.text = center.text = hint.text = respawn.text = "";
+            RenderFeed();
+            chat.text = center.text = hint.text = respawn.text = "";
         }
     }
 }

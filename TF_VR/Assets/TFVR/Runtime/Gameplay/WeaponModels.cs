@@ -1,3 +1,5 @@
+using TFVR.Shared;
+using TFVR.Shared.Game;
 using UnityEngine;
 
 namespace TFVR.Client
@@ -120,19 +122,39 @@ namespace TFVR.Client
             return b;
         }
 
-        /// <summary>Off-hand blast shield (ClassDef.ShieldArc): a disc facing along the hand's forward axis, placed where
-        /// the server tests it (8 cm in front of the hand, radius ClassDef.ShieldRadius).</summary>
-        public static GameObject BuildShield(float radius, Color teamColor, MaterialLibrary mats, Transform parent)
+        /// <summary>Look of the barrier wall, in one place.</summary>
+        public static class ShieldLook
         {
-            var root = new GameObject("Blast Shield");
-            root.transform.SetParent(parent, false);
-            root.transform.localPosition = new Vector3(0, 0, 0.08f);
-            var plate = Part(root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(radius * 2f, 0.012f, radius * 2f), mats.Lit(new Color(0.5f, 0.52f, 0.55f), 0.6f, 0.7f), 90);
-            Part(root, PrimitiveType.Cylinder, new Vector3(0, 0, 0.004f), new Vector3(radius * 2.08f, 0.008f, radius * 2.08f), mats.Lit(teamColor, 0.3f), 90);
-            Part(root, PrimitiveType.Cube, new Vector3(0, 0, -0.03f), new Vector3(0.03f, radius * 1.2f, 0.03f), mats.Lit(new Color(0.16f, 0.16f, 0.17f), 0.5f, 0.6f));
-            plate.transform.localPosition = new Vector3(0, 0, 0.01f);
+            public const float FillAlpha = 0.16f;      // the see-through face, as others see it
+            public const float FrameAlpha = 0.8f;      // the bright border
+            public const float OwnFillAlpha = 0.07f;   // your own wall is fainter so it doesn't get in your way
+            public const float OwnFrameAlpha = 0.45f;
+            public const float FrameThickness = 0.035f;
+        }
+
+        /// <summary>Barrier wall (ClassDef.ShieldArc, see ShieldWall): a flat translucent panel with a bright border.
+        /// Built at its real size; move it each frame with <see cref="PlaceShieldWall"/>.</summary>
+        public static GameObject BuildShieldWall(ClassDef c, Color teamColor, MaterialLibrary mats, bool own, Transform parent = null)
+        {
+            ShieldWall.For(c, Vec3.Zero, Vec3.Zero, new Vec3(0, 0, 1), out var shape);
+            var w = shape.Width;
+            var h = shape.Height;
+            var root = new GameObject("Barrier Wall");
+            if (parent != null) root.transform.SetParent(parent, false);
+            var fill = new Color(teamColor.r, teamColor.g, teamColor.b, own ? ShieldLook.OwnFillAlpha : ShieldLook.FillAlpha);
+            var edge = new Color(Mathf.Lerp(teamColor.r, 1f, 0.35f), Mathf.Lerp(teamColor.g, 1f, 0.35f), Mathf.Lerp(teamColor.b, 1f, 0.35f), own ? ShieldLook.OwnFrameAlpha : ShieldLook.FrameAlpha);
+            var t = ShieldLook.FrameThickness;
+            Part(root, PrimitiveType.Cube, Vector3.zero, new Vector3(w, h, 0.01f), mats.Unlit(fill));
+            Part(root, PrimitiveType.Cube, new Vector3(0, h * 0.5f, 0), new Vector3(w + t, t, t), mats.Unlit(edge));
+            Part(root, PrimitiveType.Cube, new Vector3(0, -h * 0.5f, 0), new Vector3(w + t, t, t), mats.Unlit(edge));
+            Part(root, PrimitiveType.Cube, new Vector3(-w * 0.5f, 0, 0), new Vector3(t, h, t), mats.Unlit(edge));
+            Part(root, PrimitiveType.Cube, new Vector3(w * 0.5f, 0, 0), new Vector3(t, h, t), mats.Unlit(edge));
+            foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return root;
         }
+
+        public static void PlaceShieldWall(GameObject wallObject, ShieldWall w) =>
+            wallObject.transform.SetPositionAndRotation(w.Center.ToUnity(), Quaternion.LookRotation(w.Normal.ToUnity(), Vector3.up));
 
         /// <summary>The round/magazine held in the hand during a hands-on reload, by weapon model.</summary>
         public static GameObject BuildAmmoItem(string model, Color teamColor, MaterialLibrary mats, Transform parent)

@@ -175,7 +175,7 @@ namespace TFVR.Client
             if (shield != null && (!wantShield || shieldTeam != (int)Team)) { Destroy(shield); shield = null; }
             if (wantShield && shield == null)
             {
-                shield = WeaponModels.BuildShield(c.ShieldRadius, MaterialLibrary.TeamColor(Team), mats, transform);
+                shield = WeaponModels.BuildShieldWall(c, MaterialLibrary.TeamColor(Team), mats, own: false, transform);
                 shieldTeam = (int)Team;
             }
         }
@@ -241,10 +241,12 @@ namespace TFVR.Client
             HitCapsule.height = (headY + 0.2f) * bodyScale;
             if (shield != null)
             {
-                // The shield rides on the hand without the gun (the one farther from the aim origin).
+                // The wall swings around the body, steered by the hand without the gun (the one farther from the aim
+                // origin), exactly like the server places it.
                 var leftIsOff = Vector3.Distance(p.LeftPos.ToUnity(), p.AimPos.ToUnity()) > Vector3.Distance(p.RightPos.ToUnity(), p.AimPos.ToUnity());
                 var off = leftIsOff ? leftHand : RightHandT;
-                shield.transform.SetPositionAndRotation(off.position + off.forward * 0.08f, off.rotation);
+                if (ShieldWall.For(defs.Class(ClassIndex), p.Position, p.Position + p.HeadPos * bodyScale, off.forward.ToVec3(), out var wall))
+                    WeaponModels.PlaceShieldWall(shield, wall);
             }
 
             var cam = Camera.main;

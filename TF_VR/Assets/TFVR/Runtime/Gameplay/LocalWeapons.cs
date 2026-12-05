@@ -27,7 +27,8 @@ namespace TFVR.Client
         private FastRandom spreadRng = new FastRandom(777);
         private readonly HandReload handReload;
         private readonly AimReticle reticle;
-        private GameObject shield; // class off-hand blast shield (ClassDef.ShieldArc)
+        private GameObject shield; // class barrier wall (ClassDef.ShieldArc), steered by the off hand
+        private ClassDef shieldClass;
 
         public LocalWeapons(ClientSession s, GameApp a)
         {
@@ -59,10 +60,26 @@ namespace TFVR.Client
             if (shield != null) Object.Destroy(shield);
             shield = null;
             var c = Defs.Class(cls);
+            shieldClass = c;
             if (c != null && c.ShieldArc > 0)
-                shield = WeaponModels.BuildShield(c.ShieldRadius, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, app.Rig.IsXR ? app.Rig.OffAim : app.Rig.OffHand);
+            {
+                shield = WeaponModels.BuildShieldWall(c, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, own: true);
+                PlaceShield();
+            }
             spinUp = 0;
             Equip();
+        }
+
+        /// <summary>Puts your wall where the server has it: same body axis (head offset scaled by body size, like the
+        /// server's hitbox head) and the off hand's pointing direction.</summary>
+        private void PlaceShield()
+        {
+            var rig = app.Rig;
+            var feet = rig.FeetPosition;
+            var head = feet + (rig.Head.position - feet) * (shieldClass?.Scale ?? 1f);
+            var pointing = (rig.IsXR ? rig.OffAim : rig.OffHand).forward;
+            if (ShieldWall.For(shieldClass, feet.ToVec3(), head.ToVec3(), pointing.ToVec3(), out var wall))
+                WeaponModels.PlaceShieldWall(shield, wall);
         }
 
         public void Clear()
@@ -104,6 +121,7 @@ namespace TFVR.Client
             var input = app.Rig.Input;
             var def = Current;
             if (shield != null && shield.activeSelf != session.Alive) shield.SetActive(session.Alive);
+            if (shield != null && shield.activeSelf) PlaceShield();
             if (def == null || model == null) { firingHeld = altHeld = false; handReload.Update(null, Slot, null, false); reticle.Update(false, default, default, 0); return; }
 
             // Weapon switching.
