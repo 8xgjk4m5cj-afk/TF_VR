@@ -21,6 +21,9 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
 - Weapons should feel clean, open and responsive; the owner likes the current feel and the menu look.
 - Air control: blast jumps (and every Runner jump, `ClassDef.AirSteerOnly`) only turn momentum, never add it;
   back-stick brakes gently then harder, full stop in 1.5 s (`PlayerMotor.Tuning`).
+  **Playtest pending (2026-12-05):** commit 8fe8bb2 added `ClassDef.Accel` (ground, all 40 -> 80, Runner 120) and
+  `ClassDef.AirAccel` (Runner 40: ordinary jumps accelerate up to run speed; blast jumps stay steer-only). If the owner
+  rejects it, `git revert 8fe8bb2`; if he keeps parts, tune the numbers in GameDefs.cs instead.
 
 ## Class roles (the owner's vision, 2026-12-05)
 Internal names: Runner = scout, Rocketeer = soldier, Bulwark = heavy, Mender = medic, Bomber = demo,
