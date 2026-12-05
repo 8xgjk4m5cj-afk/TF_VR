@@ -44,6 +44,9 @@ namespace TFVR.Client
         private float spin;
         private bool localTeammate;
         private float gripPitch;
+        private float bodyScale = 1f;     // ClassDef.Scale: body and head grow, hands stay at their real positions
+        private GameObject shield;
+        private int shieldTeam = -1;
 
         public static RemotePlayerView Create(byte id, MaterialLibrary mats, GameDefs defs, Effects fx)
         {
@@ -120,6 +123,7 @@ namespace TFVR.Client
 
         private void ApplyColors()
         {
+            if (shield != null && shieldTeam != (int)Team) UpdateClassLook();
             var c = MaterialLibrary.TeamColor(Team);
             foreach (var r in teamRenderers) r.material.color = c;
             var cls = defs.Class(ClassIndex);
@@ -142,8 +146,10 @@ namespace TFVR.Client
 
         private void SetLoadout(int cls, int slot)
         {
+            var classChanged = ClassIndex != cls;
             ClassIndex = cls;
             Slot = slot;
+            if (classChanged) UpdateClassLook();
             if (weapon != null) Destroy(weapon.Root);
             weapon = null;
             if (loop != null) { Destroy(loop.gameObject); loop = null; }
@@ -156,6 +162,22 @@ namespace TFVR.Client
                 if (def.Model == "minigun" || def.Model == "beam") loop = GameApp.I.Sounds.Loop(def.Model == "beam" ? "beam" : "spin", transform, 0.5f);
             }
             ApplyColors();
+        }
+
+        private void UpdateClassLook()
+        {
+            var c = defs.Class(ClassIndex);
+            bodyScale = c?.Scale ?? 1f;
+            bodyRoot.localScale = Vector3.one * bodyScale;
+            Head.localScale = Vector3.one * bodyScale;
+            HitCapsule.radius = GameConstants.PlayerRadius * bodyScale;
+            var wantShield = c != null && c.ShieldArc > 0;
+            if (shield != null && (!wantShield || shieldTeam != (int)Team)) { Destroy(shield); shield = null; }
+            if (wantShield && shield == null)
+            {
+                shield = WeaponModels.BuildShield(c.ShieldRadius, MaterialLibrary.TeamColor(Team), mats, transform);
+                shieldTeam = (int)Team;
+            }
         }
 
         /// <summary>Interpolates to the given server time and updates visuals.</summary>
@@ -201,13 +223,13 @@ namespace TFVR.Client
 
             var feet = p.Position.ToUnity();
             transform.position = feet;
-            Head.position = feet + p.HeadPos.ToUnity();
+            Head.position = feet + p.HeadPos.ToUnity() * bodyScale;
             Head.rotation = p.HeadRot.ToUnity();
             var yaw = p.HeadRot.Yaw;
             var headY = Mathf.Max(0.9f, p.HeadPos.y);
             bodyRoot.position = feet + new Vector3(p.HeadPos.x * 0.7f, 0, p.HeadPos.z * 0.7f);
             bodyRoot.rotation = Quaternion.Euler(0, yaw, 0);
-            body.localPosition = new Vector3(0, headY * 0.52f, 0);
+            body.localPosition = new Vector3(0, headY * 0.52f, 0); // bodyRoot is scaled by bodyScale
             body.localScale = new Vector3(0.5f, headY * 0.33f, 0.36f);
             leftHand.position = feet + p.LeftPos.ToUnity();
             leftHand.rotation = p.LeftRot.ToUnity();
@@ -215,8 +237,15 @@ namespace TFVR.Client
             RightHandT.rotation = p.RightRot.ToUnity();
             // Held weapons point along the player's real aim ray (the minigun keeps its grip-tilted hold).
             if (weapon != null && !weaponKeepsGripHold) weapon.Root.transform.rotation = p.AimRot.ToUnity();
-            HitCapsule.center = new Vector3(p.HeadPos.x, headY * 0.5f, p.HeadPos.z);
-            HitCapsule.height = headY + 0.2f;
+            HitCapsule.center = new Vector3(p.HeadPos.x, headY * 0.5f * bodyScale, p.HeadPos.z);
+            HitCapsule.height = (headY + 0.2f) * bodyScale;
+            if (shield != null)
+            {
+                // The shield rides on the hand without the gun (the one farther from the aim origin).
+                var leftIsOff = Vector3.Distance(p.LeftPos.ToUnity(), p.AimPos.ToUnity()) > Vector3.Distance(p.RightPos.ToUnity(), p.AimPos.ToUnity());
+                var off = leftIsOff ? leftHand : RightHandT;
+                shield.transform.SetPositionAndRotation(off.position + off.forward * 0.08f, off.rotation);
+            }
 
             var cam = Camera.main;
             nameTag.transform.position = Head.position + Vector3.up * 0.3f;

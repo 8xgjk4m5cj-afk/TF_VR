@@ -284,6 +284,7 @@ namespace TFVR.Client
             rig.Motor.MaxJumps = cls?.Jumps ?? 1;
             rig.Motor.JumpHeight = cls?.JumpHeight ?? 1.1f;
             rig.Motor.AirJumpHeight = cls?.AirJumpHeight ?? 0f;
+            rig.Motor.AirSteerOnly = cls?.AirSteerOnly ?? false;
             rig.Motor.Flying = false;
             Weapons.SetClass(s.ClassId);
             App.Hud.SetRespawn("");

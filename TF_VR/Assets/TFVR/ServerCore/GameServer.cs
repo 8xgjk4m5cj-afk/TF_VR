@@ -337,6 +337,7 @@ namespace TFVR.Server
             p.Alive = true;
             p.MaxHealth = cls.Health;
             p.Health = cls.Health;
+            p.BodyScale = cls.Scale;
             for (var slot = 0; slot < p.Weapons.Length; slot++)
             {
                 var ws = p.Weapons[slot];

@@ -218,9 +218,9 @@ namespace TFVR.Server
                 if (!includeTeammates && o.Team == shooter.Team && !MpFriendlyFire.Bool) continue;
                 var s = o.SampleAt(renderTime);
                 if (!s.Alive) continue;
-                var tHead = MathUtil.RaySphere(origin, dir, s.Head, GameConstants.HeadRadius);
+                var tHead = MathUtil.RaySphere(origin, dir, s.Head, s.HeadRadius);
                 ServerPlayer.Capsule(s, out var a, out var b);
-                var tBody = MathUtil.RayCapsule(origin, dir, a, b, GameConstants.PlayerRadius);
+                var tBody = MathUtil.RayCapsule(origin, dir, a, b, s.Radius);
                 var headHit = tHead >= 0 && (tBody < 0 || tHead <= tBody + 0.05f);
                 var t = headHit ? tHead : tBody;
                 if (t >= 0 && t < best.Distance) best = new ShotTarget { Player = o, Distance = t, Head = headHit };
@@ -317,16 +317,35 @@ namespace TFVR.Server
             // Direct hits on enemies (and the owner is immune to its own projectile for the first 0.25s).
             ServerPlayer direct = null;
             var directT = limit;
+            var shieldT = -1f;
             foreach (var o in Players)
             {
-                if (def.Sticky) break; // stickies only attach to the world; they never go off on contact
                 if (!o.Alive || !o.InGame) continue;
                 if (o == pr.Owner) continue;
                 if (o.Team == pr.Team && !MpFriendlyFire.Bool) continue;
-                ServerPlayer.Capsule(new HitboxSample { Feet = o.Feet, Head = o.HeadWorld, Alive = true }, out var a, out var b);
-                var t = MathUtil.RayCapsule(pr.Position, dir, a, b, GameConstants.PlayerRadius + def.ProjectileRadius);
-                if (t < 0) t = MathUtil.RaySphere(pr.Position, dir, o.HeadWorld, GameConstants.HeadRadius + def.ProjectileRadius);
-                if (t >= 0 && t <= directT) { direct = o; directT = t; }
+                // Enemy blast shields stop rockets, grenades and stickies that fly into them.
+                var cls = Defs.Class(o.ClassIndex);
+                if (cls != null && cls.ShieldArc > 0)
+                {
+                    o.OffHand(out var hand, out var fwd);
+                    var ts = MathUtil.RaySphere(pr.Position, dir, hand + fwd * 0.08f, cls.ShieldRadius + def.ProjectileRadius);
+                    if (ts >= 0 && ts <= directT) { direct = null; directT = ts; shieldT = ts; }
+                }
+                if (def.Sticky) continue; // stickies only attach to the world; they never go off on players
+                var hb = o.Hitbox;
+                ServerPlayer.Capsule(hb, out var a, out var b);
+                var t = MathUtil.RayCapsule(pr.Position, dir, a, b, hb.Radius + def.ProjectileRadius);
+                if (t < 0) t = MathUtil.RaySphere(pr.Position, dir, o.HeadWorld, hb.HeadRadius + def.ProjectileRadius);
+                if (t >= 0 && t <= directT) { direct = o; directT = t; shieldT = -1f; }
+            }
+
+            if (shieldT >= 0)
+            {
+                // Hit a shield: blow up right there (splash weapons) or just stop.
+                var at = pr.Position + dir * shieldT;
+                if (def.SplashRadius > 0) Explode(pr, at, null);
+                else pr.Dead = true;
+                return;
             }
 
             if (direct != null)
@@ -387,11 +406,13 @@ namespace TFVR.Server
                 var teammate = !self && o.Team == pr.Team;
                 if (teammate && !MpFriendlyFire.Bool) continue;
 
-                ServerPlayer.Capsule(new HitboxSample { Feet = o.Feet, Head = o.HeadWorld, Alive = true }, out var a, out var b);
+                var hb = o.Hitbox;
+                ServerPlayer.Capsule(hb, out var a, out var b);
                 var closest = MathUtil.ClosestOnSegment(a, b, at);
-                var d = Math.Max(0, Vec3.Distance(closest, at) - GameConstants.PlayerRadius);
+                var d = Math.Max(0, Vec3.Distance(closest, at) - hb.Radius);
                 if (o != direct && d > def.SplashRadius) continue;
                 if (o != direct && !Map.World.LineOfSight(at, closest) && !Map.World.LineOfSight(at, o.HeadWorld)) continue;
+                if (!self && ShieldBlocks(o, at)) continue; // blast in front of their shield: no damage, no shove
                 hits.Add((o, self, d, closest));
             }
             var enemyHit = hits.Any(h => !h.self && h.o.Team != pr.Team);
@@ -436,8 +457,30 @@ namespace TFVR.Server
             foreach (var pr in projectiles) if (pr.Owner == p && pr.Def.Sticky) pr.Dead = true;
         }
 
-        public void ApplyImpulse(ServerPlayer p, Vec3 velocity)
+        /// <summary>True if <paramref name="o"/> holds a blast shield facing the explosion at <paramref name="at"/>.</summary>
+        private bool ShieldBlocks(ServerPlayer o, Vec3 at)
         {
+            var cls = Defs.Class(o.ClassIndex);
+            if (cls == null || cls.ShieldArc <= 0) return false;
+            o.OffHand(out var hand, out var fwd);
+            var to = at - hand;
+            if (to.LengthSq < 1e-4f) return true;
+            var cos = Vec3.Dot(to.Normalized, fwd.Normalized);
+            return cos >= Math.Cos(cls.ShieldArc * 0.5f * Math.PI / 180.0);
+        }
+
+        public void ApplyImpulse(ServerPlayer p, Vec3 velocity) => ApplyImpulse(p, velocity, true);
+
+        private void ApplyImpulse(ServerPlayer p, Vec3 velocity, bool chain)
+        {
+            // Healers whose beam is on this player get dragged along by blasts (one link only, no loops).
+            if (chain)
+                foreach (var h in Players)
+                {
+                    if (h == p || !h.Alive || h.HealTarget != p) continue;
+                    var beam = h.Active?.Def;
+                    if (beam != null && beam.BeamChain > 0) ApplyImpulse(h, velocity * beam.BeamChain, false);
+                }
             // The movement check allows extra speed for a while after a shove, scaled to how big the shove was.
             var extra = velocity.Length + 10f;
             p.ImpulseSpeedAllowance = Now < p.ImpulseAllowanceUntil ? p.ImpulseSpeedAllowance + extra : extra;
@@ -487,6 +530,15 @@ namespace TFVR.Server
             }
             p.HealTarget = target;
             if (target == null) return;
+            if (def.BeamMatchSpeed)
+            {
+                // Remember the patient's top speed for the movement check (with a little grace after detaching).
+                var tc = Defs.Class(target.ClassIndex);
+                var tScale = 1f;
+                foreach (var tw in target.Weapons) if (tw.Def != null) tScale = Math.Max(tScale, tw.Def.ActiveMoveScale);
+                p.MatchedSpeed = (tc?.Speed ?? 0f) * tScale;
+                p.MatchedSpeedUntil = Now + 1.5f;
+            }
             // Heals faster on patients who haven't been hurt recently (up to 3x).
             var ramp = 1f + 2f * MathUtil.Clamp01((Now - target.LastDamagedAt - 10f) / 5f);
             var cap = target.MaxHealth * def.OverhealMax;
@@ -516,8 +568,8 @@ namespace TFVR.Server
             if (target.Team == p.Team && !MpFriendlyFire.Bool) return;
             var s = target.SampleAt(MathUtil.Clamp(msg.RenderTime, Now - GameConstants.MaxLagCompensation, Now));
             ServerPlayer.Capsule(s, out var a, out var b);
-            var reach = Vec3.Distance(MathUtil.ClosestOnSegment(a, b, msg.HandPos), msg.HandPos) - GameConstants.PlayerRadius;
-            var headReach = Vec3.Distance(s.Head, msg.HandPos) - GameConstants.HeadRadius;
+            var reach = Vec3.Distance(MathUtil.ClosestOnSegment(a, b, msg.HandPos), msg.HandPos) - s.Radius;
+            var headReach = Vec3.Distance(s.Head, msg.HandPos) - s.HeadRadius;
             if (Math.Min(reach, headReach) > ws.Def.Range * 0.5f + 0.35f) return;
             if (!Map.World.LineOfSight(p.HeadWorld, msg.HandPos)) return;
             Damage(target, p, ws.Def.Damage, ws.WeaponIndex, DamageFlags.Melee, msg.HandPos);

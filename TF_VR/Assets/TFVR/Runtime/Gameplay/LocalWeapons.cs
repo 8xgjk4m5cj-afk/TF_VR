@@ -27,6 +27,7 @@ namespace TFVR.Client
         private FastRandom spreadRng = new FastRandom(777);
         private readonly HandReload handReload;
         private readonly AimReticle reticle;
+        private GameObject shield; // class off-hand blast shield (ClassDef.ShieldArc)
 
         public LocalWeapons(ClientSession s, GameApp a)
         {
@@ -42,6 +43,7 @@ namespace TFVR.Client
             Clear();
             handReload.Dispose();
             reticle.Dispose();
+            if (shield != null) Object.Destroy(shield);
         }
 
         private GameDefs Defs => session.Defs;
@@ -54,6 +56,11 @@ namespace TFVR.Client
         {
             classIndex = cls;
             Slot = 0;
+            if (shield != null) Object.Destroy(shield);
+            shield = null;
+            var c = Defs.Class(cls);
+            if (c != null && c.ShieldArc > 0)
+                shield = WeaponModels.BuildShield(c.ShieldRadius, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, app.Rig.OffHand);
             spinUp = 0;
             Equip();
         }
@@ -96,6 +103,7 @@ namespace TFVR.Client
         {
             var input = app.Rig.Input;
             var def = Current;
+            if (shield != null && shield.activeSelf != session.Alive) shield.SetActive(session.Alive);
             if (def == null || model == null) { firingHeld = altHeld = false; handReload.Update(null, Slot, null, false); reticle.Update(false, default, default, 0); return; }
 
             // Weapon switching.
@@ -129,7 +137,7 @@ namespace TFVR.Client
             }
             // Speed: some weapons speed you up while held (melee 1.5x); some slow you while firing (minigun).
             var firingScale = def.FiringMoveScale < 1f && (firingHeld || altHeld) && def.Automatic ? def.FiringMoveScale : 1f;
-            app.Rig.Motor.SpeedScale = firingScale * def.ActiveMoveScale;
+            app.Rig.Motor.SpeedScale = firingScale * def.ActiveMoveScale * MatchSpeedScale(def);
             handReload.Update(def, Slot, model, session.Alive);
             var (aimFrom, aimDir) = AimRay();
             reticle.Update(def.Crosshair && session.Alive, aimFrom, aimDir, def.EffectiveRange);
@@ -198,6 +206,18 @@ namespace TFVR.Client
             lastAutoFx = Time.time;
             var (origin, dir) = AimRay();
             ShotFx(def, origin, dir);
+        }
+
+        /// <summary>Heal beam: run as fast as a faster patient (their class speed and held-weapon bonus).</summary>
+        private float MatchSpeedScale(WeaponDef def)
+        {
+            if (!def.BeamMatchSpeed || !firingHeld) return 1f;
+            var id = session.Local.BeamTargetId;
+            if (id == 0 || !session.Avatars.TryGetValue(id, out var t) || !t.gameObject.activeSelf) return 1f;
+            var tc = Defs.Class(t.ClassIndex);
+            var mine = Mathf.Max(0.1f, app.Rig.Motor.Speed);
+            var theirs = (tc?.Speed ?? 0f) * (Defs.SlotWeapon(t.ClassIndex, t.Slot)?.ActiveMoveScale ?? 1f);
+            return Mathf.Max(1f, theirs / mine);
         }
 
         private void UpdateBeam(WeaponDef def)

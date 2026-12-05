@@ -126,6 +126,7 @@ namespace TFVR.Client
             Rig.Teleport(Vector3.zero, 0f);
             Rig.Motor.MovementEnabled = true;
             Rig.Motor.Flying = false; // boot world: walk with gravity (flight is kept for jetpacks/flight items)
+            Rig.Motor.AirSteerOnly = false;
             Rig.Motor.Speed = 2.5f;
             Rig.Motor.SpeedScale = 1f;
             Rig.Motor.MaxJumps = 1;

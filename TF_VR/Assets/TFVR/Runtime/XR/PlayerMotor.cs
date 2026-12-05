@@ -11,16 +11,23 @@ namespace TFVR.Client
     /// </summary>
     public sealed class PlayerMotor : MonoBehaviour
     {
-        /// <summary>Air movement feel. Normal air control applies to every jump; "Blast" values apply from the moment
-        /// an explosion launches you until you land, making rocket/sticky jumps steerable with the move stick.</summary>
+        /// <summary>Air movement feel. Normal air control applies to ordinary jumps. "Blast" values apply from the moment
+        /// an explosion launches you until you land (rocket/sticky jumps): the stick never adds speed then. Pushing it
+        /// sideways bends your path left/right; pulling it back brakes, fast at first and easing off (a log curve),
+        /// reaching a full stop after BlastBrakeTime seconds of full pull.</summary>
         public static class Tuning
         {
             public const float AirAccel = GameConstants.AirControl * 6f; // x move speed, per second
             public const float BlastMinImpulse = 3f;   // m/s shove that counts as a blast jump
-            public const float BlastTurnRate = 150f;   // degrees/second your flight path bends toward the stick (full tilt)
-            public const float BlastAirAccel = AirAccel * 2f;
-            public const float BlastBrake = 6f;        // m/s^2 slowdown when pulling the stick against your flight
+            public const float BlastTurnRate = 120f;   // degrees/second the path bends at full sideways stick
+            public const float BlastBrakeTime = 1.5f;  // seconds of full back-stick to come to a stop
+            public const float BlastBrakeCurve = 6f;   // higher = more of the slowdown happens early
+            public const float BlastBackThreshold = 0.3f; // how far back the stick must point (vs your flight) to brake
         }
+
+        /// <summary>Fraction of speed left after braking for t seconds: 1 - ln(1 + k t) / ln(1 + k T).</summary>
+        private static float BrakeCurve(float t) =>
+            Mathf.Clamp01(1f - Mathf.Log(1f + Tuning.BlastBrakeCurve * t) / Mathf.Log(1f + Tuning.BlastBrakeCurve * Tuning.BlastBrakeTime));
 
         public Vector3 Velocity;
         public bool Grounded { get; private set; }
@@ -30,6 +37,9 @@ namespace TFVR.Client
         public float JumpHeight = 1.1f;
         /// <summary>Height of mid-air jumps (double jump). 0 = same as <see cref="JumpHeight"/>.</summary>
         public float AirJumpHeight;
+        /// <summary>Class setting (ClassDef.AirSteerOnly): every jump uses blast-jump air control - the stick turns
+        /// your momentum and brakes, but never adds speed.</summary>
+        public bool AirSteerOnly;
         /// <summary>
         /// Free flight (boot world now; jetpacks and other flight items later). Flight is steered by the off-hand
         /// controller in full 3D - point where you want to go. Walking on the floor stays head-directed and flat.
@@ -48,6 +58,7 @@ namespace TFVR.Client
         private float pitch;
         private float lastGroundedTime;
         private bool blastJumping;
+        private float brakeTime;
 
         public void Init(PlayerRig r, AppSettings s)
         {
@@ -65,7 +76,7 @@ namespace TFVR.Client
         {
             Velocity += v;
             if (v.y > 0.5f) Grounded = false;
-            if (v.magnitude >= Tuning.BlastMinImpulse) blastJumping = true;
+            if (v.magnitude >= Tuning.BlastMinImpulse) { blastJumping = true; brakeTime = 0f; }
         }
 
         private void Update()
@@ -104,19 +115,35 @@ namespace TFVR.Client
             {
                 // Air control: steer, but never gain speed beyond what you already have (keeps rocket jumps intact).
                 var before = horizontal.magnitude;
-                if (blastJumping && wish.sqrMagnitude > 0.01f && before > 0.5f)
+                if (blastJumping || AirSteerOnly)
                 {
-                    // Blast jump: bend the flight path toward the stick without losing speed; pull back to brake.
-                    var tilt = Mathf.Clamp01(input.magnitude);
-                    var wishDir = wish.normalized;
-                    var along = Vector3.Dot(horizontal / before, wishDir);
-                    horizontal = Vector3.RotateTowards(horizontal, wishDir * before, Tuning.BlastTurnRate * Mathf.Deg2Rad * tilt * dt, 0f);
-                    if (along < -0.3f) horizontal = Vector3.MoveTowards(horizontal, Vector3.zero, Tuning.BlastBrake * tilt * dt);
-                    before = horizontal.magnitude;
+                    // Blast jump: the stick only steers (sideways) and brakes (back); it never adds momentum.
+                    var braking = false;
+                    if (wish.sqrMagnitude > 0.01f && before > 0.2f)
+                    {
+                        var flight = horizontal / before;
+                        var side = Vector3.Cross(Vector3.up, flight);           // right of your flight path
+                        var stick = wish / Mathf.Max(0.01f, Speed * SpeedScale); // stick in world space, length 0..1
+                        var sideways = Vector3.Dot(stick, side);                 // -1 left .. +1 right
+                        var back = -Vector3.Dot(stick, flight);                  // 0..1 pulling against the flight
+                        horizontal = Quaternion.AngleAxis(Tuning.BlastTurnRate * sideways * dt, Vector3.up) * horizontal;
+                        if (back > Tuning.BlastBackThreshold)
+                        {
+                            braking = true;
+                            var f0 = BrakeCurve(brakeTime);
+                            brakeTime += dt * back;
+                            var f1 = BrakeCurve(brakeTime);
+                            horizontal *= f0 > 1e-4f ? f1 / f0 : 0f;
+                        }
+                    }
+                    if (!braking) brakeTime = 0f;
                 }
-                horizontal += wish * ((blastJumping ? Tuning.BlastAirAccel : Tuning.AirAccel) * dt);
-                var cap = Mathf.Max(before, wish.magnitude);
-                if (horizontal.magnitude > cap) horizontal = horizontal.normalized * cap;
+                else
+                {
+                    horizontal += wish * (Tuning.AirAccel * dt);
+                    var cap = Mathf.Max(before, wish.magnitude);
+                    if (horizontal.magnitude > cap) horizontal = horizontal.normalized * cap;
+                }
             }
 
             var vy = Velocity.y;

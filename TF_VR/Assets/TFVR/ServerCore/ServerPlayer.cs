@@ -37,6 +37,9 @@ namespace TFVR.Server
         public Vec3 Feet;
         public Vec3 Head;
         public bool Alive;
+        public float Scale;   // body size (0 = 1)
+        public float Radius => GameConstants.PlayerRadius * (Scale > 0 ? Scale : 1f);
+        public float HeadRadius => GameConstants.HeadRadius * (Scale > 0 ? Scale : 1f);
     }
 
     public sealed class ServerPlayer
@@ -75,6 +78,7 @@ namespace TFVR.Server
         public float LastStateTime;
         public float RenderTime;
         public float ImpulseAllowanceUntil;
+        public float MatchedSpeed, MatchedSpeedUntil; // heal beam: run as fast as the patient
         public float ImpulseSpeedAllowance;  // m/s of extra movement allowed after knockback
         public int SpeedViolations;
         public byte TeleportId;
@@ -110,15 +114,27 @@ namespace TFVR.Server
         public bool HasFlag => CarriedFlag != null;
         public bool Playing => InGame && Teams.IsPlaying(Team);
         public Vec3 Feet => Pose.Position;
-        public Vec3 HeadWorld => Pose.Position + Pose.HeadPos;
-        public Vec3 Center => Pose.Position + new Vec3(0, 0.9f, 0);
+        /// <summary>Body size from the class (1 = normal). Scales hitboxes up from the feet.</summary>
+        public float BodyScale = 1f;
+        public Vec3 HeadWorld => Pose.Position + Pose.HeadPos * BodyScale;
+        public Vec3 Center => Pose.Position + new Vec3(0, 0.9f * BodyScale, 0);
+        /// <summary>Current hitbox (no lag compensation).</summary>
+        public HitboxSample Hitbox => new HitboxSample { Feet = Pose.Position, Head = HeadWorld, Alive = Alive, Scale = BodyScale };
+
+        /// <summary>The hand without the weapon (whichever hand is farther from the aim ray origin).</summary>
+        public void OffHand(out Vec3 position, out Vec3 forward)
+        {
+            var leftIsOff = Vec3.Distance(Pose.LeftPos, Pose.AimPos) > Vec3.Distance(Pose.RightPos, Pose.AimPos);
+            position = Pose.Position + (leftIsOff ? Pose.LeftPos : Pose.RightPos);
+            forward = (leftIsOff ? Pose.LeftRot : Pose.RightRot).Forward;
+        }
         public WeaponState Active => ActiveSlot < Weapons.Length ? Weapons[ActiveSlot] : null;
 
         public string DisplayName => string.IsNullOrEmpty(Name) ? $"player{Id}" : Name;
 
         public void RecordHistory(float time)
         {
-            history[historyHead] = new HitboxSample { Time = time, Feet = Pose.Position, Head = HeadWorld, Alive = Alive };
+            history[historyHead] = new HitboxSample { Time = time, Feet = Pose.Position, Head = HeadWorld, Alive = Alive, Scale = BodyScale };
             historyHead = (historyHead + 1) % history.Length;
             if (historyCount < history.Length) historyCount++;
         }
@@ -128,7 +144,7 @@ namespace TFVR.Server
         /// <summary>Where this player's hitboxes were at <paramref name="time"/> (interpolated).</summary>
         public HitboxSample SampleAt(float time)
         {
-            if (historyCount == 0) return new HitboxSample { Time = time, Feet = Pose.Position, Head = HeadWorld, Alive = Alive };
+            if (historyCount == 0) return new HitboxSample { Time = time, Feet = Pose.Position, Head = HeadWorld, Alive = Alive, Scale = BodyScale };
             var newer = history[(historyHead - 1 + history.Length) % history.Length];
             if (time >= newer.Time) return newer; // at or after the latest tick
             for (var i = 1; i < historyCount; i++)
@@ -144,6 +160,7 @@ namespace TFVR.Server
                         Feet = Vec3.Lerp(s.Feet, newer.Feet, t),
                         Head = Vec3.Lerp(s.Head, newer.Head, t),
                         Alive = t < 0.5f ? s.Alive : newer.Alive,
+                        Scale = newer.Scale,
                     };
                 }
                 newer = s;
@@ -151,11 +168,11 @@ namespace TFVR.Server
             return newer; // older than our history window: use the oldest sample
         }
 
-        /// <summary>Body capsule from a hitbox sample: (bottom, top) centers, radius PlayerRadius.</summary>
+        /// <summary>Body capsule from a hitbox sample: (bottom, top) centers, radius s.Radius.</summary>
         public static void Capsule(HitboxSample s, out Vec3 bottom, out Vec3 top)
         {
-            bottom = s.Feet + new Vec3(0, GameConstants.PlayerRadius, 0);
-            var headY = Math.Max(s.Head.y - 0.25f, bottom.y + 0.1f);
+            bottom = s.Feet + new Vec3(0, s.Radius, 0);
+            var headY = Math.Max(s.Head.y - 0.25f * (s.Scale > 0 ? s.Scale : 1f), bottom.y + 0.1f);
             top = new Vec3(s.Feet.x, headY, s.Feet.z);
         }
 

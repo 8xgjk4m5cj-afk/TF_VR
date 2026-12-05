@@ -120,6 +120,20 @@ namespace TFVR.Client
             return b;
         }
 
+        /// <summary>Off-hand blast shield (ClassDef.ShieldArc): a disc facing along the hand's forward axis, placed where
+        /// the server tests it (8 cm in front of the hand, radius ClassDef.ShieldRadius).</summary>
+        public static GameObject BuildShield(float radius, Color teamColor, MaterialLibrary mats, Transform parent)
+        {
+            var root = new GameObject("Blast Shield");
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = new Vector3(0, 0, 0.08f);
+            var plate = Part(root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(radius * 2f, 0.012f, radius * 2f), mats.Lit(new Color(0.5f, 0.52f, 0.55f), 0.6f, 0.7f), 90);
+            Part(root, PrimitiveType.Cylinder, new Vector3(0, 0, 0.004f), new Vector3(radius * 2.08f, 0.008f, radius * 2.08f), mats.Lit(teamColor, 0.3f), 90);
+            Part(root, PrimitiveType.Cube, new Vector3(0, 0, -0.03f), new Vector3(0.03f, radius * 1.2f, 0.03f), mats.Lit(new Color(0.16f, 0.16f, 0.17f), 0.5f, 0.6f));
+            plate.transform.localPosition = new Vector3(0, 0, 0.01f);
+            return root;
+        }
+
         /// <summary>The round/magazine held in the hand during a hands-on reload, by weapon model.</summary>
         public static GameObject BuildAmmoItem(string model, Color teamColor, MaterialLibrary mats, Transform parent)
         {
