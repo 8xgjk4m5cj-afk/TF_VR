@@ -49,6 +49,12 @@ namespace TFVR.Shared.Game
         /// "magazine" = one insert fills the clip. Ignored by weapons that don't reload.</summary>
         public string ReloadStyle = "magazine";
         public float InsertInterval = 0.3f; // fastest allowed hands-on insert rate (seconds)
+        /// <summary>Explosions only hurt their owner when the same blast also hurts an enemy (free rocket jumps).</summary>
+        public bool SelfDamageNeedsEnemyHit;
+        /// <summary>Knockback multipliers applied to anyone already airborne when the blast hits them.</summary>
+        public float AirKnockbackHorizontal = 1, AirKnockbackVertical = 1;
+        /// <summary>VR aim reticle: a crosshair placed where the aim ray meets the world.</summary>
+        public bool Crosshair;
 
         public bool UsesAmmo => Kind != WeaponKind.Melee && Kind != WeaponKind.Beam;
         public bool Reloads => UsesAmmo && ReloadTime > 0 && MaxReserve > 0;
@@ -85,7 +91,9 @@ namespace TFVR.Shared.Game
             .Set("chargeTime", ChargeTime).Set("chargeMultiplier", ChargeMultiplier)
             .Set("healRate", HealRate).Set("overhealMax", OverhealMax).Set("spinUp", SpinUp).Set("firingMoveScale", FiringMoveScale)
             .Set("activeMoveScale", ActiveMoveScale).Set("directHitMultiplier", DirectHitMultiplier).Set("sticky", Sticky)
-            .Set("maxActive", MaxActive).Set("armTime", ArmTime).Set("reloadStyle", ReloadStyle).Set("insertInterval", InsertInterval);
+            .Set("maxActive", MaxActive).Set("armTime", ArmTime).Set("reloadStyle", ReloadStyle).Set("insertInterval", InsertInterval)
+            .Set("selfDamageNeedsEnemyHit", SelfDamageNeedsEnemyHit).Set("airKnockbackHorizontal", AirKnockbackHorizontal)
+            .Set("airKnockbackVertical", AirKnockbackVertical).Set("crosshair", Crosshair);
 
         public static WeaponDef FromJson(JsonValue j, WeaponDef d = null)
         {
@@ -111,6 +119,10 @@ namespace TFVR.Shared.Game
                 MaxActive = Math.Max(0, j["maxActive"].AsInt(d.MaxActive)), ArmTime = Math.Max(0, j["armTime"].AsFloat(d.ArmTime)),
                 ReloadStyle = j["reloadStyle"].AsString(d.ReloadStyle).Trim().ToLowerInvariant(),
                 InsertInterval = Math.Max(0.05f, j["insertInterval"].AsFloat(d.InsertInterval)),
+                SelfDamageNeedsEnemyHit = j["selfDamageNeedsEnemyHit"].AsBool(d.SelfDamageNeedsEnemyHit),
+                AirKnockbackHorizontal = MathUtil.Clamp(j["airKnockbackHorizontal"].AsFloat(d.AirKnockbackHorizontal), 0f, 10f),
+                AirKnockbackVertical = MathUtil.Clamp(j["airKnockbackVertical"].AsFloat(d.AirKnockbackVertical), 0f, 10f),
+                Crosshair = j["crosshair"].AsBool(d.Crosshair),
             };
         }
     }
@@ -138,14 +150,20 @@ namespace TFVR.Shared.Game
                 .Set("jumps", Jumps).Set("jumpHeight", JumpHeight).Set("airJumpHeight", AirJumpHeight).Set("regen", Regen).Set("color", Color).Set("weapons", weapons);
         }
 
-        public static ClassDef FromJson(JsonValue j) => new ClassDef
+        /// <summary>Reads a class; any field left out keeps the value from <paramref name="d"/> (the built-in class with the same id).</summary>
+        public static ClassDef FromJson(JsonValue j, ClassDef d = null)
         {
-            Id = j["id"].AsString("class"), Name = j["name"].AsString("Class"), Description = j["description"].AsString(),
-            Health = Math.Max(1, j["health"].AsInt(150)), Speed = MathUtil.Clamp(j["speed"].AsFloat(3.5f), 0.5f, 12f),
-            Jumps = MathUtil.Clamp(j["jumps"].AsInt(1), 0, 4), JumpHeight = MathUtil.Clamp(j["jumpHeight"].AsFloat(1.1f), 0f, 5f),
-            AirJumpHeight = MathUtil.Clamp(j["airJumpHeight"].AsFloat(0f), 0f, 6f),
-            Regen = j["regen"].AsFloat(0), Color = j["color"].AsString("#cccccc"), Weapons = j["weapons"].AsStringList(),
-        };
+            d ??= new ClassDef();
+            return new ClassDef
+            {
+                Id = j["id"].AsString(d.Id), Name = j["name"].AsString(d.Name), Description = j["description"].AsString(d.Description),
+                Health = Math.Max(1, j["health"].AsInt(d.Health)), Speed = MathUtil.Clamp(j["speed"].AsFloat(d.Speed), 0.5f, 15f),
+                Jumps = MathUtil.Clamp(j["jumps"].AsInt(d.Jumps), 0, 4), JumpHeight = MathUtil.Clamp(j["jumpHeight"].AsFloat(d.JumpHeight), 0f, 6f),
+                AirJumpHeight = MathUtil.Clamp(j["airJumpHeight"].AsFloat(d.AirJumpHeight), 0f, 8f),
+                Regen = j["regen"].AsFloat(d.Regen), Color = j["color"].AsString(d.Color),
+                Weapons = j.Has("weapons") ? j["weapons"].AsStringList() : new List<string>(d.Weapons),
+            };
+        }
     }
 
     public sealed class GameDefs
@@ -229,6 +247,10 @@ namespace TFVR.Shared.Game
                 if (w.ActiveMoveScale != 1) notes.Add($"move x{F(w.ActiveMoveScale)} while held");
                 if (w.HealRate > 0) notes.Add($"heals {F(w.HealRate)} hp/s (up to x3), overheal x{F(w.OverhealMax)}");
                 if (w.Knockback > 0) notes.Add($"knockback {F(w.Knockback)}");
+                if (w.AirKnockbackHorizontal != 1 || w.AirKnockbackVertical != 1) notes.Add($"vs airborne: knockback x{F(w.AirKnockbackHorizontal)} sideways, x{F(w.AirKnockbackVertical)} up");
+                if (w.SelfDamageNeedsEnemyHit) notes.Add("no self-damage unless the blast also hits an enemy");
+                else if (w.SplashRadius > 0) notes.Add($"self-damage x{F(w.SelfDamageScale)}");
+                if (w.Crosshair) notes.Add("VR crosshair");
                 var dps = w.Kind == WeaponKind.Beam ? "-" : F(w.Damage * w.Pellets / Math.Max(0.01f, w.FireInterval));
                 var ammo = !w.UsesAmmo ? "-" : $"{w.ClipSize} / {w.MaxReserve}";
                 var reload = !w.Reloads ? "-" : $"{F(w.ReloadTime)} s, {(w.SingleRoundReload ? "one at a time" : "magazine")}";
@@ -239,24 +261,42 @@ namespace TFVR.Shared.Game
             return sb.ToString();
         }
 
-        /// <summary>Parses definitions. Weapons missing from the file inherit the built-in defaults by id.</summary>
+        /// <summary>Version marker written into override files (see <see cref="FromJson"/>).</summary>
+        public const int OverrideFormat = 2;
+
+        /// <summary>
+        /// Applies an OVERRIDE file on top of the built-in defaults. Only what the file lists changes: a weapon or
+        /// class entry is matched by id and only the fields it contains are replaced; new ids are added; everything
+        /// not mentioned keeps the built-in value, so game updates still reach servers that tweak a few numbers.
+        /// </summary>
         public static GameDefs FromJson(string json)
         {
             var root = JsonValue.Parse(json);
-            var defaults = CreateDefault();
-            var defs = new GameDefs();
+            var defs = CreateDefault();
             foreach (var w in root["weapons"].Items)
             {
-                var id = w["id"].AsString();
-                var baseDef = defaults.Weapon(defaults.WeaponIndexOf(id));
-                defs.Weapons.Add(WeaponDef.FromJson(w, baseDef));
+                var idx = defs.WeaponIndexOf(w["id"].AsString());
+                if (idx >= 0) defs.Weapons[idx] = WeaponDef.FromJson(w, defs.Weapons[idx]);
+                else defs.Weapons.Add(WeaponDef.FromJson(w));
+                defs.weaponIndex = null;
             }
-            foreach (var c in root["classes"].Items) defs.Classes.Add(ClassDef.FromJson(c));
-            if (defs.Classes.Count == 0) defs.Classes = defaults.Classes;
-            if (defs.Weapons.Count == 0) defs.Weapons = defaults.Weapons;
+            foreach (var c in root["classes"].Items)
+            {
+                var idx = defs.ClassIndexOf(c["id"].AsString());
+                if (idx >= 0) defs.Classes[idx] = ClassDef.FromJson(c, defs.Classes[idx]);
+                else defs.Classes.Add(ClassDef.FromJson(c));
+            }
             defs.Validate();
             return defs;
         }
+
+        /// <summary>The starter override file a new server gets: changes nothing, explains how to use it.</summary>
+        public static string OverrideTemplate() => JsonValue.NewObject()
+            .Set("format", OverrideFormat)
+            .Set("help", "Overrides only. List just the weapons/classes (by id) and fields you want to change, e.g. "
+                + "\"weapons\": [ { \"id\": \"rocket_launcher\", \"damage\": 100 } ]. Everything else uses the game's built-in "
+                + "numbers. gamedefs_reference.json (rewritten every start) shows every field and current default.")
+            .Set("classes", JsonValue.NewArray()).Set("weapons", JsonValue.NewArray()).ToJson(true);
 
         /// <summary>Drops loadout entries that reference unknown weapons and caps loadouts at three slots.</summary>
         public void Validate()
@@ -275,11 +315,11 @@ namespace TFVR.Shared.Game
             var d = new GameDefs();
             d.Weapons.AddRange(new[]
             {
-                new WeaponDef { Id = "scattergun", Name = "Scattergun", Kind = WeaponKind.Hitscan, Model = "scattergun", Damage = 6, Pellets = 10, Spread = 3f, FireInterval = 0.625f, ClipSize = 6, MaxReserve = 32, ReloadTime = 1.4f, Range = 0, FalloffStart = 10, FalloffEnd = 40, FalloffMin = 0.4f, ReloadStyle = "single", InsertInterval = 0.3f },
+                new WeaponDef { Id = "scattergun", Name = "Scattergun", Kind = WeaponKind.Hitscan, Model = "scattergun", Damage = 6, Pellets = 10, Spread = 3f, FireInterval = 0.15f, ClipSize = 6, MaxReserve = 32, ReloadTime = 1.4f, Range = 0, FalloffStart = 10, FalloffEnd = 40, FalloffMin = 0.4f, ReloadStyle = "single", InsertInterval = 0.3f },
                 new WeaponDef { Id = "pistol", Name = "Pistol", Kind = WeaponKind.Hitscan, Model = "pistol", Damage = 15, Spread = 0.8f, FireInterval = 0.17f, ClipSize = 12, MaxReserve = 36, ReloadTime = 1.25f, Range = 0, FalloffStart = 12, FalloffEnd = 40, FalloffMin = 0.5f },
                 new WeaponDef { Id = "bat", Name = "Bat", Kind = WeaponKind.Melee, Model = "melee", Damage = 35, FireInterval = 0.5f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.6f, ActiveMoveScale = 1.5f },
-                new WeaponDef { Id = "rocket_launcher", Name = "Rocket Launcher", Kind = WeaponKind.Projectile, Model = "rocket", Damage = 90, FireInterval = 0.8f, ClipSize = 4, MaxReserve = 20, ReloadTime = 3.2f, ProjectileSpeed = 20, ProjectileRadius = 0.12f, SplashRadius = 3.0f, SelfDamageScale = 0.6f, Knockback = 8.5f, Range = 200, ReloadStyle = "single", InsertInterval = 0.5f },
-                new WeaponDef { Id = "shotgun", Name = "Shotgun", Kind = WeaponKind.Hitscan, Model = "shotgun", Damage = 6, Pellets = 10, Spread = 3.2f, FireInterval = 0.625f, ClipSize = 6, MaxReserve = 32, ReloadTime = 2.0f, Range = 0, FalloffStart = 10, FalloffEnd = 40, FalloffMin = 0.4f, ReloadStyle = "single", InsertInterval = 0.3f },
+                new WeaponDef { Id = "rocket_launcher", Name = "Rocket Launcher", Kind = WeaponKind.Projectile, Model = "rocket", Damage = 90, FireInterval = 0.8f, ClipSize = 4, MaxReserve = 20, ReloadTime = 2.4f, ProjectileSpeed = 20, ProjectileRadius = 0.12f, SplashRadius = 3.0f, SelfDamageScale = 0.6f, Knockback = 8.5f, Range = 200, ReloadStyle = "single", InsertInterval = 0.375f, SelfDamageNeedsEnemyHit = true, AirKnockbackHorizontal = 5f, AirKnockbackVertical = 2f, Crosshair = true },
+                new WeaponDef { Id = "shotgun", Name = "Shotgun", Kind = WeaponKind.Hitscan, Model = "shotgun", Damage = 6, Pellets = 10, Spread = 3.2f, FireInterval = 0.15f, ClipSize = 6, MaxReserve = 32, ReloadTime = 2.0f, Range = 0, FalloffStart = 10, FalloffEnd = 40, FalloffMin = 0.4f, ReloadStyle = "single", InsertInterval = 0.3f },
                 new WeaponDef { Id = "shovel", Name = "Shovel", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.7f, ActiveMoveScale = 1.5f },
                 new WeaponDef { Id = "minigun", Name = "Minigun", Kind = WeaponKind.Hitscan, Model = "minigun", Damage = 9, Pellets = 4, Spread = 3f, FireInterval = 0.1f, Automatic = true, ClipSize = 200, MaxReserve = 0, ReloadTime = 0, Range = 0, FalloffStart = 8, FalloffEnd = 30, FalloffMin = 0.5f, SpinUp = 0.85f, FiringMoveScale = 0.45f },
                 new WeaponDef { Id = "fists", Name = "Fists", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.5f, ActiveMoveScale = 1.5f },
@@ -295,7 +335,7 @@ namespace TFVR.Shared.Game
             });
             d.Classes.AddRange(new[]
             {
-                new ClassDef { Id = "runner", Name = "Runner", Description = "Fastest class. Double jump. Close-range scattergun bursts.", Health = 125, Speed = 6.0f, Jumps = 2, AirJumpHeight = 2.2f, Color = "#e8c547", Weapons = { "scattergun", "pistol", "bat" } },
+                new ClassDef { Id = "runner", Name = "Runner", Description = "Fastest class. Double jump. Close-range scattergun bursts.", Health = 125, Speed = 9.0f, Jumps = 2, JumpHeight = 2.2f, AirJumpHeight = 4.4f, Color = "#e8c547", Weapons = { "scattergun", "pistol", "bat" } },
                 new ClassDef { Id = "rocketeer", Name = "Rocketeer", Description = "Splash damage soldier. Rocket-jump with your own blasts.", Health = 200, Speed = 3.4f, Color = "#c8553d", Weapons = { "rocket_launcher", "shotgun", "shovel" } },
                 new ClassDef { Id = "bulwark", Name = "Bulwark", Description = "Huge health and a minigun. Slows down while firing.", Health = 300, Speed = 2.8f, JumpHeight = 0.9f, Color = "#7a5c3e", Weapons = { "minigun", "shotgun", "fists" } },
                 new ClassDef { Id = "mender", Name = "Mender", Description = "Heals and overheals teammates with the beam. Regenerates.", Health = 150, Speed = 4.0f, Regen = 3, Color = "#5fb49c", Weapons = { "heal_beam", "syringe_gun", "bonesaw" } },

@@ -84,6 +84,7 @@ namespace TFVR.Server
             else if (bots.Count > want) RemovePlayer(bots.Last(), "Bot quota");
         }
 
+        private const float BotMinClickInterval = 0.3f;
         private float BotSkill => BotDifficulty.Float;
 
         private void UpdateBot(ServerPlayer p, float dt)
@@ -375,6 +376,8 @@ namespace TFVR.Server
                     Damage(t, p, def.Damage, ws.WeaponIndex, DamageFlags.Melee, hand);
                 return;
             }
+            // Semi-auto guns can fire as fast as a person clicks; bots click at a steadier human pace.
+            if (Now - ws.LastFire < BotMinClickInterval) return;
             // Marksman bots wait for some charge depending on skill.
             if (def.ChargeTime > 0 && Now - ws.LastFire < def.FireInterval + def.ChargeTime * 0.25f * BotSkill) return;
             if (!CanFire(ws)) { TryAutoReload(p, ws); return; }

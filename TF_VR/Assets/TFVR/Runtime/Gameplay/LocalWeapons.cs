@@ -26,6 +26,7 @@ namespace TFVR.Client
         private float lastAutoFx;
         private FastRandom spreadRng = new FastRandom(777);
         private readonly HandReload handReload;
+        private readonly AimReticle reticle;
 
         public LocalWeapons(ClientSession s, GameApp a)
         {
@@ -33,12 +34,14 @@ namespace TFVR.Client
             app = a;
             beam = app.Fx.NewBeam(new Color(0.6f, 1f, 0.7f, 0.9f), 0.05f);
             handReload = new HandReload(s, a);
+            reticle = new AimReticle(a);
         }
 
         public void Dispose()
         {
             Clear();
             handReload.Dispose();
+            reticle.Dispose();
         }
 
         private GameDefs Defs => session.Defs;
@@ -65,6 +68,7 @@ namespace TFVR.Client
             firingHeld = altHeld = false;
             app.Rig.Motor.SpeedScale = 1f;
             handReload?.Update(null, Slot, null, false); // hide the pouch (death, class change)
+            reticle?.Update(false, default, default, 0);
         }
 
         private void Equip()
@@ -92,7 +96,7 @@ namespace TFVR.Client
         {
             var input = app.Rig.Input;
             var def = Current;
-            if (def == null || model == null) { firingHeld = altHeld = false; handReload.Update(null, Slot, null, false); return; }
+            if (def == null || model == null) { firingHeld = altHeld = false; handReload.Update(null, Slot, null, false); reticle.Update(false, default, default, 0); return; }
 
             // Weapon switching.
             if (input.NextWeapon.WasPressedThisFrame() || input.WheelStep > 0) Switch(NextSlot(1));
@@ -127,6 +131,8 @@ namespace TFVR.Client
             var firingScale = def.FiringMoveScale < 1f && (firingHeld || altHeld) && def.Automatic ? def.FiringMoveScale : 1f;
             app.Rig.Motor.SpeedScale = firingScale * def.ActiveMoveScale;
             handReload.Update(def, Slot, model, session.Alive);
+            var (aimFrom, aimDir) = AimRay();
+            reticle.Update(def.Crosshair && session.Alive, aimFrom, aimDir, def.EffectiveRange);
             if (model.Spinner != null) model.Spinner.Rotate(0, 0, spinUp / Mathf.Max(0.01f, def.SpinUp) * 1500f * dt, Space.Self);
         }
 

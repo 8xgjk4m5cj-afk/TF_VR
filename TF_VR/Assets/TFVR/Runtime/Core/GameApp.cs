@@ -321,6 +321,13 @@ namespace TFVR.Client
             if (both) SendHaptic(weaponLeft ? UnityEngine.InputSystem.CommonUsages.RightHand : UnityEngine.InputSystem.CommonUsages.LeftHand, amplitude, duration);
         }
 
+        /// <summary>Vibrates only the off hand (the one without the gun).</summary>
+        public void HapticOffHand(float amplitude, float duration)
+        {
+            if (!IsXR) return;
+            SendHaptic(Settings.LeftHanded ? UnityEngine.InputSystem.CommonUsages.RightHand : UnityEngine.InputSystem.CommonUsages.LeftHand, amplitude, duration);
+        }
+
         private static void SendHaptic(string usage, float amplitude, float duration)
         {
             var device = InputSystem.GetDevice<XRControllerWithRumble>(usage);

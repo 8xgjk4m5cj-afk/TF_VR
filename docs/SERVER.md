@@ -62,7 +62,7 @@ tfvr/
   cfg/<mapname>.cfg     optional per-map config, runs after server.cfg
   cfg/mapcycle.txt      map rotation, one map per line
   cfg/motd.txt          message shown to players when they join
-  cfg/gamedefs.json     classes and weapons: tune damage, speed, health, or add new ones
+  cfg/gamedefs.json     overrides for classes and weapons (only what you change; see section 9)
   cfg/admins.cfg        in-game admins (player IDs)
   cfg/banned_user.cfg   cfg/banned_ip.cfg   bans (written by banid/addip)
   maps/*.json           maps. Drop one in and it's playable. Players download it automatically on join.
@@ -150,9 +150,20 @@ cd Server/Plugins/ExamplePlugin && dotnet build -c Release
 # copy bin/Release/net10.0/ExamplePlugin.dll to <server>/tfvr/addons/ and restart the server
 ```
 
-Data-only tuning needs no code. Edit `cfg/gamedefs.json` to change any class (health, speed, jumps, loadout) or
-weapon (damage, fire rate, spread, clip, splash, knockback, projectile speed, heal rate…), or add new ones. Every
-player receives the server's definitions when they join, so balance changes don't need a game update.
+Data-only tuning needs no code. `cfg/gamedefs.json` holds **overrides only**: list just the classes/weapons (by `id`)
+and the fields you want to change, and everything else keeps the game's built-in numbers (so game updates still
+apply). Example:
+
+```json
+{ "format": 2,
+  "classes": [ { "id": "runner", "speed": 7 } ],
+  "weapons": [ { "id": "rocket_launcher", "damage": 100, "knockback": 10 } ] }
+```
+
+New ids add new classes/weapons. `cfg/gamedefs_reference.json` is rewritten on every start with every field and its
+built-in value. A full copy left by an older version (no `"format"` line) is moved to `gamedefs.old.json`
+automatically. Every player receives the server's definitions when they join, so balance changes don't need a game
+update.
 
 ## 10. Testing a server
 

@@ -10,8 +10,10 @@ namespace TFVR.Client
             public GameObject Root;
             public Transform Muzzle;
             public Transform Spinner; // minigun barrels
-            /// <summary>Where hands-on reloads go in (shell port, rocket tube end, grenade drum, magazine well).</summary>
-            public Transform LoadPort;
+            /// <summary>Where hands-on reloads go in (shell port, rocket tube ends, grenade drum, magazine well).
+            /// A round touching ANY of these loads; LoadPort is the first one.</summary>
+            public readonly System.Collections.Generic.List<Transform> LoadPorts = new System.Collections.Generic.List<Transform>();
+            public Transform LoadPort => LoadPorts.Count > 0 ? LoadPorts[0] : Muzzle;
         }
 
         public static Built Build(string model, Color teamColor, MaterialLibrary mats, Transform parent)
@@ -24,7 +26,7 @@ namespace TFVR.Client
             var team = mats.Lit(teamColor, 0.3f);
             var b = new Built { Root = root };
             Transform muzzle(float z, float y = 0f) { var m = new GameObject("Muzzle").transform; m.SetParent(root.transform, false); m.localPosition = new Vector3(0, y, z); return m; }
-            void port(float x, float y, float z) { b.LoadPort = new GameObject("Load Port").transform; b.LoadPort.SetParent(root.transform, false); b.LoadPort.localPosition = new Vector3(x, y, z); }
+            void port(float x, float y, float z) { var t = new GameObject("Load Port").transform; t.SetParent(root.transform, false); t.localPosition = new Vector3(x, y, z); b.LoadPorts.Add(t); }
 
             switch (model)
             {
@@ -48,7 +50,8 @@ namespace TFVR.Client
                     Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.07f, 0.57f), new Vector3(0.15f, 0.02f, 0.15f), team, 90);
                     Part(root, PrimitiveType.Cube, new Vector3(0, -0.04f, 0.02f), new Vector3(0.04f, 0.12f, 0.05f), dark);
                     b.Muzzle = muzzle(0.6f, 0.07f);
-                    port(0f, 0.07f, -0.3f); // back of the tube
+                    port(0f, 0.07f, -0.28f); // back of the tube
+                    port(0f, 0.07f, 0.58f);  // front of the tube
                     break;
                 case "minigun":
                     Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.05f), new Vector3(0.16f, 0.16f, 0.3f), dark);
@@ -114,7 +117,6 @@ namespace TFVR.Client
                     b.Muzzle = muzzle(0.45f);
                     break;
             }
-            if (b.LoadPort == null) b.LoadPort = b.Muzzle;
             return b;
         }
 

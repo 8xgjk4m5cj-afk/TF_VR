@@ -445,7 +445,7 @@ namespace TFVR.Server
             var weaponScale = 1f;
             foreach (var ws in p.Weapons) if (ws.Def != null) weaponScale = Math.Max(weaponScale, ws.Def.ActiveMoveScale);
             var allowed = ((cls?.Speed ?? 4f) * weaponScale * GameConstants.SpeedTolerance + 1.5f) * dt + 0.75f;
-            if (Now < p.ImpulseAllowanceUntil) allowed += 30f * dt;
+            if (Now < p.ImpulseAllowanceUntil) allowed += Math.Max(30f, p.ImpulseSpeedAllowance) * dt;
             var inSolid = world.PointInSolid(pose.Position + new Vec3(0, 1.0f, 0), 0.05f, TraceMask.Movement, p.Team);
 
             if (outOfBounds || moved > allowed || inSolid)

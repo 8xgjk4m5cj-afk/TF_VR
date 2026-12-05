@@ -134,7 +134,7 @@ namespace TFVR.Server
             ws.Clip += take;
             ws.Reserve -= take;
             ws.ReloadEnd = 0;
-            ws.NextInsertAt = Now + def.InsertInterval;
+            ws.NextInsertAt = Now + def.InsertInterval * 0.8f; // client waits the full interval; slack absorbs network jitter
         }
 
         private void HandleSuicide(ServerPlayer p)
@@ -378,6 +378,8 @@ namespace TFVR.Server
             new ExplosionMsg { Position = at, Radius = def.SplashRadius, WeaponIndex = (byte)Math.Max(0, pr.WeaponIndex), OwnerId = pr.Owner?.Id ?? 0 }.Write(w);
             BroadcastFrame(Protocol.EndFrame(w), o => o.InGame);
 
+            // Gather everyone in the blast first, so self-damage can depend on whether an enemy was caught too.
+            var hits = new List<(ServerPlayer o, bool self, float d, Vec3 closest)>();
             foreach (var o in Players.ToList())
             {
                 if (!o.Alive || !o.InGame) continue;
@@ -390,9 +392,15 @@ namespace TFVR.Server
                 var d = Math.Max(0, Vec3.Distance(closest, at) - GameConstants.PlayerRadius);
                 if (o != direct && d > def.SplashRadius) continue;
                 if (o != direct && !Map.World.LineOfSight(at, closest) && !Map.World.LineOfSight(at, o.HeadWorld)) continue;
+                hits.Add((o, self, d, closest));
+            }
+            var enemyHit = hits.Any(h => !h.self && h.o.Team != pr.Team);
 
+            foreach (var (o, self, d, closest) in hits)
+            {
                 var falloff = o == direct ? def.DirectHitMultiplier : MathUtil.Lerp(1f, 0.5f, d / Math.Max(0.01f, def.SplashRadius));
                 var dmg = def.Damage * falloff * (self ? def.SelfDamageScale : 1f);
+                if (self && def.SelfDamageNeedsEnemyHit && !enemyHit) dmg = 0;
 
                 if (def.Knockback > 0)
                 {
@@ -400,9 +408,12 @@ namespace TFVR.Server
                     var dirKb = (away.LengthSq < 1e-4f ? Vec3.Up : away.Normalized) + new Vec3(0, 0.35f, 0);
                     var strength = def.Knockback * (1f - 0.5f * MathUtil.Clamp01(d / Math.Max(0.01f, def.SplashRadius)));
                     if (self) strength *= 1.25f; // generous self-knockback makes rocket/grenade jumps fun
-                    ApplyImpulse(o, dirKb.Normalized * strength);
+                    var kb = dirKb.Normalized * strength;
+                    if ((o.Buttons & StateButtons.Grounded) == 0) // already airborne: bigger shove (air rocket jumps, juggling)
+                        kb = new Vec3(kb.x * def.AirKnockbackHorizontal, kb.y * def.AirKnockbackVertical, kb.z * def.AirKnockbackHorizontal);
+                    ApplyImpulse(o, kb);
                 }
-                Damage(o, pr.Owner, dmg, pr.WeaponIndex, DamageFlags.Splash | (self ? DamageFlags.Self : DamageFlags.None), closest);
+                if (dmg > 0) Damage(o, pr.Owner, dmg, pr.WeaponIndex, DamageFlags.Splash | (self ? DamageFlags.Self : DamageFlags.None), closest);
             }
         }
 
@@ -427,7 +438,10 @@ namespace TFVR.Server
 
         public void ApplyImpulse(ServerPlayer p, Vec3 velocity)
         {
-            p.ImpulseAllowanceUntil = Now + 2.5f;
+            // The movement check allows extra speed for a while after a shove, scaled to how big the shove was.
+            var extra = velocity.Length + 10f;
+            p.ImpulseSpeedAllowance = Now < p.ImpulseAllowanceUntil ? p.ImpulseSpeedAllowance + extra : extra;
+            p.ImpulseAllowanceUntil = Now + 4f;
             if (p.IsBot) { if (p.Bot != null) p.Bot.Velocity = p.Bot.Velocity + velocity; return; }
             var w = Protocol.BeginFrame((byte)S2C.Impulse);
             w.WriteVec3(velocity);

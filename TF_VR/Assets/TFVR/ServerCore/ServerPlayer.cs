@@ -75,6 +75,7 @@ namespace TFVR.Server
         public float LastStateTime;
         public float RenderTime;
         public float ImpulseAllowanceUntil;
+        public float ImpulseSpeedAllowance;  // m/s of extra movement allowed after knockback
         public int SpeedViolations;
         public byte TeleportId;
         public float LastAcceptedPoseAt;

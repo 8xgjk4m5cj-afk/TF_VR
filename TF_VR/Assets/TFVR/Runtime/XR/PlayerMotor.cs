@@ -11,6 +11,17 @@ namespace TFVR.Client
     /// </summary>
     public sealed class PlayerMotor : MonoBehaviour
     {
+        /// <summary>Air movement feel. Normal air control applies to every jump; "Blast" values apply from the moment
+        /// an explosion launches you until you land, making rocket/sticky jumps steerable with the move stick.</summary>
+        public static class Tuning
+        {
+            public const float AirAccel = GameConstants.AirControl * 6f; // x move speed, per second
+            public const float BlastMinImpulse = 3f;   // m/s shove that counts as a blast jump
+            public const float BlastTurnRate = 150f;   // degrees/second your flight path bends toward the stick (full tilt)
+            public const float BlastAirAccel = AirAccel * 2f;
+            public const float BlastBrake = 6f;        // m/s^2 slowdown when pulling the stick against your flight
+        }
+
         public Vector3 Velocity;
         public bool Grounded { get; private set; }
         public float Speed = 3f;
@@ -36,6 +47,7 @@ namespace TFVR.Client
         private bool turnReady = true;
         private float pitch;
         private float lastGroundedTime;
+        private bool blastJumping;
 
         public void Init(PlayerRig r, AppSettings s)
         {
@@ -53,6 +65,7 @@ namespace TFVR.Client
         {
             Velocity += v;
             if (v.y > 0.5f) Grounded = false;
+            if (v.magnitude >= Tuning.BlastMinImpulse) blastJumping = true;
         }
 
         private void Update()
@@ -91,7 +104,17 @@ namespace TFVR.Client
             {
                 // Air control: steer, but never gain speed beyond what you already have (keeps rocket jumps intact).
                 var before = horizontal.magnitude;
-                horizontal += wish * (GameConstants.AirControl * 6f * dt);
+                if (blastJumping && wish.sqrMagnitude > 0.01f && before > 0.5f)
+                {
+                    // Blast jump: bend the flight path toward the stick without losing speed; pull back to brake.
+                    var tilt = Mathf.Clamp01(input.magnitude);
+                    var wishDir = wish.normalized;
+                    var along = Vector3.Dot(horizontal / before, wishDir);
+                    horizontal = Vector3.RotateTowards(horizontal, wishDir * before, Tuning.BlastTurnRate * Mathf.Deg2Rad * tilt * dt, 0f);
+                    if (along < -0.3f) horizontal = Vector3.MoveTowards(horizontal, Vector3.zero, Tuning.BlastBrake * tilt * dt);
+                    before = horizontal.magnitude;
+                }
+                horizontal += wish * ((blastJumping ? Tuning.BlastAirAccel : Tuning.AirAccel) * dt);
                 var cap = Mathf.Max(before, wish.magnitude);
                 if (horizontal.magnitude > cap) horizontal = horizontal.normalized * cap;
             }
@@ -121,6 +144,7 @@ namespace TFVR.Client
             {
                 lastGroundedTime = Time.time;
                 jumpsUsed = 0;
+                blastJumping = false;
                 if (Velocity.y < 0) Velocity.y = -1f;
             }
             if ((flags & CollisionFlags.Above) != 0 && Velocity.y > 0) Velocity.y = 0;

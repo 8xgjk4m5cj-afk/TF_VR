@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using TFVR.Shared;
 using TFVR.Shared.Game;
 using TFVR.Shared.Maps;
 
@@ -138,26 +139,43 @@ namespace TFVR.Server
             return File.Exists(path) ? File.ReadAllText(path).Trim() : "";
         }
 
+        /// <summary>
+        /// cfg/gamedefs.json holds OVERRIDES only (see GameDefs.FromJson); cfg/gamedefs_reference.json is rewritten
+        /// on every start with the full built-in numbers so admins can see every field. Older versions wrote a full
+        /// copy of the defaults as gamedefs.json, which froze every server on that version's numbers; such a file
+        /// (no "format" marker) is renamed to gamedefs.old.json and replaced with an empty override file.
+        /// </summary>
         public GameDefs LoadGameDefs()
         {
             var path = Path.Combine(CfgDir, "gamedefs.json");
-            if (!File.Exists(path))
+            TryWrite(Path.Combine(CfgDir, "gamedefs_reference.json"), GameDefs.CreateDefault().ToJson());
+            if (File.Exists(path))
             {
-                var defaults = GameDefs.CreateDefault();
-                TryWrite(path, defaults.ToJson());
-                return defaults;
+                try
+                {
+                    var text = File.ReadAllText(path);
+                    if (JsonValue.Parse(text)["format"].AsInt(0) < GameDefs.OverrideFormat)
+                    {
+                        var old = Path.Combine(CfgDir, "gamedefs.old.json");
+                        if (File.Exists(old)) File.Delete(old);
+                        File.Move(path, old);
+                        ServerLog.Warn("gamedefs.json was a full copy from an older version; moved it to gamedefs.old.json and using the built-in numbers");
+                    }
+                    else
+                    {
+                        var defs = GameDefs.FromJson(text);
+                        ServerLog.Info($"Loaded gamedefs.json overrides: {defs.Classes.Count} classes, {defs.Weapons.Count} weapons");
+                        return defs;
+                    }
+                }
+                catch (Exception e)
+                {
+                    ServerLog.Error($"gamedefs.json is invalid ({e.Message}); using built-in defaults");
+                    return GameDefs.CreateDefault();
+                }
             }
-            try
-            {
-                var defs = GameDefs.FromJson(File.ReadAllText(path));
-                ServerLog.Info($"Loaded gamedefs.json: {defs.Classes.Count} classes, {defs.Weapons.Count} weapons");
-                return defs;
-            }
-            catch (Exception e)
-            {
-                ServerLog.Error($"gamedefs.json is invalid ({e.Message}); using built-in defaults");
-                return GameDefs.CreateDefault();
-            }
+            if (!File.Exists(path)) TryWrite(path, GameDefs.OverrideTemplate());
+            return GameDefs.CreateDefault();
         }
 
         public string ReadText(string file) { var p = Path.Combine(CfgDir, file); return File.Exists(p) ? File.ReadAllText(p) : null; }

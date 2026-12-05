@@ -20,8 +20,12 @@ namespace TFVR.Client
             public const float BelowHead = 0.62f;     // meters below the eyes
             public const float Sideways = 0.30f;      // out to the side (off-hand side)
             public const float Forward = 0.10f;       // slightly in front of the body
-            public const float GrabRadius = 0.2f;     // how close the hand must be to grab
-            public const float LoadRadius = 0.12f;    // how close the round must be to the load port
+            public const float GrabRadius = 0.35f;    // how close the hand must be to grab (generous: no need to look)
+            public const float LoadRadius = 0.3f;     // how close the round must be to a load port
+            public const float HoverBuzz = 0.35f;     // vibration when the hand is over the pouch and ammo can be taken
+            public const float HoverBuzzTime = 0.06f;
+            public const float GrabBuzz = 0.5f;       // vibration when a round is taken
+            public const float LoadBuzz = 0.7f;       // vibration when a round goes in
         }
 
         private readonly ClientSession session;
@@ -31,6 +35,8 @@ namespace TFVR.Client
         private readonly Material glowMat;
         private GameObject held;
         private int heldSlot = -1;
+        private float readyAt;          // the weapon's insert cooldown: nothing loads (or buzzes) before this
+        private bool wasHoverReady;
 
         public HandReload(ClientSession s, GameApp a)
         {
@@ -63,36 +69,53 @@ namespace TFVR.Client
             var clip = session.Local.Clip[slot];
             var reserve = session.Local.Reserve[slot];
             var needsAmmo = clip < def.ClipSize && reserve > 0;
+            var ready = Time.time >= readyAt;
             var near = Vector3.Distance(hand.position, pouch.position) < Tuning.GrabRadius;
 
             // Pouch glow: bright when your hand can grab, pulsing when the clip is empty, off when full.
             glow.enabled = needsAmmo && held == null;
             var pulse = clip == 0 ? 0.25f + 0.25f * Mathf.Sin(Time.time * 8f) : 0f;
-            glowMat.SetColor("_BaseColor", new Color(1f, 0.8f, 0.3f, near ? 0.6f : 0.2f + pulse));
+            glowMat.SetColor("_BaseColor", new Color(1f, 0.8f, 0.3f, near && ready ? 0.6f : 0.2f + pulse));
+
+            // Buzz the off hand once when it's over the pouch and a round can be taken (and again each time the
+            // insert cooldown finishes while it stays there), so you can reload by feel without looking.
+            var hoverReady = held == null && needsAmmo && near && ready;
+            if (hoverReady && !wasHoverReady) app.HapticOffHand(Tuning.HoverBuzz, Tuning.HoverBuzzTime);
+            wasHoverReady = hoverReady;
 
             var grabbing = app.Rig.Input.Grab.IsPressed();
             if (held == null)
             {
-                if (needsAmmo && near && app.Rig.Input.Grab.WasPressedThisFrame())
+                if (needsAmmo && near && grabbing && ready)
                 {
                     held = WeaponModels.BuildAmmoItem(def.Model, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, hand);
                     held.transform.localPosition = new Vector3(0, -0.02f, 0.04f);
                     heldSlot = slot;
                     app.Sounds.Play("click", hand.position, 0.4f, 0.8f);
-                    HapticOff(0.25f, 0.04f);
+                    app.HapticOffHand(Tuning.GrabBuzz, 0.04f);
                 }
                 return;
             }
 
             if (!grabbing) { DropHeld(); return; } // let go away from the gun: the round goes back in the pouch
-            if (model?.LoadPort != null && Vector3.Distance(held.transform.position, model.LoadPort.position) < Tuning.LoadRadius)
+            var port = NearestPort(model, held.transform.position);
+            if (port != null && ready)
             {
                 session.SendReloadInsert(slot);
-                app.Sounds.Play(def.SingleRoundReload ? "load" : "mag_in", model.LoadPort.position, 0.8f);
-                app.Haptic(0.5f, 0.05f, both: true);
+                readyAt = Time.time + def.InsertInterval;
+                app.Sounds.Play(def.SingleRoundReload ? "load" : "mag_in", port.position, 0.8f);
+                app.Haptic(Tuning.LoadBuzz, 0.05f, both: true);
                 Object.Destroy(held);
                 held = null;
             }
+        }
+
+        private static Transform NearestPort(WeaponModels.Built model, Vector3 at)
+        {
+            if (model == null) return null;
+            foreach (var p in model.LoadPorts)
+                if (Vector3.Distance(at, p.position) < Tuning.LoadRadius) return p;
+            return null;
         }
 
         private void PlacePouch()
@@ -106,12 +129,6 @@ namespace TFVR.Client
             var side = app.Rig.LeftHanded ? 1f : -1f; // off-hand side
             pouch.position = head.position + Vector3.down * Tuning.BelowHead + right * (Tuning.Sideways * side) + fwd * Tuning.Forward;
             pouch.rotation = Quaternion.LookRotation(fwd);
-        }
-
-        private void HapticOff(float amp, float dur)
-        {
-            // Only the off hand should buzz when grabbing; GameApp.Haptic targets the weapon hand, so use both lightly.
-            app.Haptic(amp * 0.6f, dur, both: true);
         }
 
         private void DropHeld()
