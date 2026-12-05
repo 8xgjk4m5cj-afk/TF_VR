@@ -113,8 +113,7 @@ namespace TFVR.Client
             Rig.Body.enabled = true;
             Rig.Teleport(Vector3.zero, 0f);
             Rig.Motor.MovementEnabled = true;
-            Rig.Motor.Flying = true; // boot world: free flight, steered by the off-hand controller
-            Rig.Motor.FlySpeed = 4f;
+            Rig.Motor.Flying = false; // boot world: walk with gravity (flight is kept for jetpacks/flight items)
             Rig.Motor.Speed = 2.5f;
             Rig.Motor.SpeedScale = 1f;
             Rig.Motor.MaxJumps = 1;

@@ -27,6 +27,11 @@ namespace TFVR.Client
             floorMat.SetTextureScale("_BaseMap", new Vector2(120f, 120f));
             var ground = MapWorld.Primitive(PrimitiveType.Cylinder, t, new Vector3(0, -0.05f, 0), new Vector3(240f, 0.05f, 240f), floorMat, keepCollider: true);
             ground.name = "Ground";
+            // A primitive cylinder's collider is a capsule: stretched this wide it becomes a ~120 m tall invisible dome
+            // that launches you to its top when you first move. Use a flat box instead.
+            Object.Destroy(ground.GetComponent<Collider>());
+            var floor = ground.AddComponent<BoxCollider>();
+            floor.size = new Vector3(1f, 2f, 1f); // cylinder mesh is 1 wide, 2 tall in local space
 
             // Platform under the player: dark glass with a glowing rim.
             var platform = MapWorld.Primitive(PrimitiveType.Cylinder, t, new Vector3(0, -0.02f, 0), new Vector3(6f, 0.03f, 6f), mats.Lit(new Color(0.02f, 0.05f, 0.03f), 0.9f, 0.2f));
