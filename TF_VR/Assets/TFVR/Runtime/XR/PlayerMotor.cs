@@ -41,6 +41,11 @@ namespace TFVR.Client
         /// <summary>Class setting (ClassDef.AirSteerOnly): every jump uses blast-jump air control - the stick turns
         /// your momentum and brakes, but never adds speed.</summary>
         public bool AirSteerOnly;
+        /// <summary>Class setting (ClassDef.Accel): ground acceleration and stopping, m/s per second.</summary>
+        public float GroundAccel = 80f;
+        /// <summary>Class setting (ClassDef.AirAccel): m/s per second the stick adds in ordinary jumps, up to run speed
+        /// and never past it. 0 = default air control. Blast jumps stay steer-only either way.</summary>
+        public float ClassAirAccel;
         /// <summary>
         /// Free flight (boot world now; jetpacks and other flight items later). Flight is steered by the off-hand
         /// controller in full 3D - point where you want to go. Walking on the floor stays head-directed and flat.
@@ -110,13 +115,13 @@ namespace TFVR.Client
             var horizontal = new Vector3(Velocity.x, 0, Velocity.z);
             if (Grounded)
             {
-                horizontal = Vector3.MoveTowards(horizontal, wish, 40f * dt);
+                horizontal = Vector3.MoveTowards(horizontal, wish, GroundAccel * dt);
             }
             else
             {
                 // Air control: steer, but never gain speed beyond what you already have (keeps rocket jumps intact).
                 var before = horizontal.magnitude;
-                if (blastJumping || AirSteerOnly)
+                if (blastJumping || (AirSteerOnly && ClassAirAccel <= 0f))
                 {
                     // Blast jump: the stick only steers (sideways) and brakes (back); it never adds momentum.
                     var braking = false;
@@ -141,7 +146,10 @@ namespace TFVR.Client
                 }
                 else
                 {
-                    horizontal += wish * (Tuning.AirAccel * dt);
+                    // Push toward the stick direction; the cap below means you can reach run speed but never exceed
+                    // it (or whatever speed you already had). A neutral stick keeps your momentum.
+                    var accel = ClassAirAccel > 0f ? ClassAirAccel : Tuning.AirAccel * wish.magnitude;
+                    if (wish.sqrMagnitude > 0.0001f) horizontal += wish.normalized * (accel * dt);
                     var cap = Mathf.Max(before, wish.magnitude);
                     if (horizontal.magnitude > cap) horizontal = horizontal.normalized * cap;
                 }

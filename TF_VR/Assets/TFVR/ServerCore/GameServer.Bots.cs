@@ -153,7 +153,9 @@ namespace TFVR.Server
             // ---- integrate
             var speed = (cls?.Speed ?? 3.5f) * (p.Active?.Def != null && (p.Buttons & StateButtons.Fire) != 0 ? p.Active.Def.FiringMoveScale : 1f);
             var targetVel = wish * speed;
-            var accel = b.Grounded ? 30f : 30f * GameConstants.AirControl;
+            // Bots accelerate like players of their class (ClassDef.Accel / AirAccel).
+            var groundAccel = cls?.Accel ?? 80f;
+            var accel = b.Grounded ? groundAccel : (cls != null && cls.AirAccel > 0f ? cls.AirAccel : 30f * GameConstants.AirControl);
             var horiz = b.Velocity.Horizontal;
             var dv = targetVel - horiz;
             var maxDv = accel * dt;

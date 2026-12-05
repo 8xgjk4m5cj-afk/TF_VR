@@ -141,6 +141,13 @@ namespace TFVR.Shared.Game
         public string Description = "";
         public int Health = 150;
         public float Speed = 3.5f;
+        /// <summary>On the ground: how fast you reach your run speed and how fast you stop (m/s per second).
+        /// Was 40 for every class before the 2026-12-05 playtest.</summary>
+        public float Accel = 80f;
+        /// <summary>In the air (ordinary jumps, not blast jumps): m/s per second the stick can add, up to your run speed
+        /// and never past it. 0 = the old gentle air control (or steer-only when <see cref="AirSteerOnly"/>).
+        /// When above 0 it replaces <see cref="AirSteerOnly"/> for ordinary jumps.</summary>
+        public float AirAccel;
         public int Jumps = 1;
         public float JumpHeight = 1.1f;
         public float AirJumpHeight;          // height of double/multi jumps; 0 = same as JumpHeight
@@ -163,7 +170,7 @@ namespace TFVR.Shared.Game
             var weapons = JsonValue.NewArray();
             foreach (var w in Weapons) weapons.Add(JsonValue.From(w));
             return JsonValue.NewObject()
-                .Set("id", Id).Set("name", Name).Set("description", Description).Set("health", Health).Set("speed", Speed)
+                .Set("id", Id).Set("name", Name).Set("description", Description).Set("health", Health).Set("speed", Speed).Set("accel", Accel).Set("airAccel", AirAccel)
                 .Set("jumps", Jumps).Set("jumpHeight", JumpHeight).Set("airJumpHeight", AirJumpHeight).Set("regen", Regen).Set("scale", Scale).Set("airSteerOnly", AirSteerOnly).Set("shieldArc", ShieldArc).Set("shieldRadius", ShieldRadius)
                 .Set("shieldBlastResist", ShieldBlastResist).Set("shieldBulletResist", ShieldBulletResist)
                 .Set("color", Color).Set("weapons", weapons);
@@ -177,6 +184,8 @@ namespace TFVR.Shared.Game
             {
                 Id = j["id"].AsString(d.Id), Name = j["name"].AsString(d.Name), Description = j["description"].AsString(d.Description),
                 Health = Math.Max(1, j["health"].AsInt(d.Health)), Speed = MathUtil.Clamp(j["speed"].AsFloat(d.Speed), 0.5f, 15f),
+                Accel = MathUtil.Clamp(j["accel"].AsFloat(d.Accel), 5f, 400f),
+                AirAccel = MathUtil.Clamp(j["airAccel"].AsFloat(d.AirAccel), 0f, 400f),
                 Jumps = MathUtil.Clamp(j["jumps"].AsInt(d.Jumps), 0, 4), JumpHeight = MathUtil.Clamp(j["jumpHeight"].AsFloat(d.JumpHeight), 0f, 6f),
                 AirJumpHeight = MathUtil.Clamp(j["airJumpHeight"].AsFloat(d.AirJumpHeight), 0f, 8f),
                 Regen = j["regen"].AsFloat(d.Regen), Color = j["color"].AsString(d.Color),
@@ -256,7 +265,9 @@ namespace TFVR.Shared.Game
             {
                 var cn = new List<string>();
                 if (c.Scale != 1) cn.Add($"body size x{F(c.Scale)}");
-                if (c.AirSteerOnly) cn.Add("air control only turns momentum");
+                cn.Add($"accel {F(c.Accel)} m/s^2 ({F(c.Speed / Math.Max(1f, c.Accel))} s to full speed)");
+                if (c.AirAccel > 0) cn.Add($"air accel {F(c.AirAccel)} m/s^2 up to run speed ({F(c.Speed / c.AirAccel)} s)");
+                else if (c.AirSteerOnly) cn.Add("air control only turns momentum");
                 if (c.ShieldArc > 0) cn.Add($"off-hand shield ({F(c.ShieldArc)} degree cone): blasts -{F(c.ShieldBlastResist * 100)}% damage and knockback, bullets through it -{F(c.ShieldBulletResist * 100)}%, stops rockets/grenades");
                 sb.AppendLine($"| {c.Name} | {c.Health} | {F(c.Speed)} | {c.Jumps} | {F(c.JumpHeight)}{(c.AirJumpHeight > 0 ? " / " + F(c.AirJumpHeight) : "")} | {F(c.Regen)} | {string.Join(", ", c.Weapons.ConvertAll(id => Weapon(WeaponIndexOf(id))?.Name ?? id))} | {string.Join("; ", cn)} |");
             }
@@ -368,7 +379,7 @@ namespace TFVR.Shared.Game
             });
             d.Classes.AddRange(new[]
             {
-                new ClassDef { Id = "runner", Name = "Runner", Description = "Fastest class. Double jump. Close-range scattergun bursts.", Health = 125, Speed = 9.0f, Jumps = 2, JumpHeight = 2.2f, AirJumpHeight = 4.4f, AirSteerOnly = true, Color = "#e8c547", Weapons = { "scattergun", "pistol", "bat" } },
+                new ClassDef { Id = "runner", Name = "Runner", Description = "Fastest class. Double jump. Close-range scattergun bursts.", Health = 125, Speed = 9.0f, Accel = 120f, AirAccel = 40f, Jumps = 2, JumpHeight = 2.2f, AirJumpHeight = 4.4f, AirSteerOnly = true, Color = "#e8c547", Weapons = { "scattergun", "pistol", "bat" } },
                 new ClassDef { Id = "rocketeer", Name = "Rocketeer", Description = "Splash damage soldier. Rocket-jump with your own blasts.", Health = 200, Speed = 3.4f, Color = "#c8553d", Weapons = { "rocket_launcher", "shotgun", "shovel" } },
                 new ClassDef { Id = "bulwark", Name = "Bulwark", Description = "Huge health, huge body, a minigun, and an off-hand shield that stops rockets and grenades. Slows down while firing.", Health = 300, Speed = 2.8f, JumpHeight = 0.9f, Scale = 1.5f, ShieldArc = 30f, Color = "#7a5c3e", Weapons = { "minigun", "shotgun", "fists" } },
                 new ClassDef { Id = "mender", Name = "Mender", Description = "Heals and overheals teammates with the beam. Regenerates.", Health = 150, Speed = 4.0f, Regen = 3, Color = "#5fb49c", Weapons = { "heal_beam", "syringe_gun", "bonesaw" } },

@@ -14,12 +14,12 @@ Units: meters, seconds, hit points. Player speed for reference: walking 2.8-6 m/
 
 | Class | Health | Speed (m/s) | Jumps | Jump / air jump height (m) | Regen (hp/s) | Weapons | Notes |
 |---|---|---|---|---|---|---|---|
-| Runner | 125 | 9 | 2 | 2.2 / 4.4 | 0 | Scattergun, Pistol, Bat | air control only turns momentum |
-| Rocketeer | 200 | 3.4 | 1 | 1.1 | 0 | Rocket Launcher, Shotgun, Shovel |  |
-| Bulwark | 300 | 2.8 | 1 | 0.9 | 0 | Minigun, Shotgun, Fists | body size x1.5; off-hand shield (30 degree cone): blasts -40% damage and knockback, bullets through it -50%, stops rockets/grenades |
-| Mender | 150 | 4 | 1 | 1.1 | 3 | Heal Beam, Syringe Gun, Bonesaw |  |
-| Bomber | 175 | 3.6 | 1 | 1.1 | 0 | Grenade Launcher, Sticky Launcher, Mallet |  |
-| Marksman | 125 | 3.8 | 1 | 1.1 | 0 | Charge Rifle, SMG, Machete |  |
+| Runner | 125 | 9 | 2 | 2.2 / 4.4 | 0 | Scattergun, Pistol, Bat | accel 120 m/s^2 (0.08 s to full speed); air accel 40 m/s^2 up to run speed (0.23 s) |
+| Rocketeer | 200 | 3.4 | 1 | 1.1 | 0 | Rocket Launcher, Shotgun, Shovel | accel 80 m/s^2 (0.04 s to full speed) |
+| Bulwark | 300 | 2.8 | 1 | 0.9 | 0 | Minigun, Shotgun, Fists | body size x1.5; accel 80 m/s^2 (0.04 s to full speed); off-hand shield (30 degree cone): blasts -40% damage and knockback, bullets through it -50%, stops rockets/grenades |
+| Mender | 150 | 4 | 1 | 1.1 | 3 | Heal Beam, Syringe Gun, Bonesaw | accel 80 m/s^2 (0.05 s to full speed) |
+| Bomber | 175 | 3.6 | 1 | 1.1 | 0 | Grenade Launcher, Sticky Launcher, Mallet | accel 80 m/s^2 (0.05 s to full speed) |
+| Marksman | 125 | 3.8 | 1 | 1.1 | 0 | Charge Rifle, SMG, Machete | accel 80 m/s^2 (0.05 s to full speed) |
 
 ## Weapons
 
