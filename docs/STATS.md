@@ -16,7 +16,7 @@ Units: meters, seconds, hit points. Player speed for reference: walking 2.8-6 m/
 |---|---|---|---|---|---|---|---|
 | Runner | 125 | 9 | 2 | 2.2 / 4.4 | 0 | Scattergun, Pistol, Bat | air control only turns momentum |
 | Rocketeer | 200 | 3.4 | 1 | 1.1 | 0 | Rocket Launcher, Shotgun, Shovel |  |
-| Bulwark | 300 | 2.8 | 1 | 0.9 | 0 | Minigun, Shotgun, Fists | body size x1.5; off-hand blast shield (30 degree cone) |
+| Bulwark | 300 | 2.8 | 1 | 0.9 | 0 | Minigun, Shotgun, Fists | body size x1.5; off-hand shield (30 degree cone): blasts -40% damage and knockback, bullets through it -50%, stops rockets/grenades |
 | Mender | 150 | 4 | 1 | 1.1 | 3 | Heal Beam, Syringe Gun, Bonesaw |  |
 | Bomber | 175 | 3.6 | 1 | 1.1 | 0 | Grenade Launcher, Sticky Launcher, Mallet |  |
 | Marksman | 125 | 3.8 | 1 | 1.1 | 0 | Charge Rifle, SMG, Machete |  |

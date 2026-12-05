@@ -245,6 +245,7 @@ namespace TFVR.Server
                 var dmg = def.Damage * def.FalloffMultiplier(hit.Distance);
                 if (def.ChargeMultiplier > 1) dmg *= MathUtil.Lerp(1f, def.ChargeMultiplier, charge);
                 if (hit.Head && def.HeadshotMultiplier > 1) dmg *= def.HeadshotMultiplier;
+                dmg *= 1f - ShieldBulletResist(p, hit.Player, origin, pd, hit.Distance);
                 totals.TryGetValue(hit.Player, out var acc);
                 totals[hit.Player] = (acc.dmg + dmg, acc.head || hit.Head, end);
             }
@@ -412,7 +413,6 @@ namespace TFVR.Server
                 var d = Math.Max(0, Vec3.Distance(closest, at) - hb.Radius);
                 if (o != direct && d > def.SplashRadius) continue;
                 if (o != direct && !Map.World.LineOfSight(at, closest) && !Map.World.LineOfSight(at, o.HeadWorld)) continue;
-                if (!self && ShieldBlocks(o, at)) continue; // blast in front of their shield: no damage, no shove
                 hits.Add((o, self, d, closest));
             }
             var enemyHit = hits.Any(h => !h.self && h.o.Team != pr.Team);
@@ -422,6 +422,9 @@ namespace TFVR.Server
                 var falloff = o == direct ? def.DirectHitMultiplier : MathUtil.Lerp(1f, 0.5f, d / Math.Max(0.01f, def.SplashRadius));
                 var dmg = def.Damage * falloff * (self ? def.SelfDamageScale : 1f);
                 if (self && def.SelfDamageNeedsEnemyHit && !enemyHit) dmg = 0;
+                // Blast in front of their shield: less damage and less shove.
+                var shieldScale = !self && ShieldBlocks(o, at) ? 1f - (Defs.Class(o.ClassIndex)?.ShieldBlastResist ?? 0f) : 1f;
+                dmg *= shieldScale;
 
                 if (def.Knockback > 0)
                 {
@@ -432,7 +435,7 @@ namespace TFVR.Server
                     var kb = dirKb.Normalized * strength;
                     if ((o.Buttons & StateButtons.Grounded) == 0) // already airborne: bigger shove (air rocket jumps, juggling)
                         kb = new Vec3(kb.x * def.AirKnockbackHorizontal, kb.y * def.AirKnockbackVertical, kb.z * def.AirKnockbackHorizontal);
-                    ApplyImpulse(o, kb);
+                    ApplyImpulse(o, kb * shieldScale);
                 }
                 if (dmg > 0) Damage(o, pr.Owner, dmg, pr.WeaponIndex, DamageFlags.Splash | (self ? DamageFlags.Self : DamageFlags.None), closest);
             }
@@ -455,6 +458,23 @@ namespace TFVR.Server
         private void RemoveStickies(ServerPlayer p)
         {
             foreach (var pr in projectiles) if (pr.Owner == p && pr.Def.Sticky) pr.Dead = true;
+        }
+
+        /// <summary>Bullet resist from an enemy shield the bullet passed through on its way to <paramref name="victim"/>
+        /// (the victim's own shield or a teammate's in front of them). Strongest shield wins; they don't stack.</summary>
+        private float ShieldBulletResist(ServerPlayer shooter, ServerPlayer victim, Vec3 origin, Vec3 dir, float dist)
+        {
+            var best = 0f;
+            foreach (var o in Players)
+            {
+                if (!o.Alive || !o.InGame || o.Team != victim.Team || o == shooter) continue;
+                var cls = Defs.Class(o.ClassIndex);
+                if (cls == null || cls.ShieldArc <= 0 || cls.ShieldBulletResist <= best) continue;
+                o.OffHand(out var hand, out var fwd);
+                var t = MathUtil.RaySphere(origin, dir, hand + fwd * 0.08f, cls.ShieldRadius);
+                if (t >= 0 && t <= dist + 0.05f && Vec3.Dot(dir, fwd) < 0f) best = cls.ShieldBulletResist; // hit the front face
+            }
+            return best;
         }
 
         /// <summary>True if <paramref name="o"/> holds a blast shield facing the explosion at <paramref name="at"/>.</summary>

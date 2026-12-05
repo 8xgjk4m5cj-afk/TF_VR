@@ -22,7 +22,7 @@ namespace TFVR.Client
     /// </summary>
     public sealed class RigInput : IDisposable
     {
-        public InputAction Move, Turn, Look, Jump, Fire, AltFire, NextWeapon, PrevWeapon, Slot1, Slot2, Slot3, Reload, Menu, Scoreboard, Chat, Grab;
+        public InputAction Move, Turn, Look, Jump, Fire, AltFire, NextWeapon, PrevWeapon, Slot1, Slot2, Slot3, Reload, Menu, Scoreboard, Chat, Grab, LeftStick, RightStick;
         private readonly InputActionMap map = new InputActionMap("TF_VR Gameplay");
 
         // ------------------------------------------------------------------ binding model
@@ -116,6 +116,12 @@ namespace TFVR.Client
 
             Turn = map.AddAction("Turn", InputActionType.Value, expectedControlLayout: "Vector2");
             Turn.AddBinding($"<XRController>{turnHand}/{{Primary2DAxis}}").WithProcessor(deadzone);
+
+            // Raw sticks by physical hand (menus: scroll the list your laser points at).
+            LeftStick = map.AddAction("LeftStick", InputActionType.Value, expectedControlLayout: "Vector2");
+            LeftStick.AddBinding("<XRController>{LeftHand}/{Primary2DAxis}").WithProcessor(deadzone);
+            RightStick = map.AddAction("RightStick", InputActionType.Value, expectedControlLayout: "Vector2");
+            RightStick.AddBinding("<XRController>{RightHand}/{Primary2DAxis}").WithProcessor(deadzone);
 
             Look = map.AddAction("Look", InputActionType.Value, expectedControlLayout: "Vector2");
             Look.AddBinding("<Mouse>/delta");

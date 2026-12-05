@@ -149,10 +149,12 @@ namespace TFVR.Shared.Game
         public float Scale = 1;
         /// <summary>In the air the move stick only turns your momentum (and brakes); it never adds speed.</summary>
         public bool AirSteerOnly;
-        /// <summary>Off-hand shield: width of the protected cone in degrees (0 = no shield). Blocks splash damage and
-        /// knockback from blasts in front of it and stops rockets/grenades that hit it; hitscan goes through.</summary>
+        /// <summary>Off-hand shield, facing where the off hand points: width of the protected cone in degrees
+        /// (0 = no shield). Rockets/grenades/stickies that hit the disc explode on it.</summary>
         public float ShieldArc;
-        public float ShieldRadius = 0.3f;    // size of the shield disc (m) that projectiles collide with
+        public float ShieldRadius = 0.3f;      // size of the shield disc (m) that projectiles collide with
+        public float ShieldBlastResist = 0.4f; // fraction of blast damage AND knockback removed for blasts in front of it
+        public float ShieldBulletResist = 0.5f;// fraction of bullet damage removed when the bullet passes through the disc
         public string Color = "#cccccc";
         public List<string> Weapons = new List<string>();
 
@@ -163,6 +165,7 @@ namespace TFVR.Shared.Game
             return JsonValue.NewObject()
                 .Set("id", Id).Set("name", Name).Set("description", Description).Set("health", Health).Set("speed", Speed)
                 .Set("jumps", Jumps).Set("jumpHeight", JumpHeight).Set("airJumpHeight", AirJumpHeight).Set("regen", Regen).Set("scale", Scale).Set("airSteerOnly", AirSteerOnly).Set("shieldArc", ShieldArc).Set("shieldRadius", ShieldRadius)
+                .Set("shieldBlastResist", ShieldBlastResist).Set("shieldBulletResist", ShieldBulletResist)
                 .Set("color", Color).Set("weapons", weapons);
         }
 
@@ -181,6 +184,8 @@ namespace TFVR.Shared.Game
                 AirSteerOnly = j["airSteerOnly"].AsBool(d.AirSteerOnly),
                 ShieldArc = MathUtil.Clamp(j["shieldArc"].AsFloat(d.ShieldArc), 0f, 180f),
                 ShieldRadius = MathUtil.Clamp(j["shieldRadius"].AsFloat(d.ShieldRadius), 0.05f, 1.5f),
+                ShieldBlastResist = MathUtil.Clamp01(j["shieldBlastResist"].AsFloat(d.ShieldBlastResist)),
+                ShieldBulletResist = MathUtil.Clamp01(j["shieldBulletResist"].AsFloat(d.ShieldBulletResist)),
                 Weapons = j.Has("weapons") ? j["weapons"].AsStringList() : new List<string>(d.Weapons),
             };
         }
@@ -252,7 +257,7 @@ namespace TFVR.Shared.Game
                 var cn = new List<string>();
                 if (c.Scale != 1) cn.Add($"body size x{F(c.Scale)}");
                 if (c.AirSteerOnly) cn.Add("air control only turns momentum");
-                if (c.ShieldArc > 0) cn.Add($"off-hand blast shield ({F(c.ShieldArc)} degree cone)");
+                if (c.ShieldArc > 0) cn.Add($"off-hand shield ({F(c.ShieldArc)} degree cone): blasts -{F(c.ShieldBlastResist * 100)}% damage and knockback, bullets through it -{F(c.ShieldBulletResist * 100)}%, stops rockets/grenades");
                 sb.AppendLine($"| {c.Name} | {c.Health} | {F(c.Speed)} | {c.Jumps} | {F(c.JumpHeight)}{(c.AirJumpHeight > 0 ? " / " + F(c.AirJumpHeight) : "")} | {F(c.Regen)} | {string.Join(", ", c.Weapons.ConvertAll(id => Weapon(WeaponIndexOf(id))?.Name ?? id))} | {string.Join("; ", cn)} |");
             }
             sb.AppendLine("\n## Weapons\n");

@@ -94,6 +94,7 @@ namespace TFVR.Client
             Menu = MenuScreen.Create(Rig.Camera, IsXR, Mats);
             Hud = Hud.Create(Rig);
             MenuWorld = MenuWorld.Create(Mats);
+            GraphicsQuality.Apply(Settings.GraphicsQuality);
             Ready = true;
             Debug.Log($"TF_VR {Protocol.GameVersion} ready ({XRBoot.RuntimeDescription}).");
             EnterMenu();
@@ -273,8 +274,30 @@ namespace TFVR.Client
             Menu.SetFooter($"{Protocol.GameName} {Protocol.GameVersion}  ·  {XRBoot.RuntimeDescription}  ·  {Settings.PlayerName}" + (Net != null && Net.RttMs > 0 ? $"  ·  ping {Mathf.RoundToInt(Net.RttMs)} ms" : ""));
         }
 
+        /// <summary>VR menus: push a thumbstick up/down to scroll whatever list that hand's laser is pointing at.</summary>
+        private void ScrollMenusWithSticks()
+        {
+            if (!IsXR || !Menu.Visible) return;
+            ScrollWithStick(Rig.LeftRay, Rig.Input.LeftStick.ReadValue<Vector2>().y);
+            ScrollWithStick(Rig.RightRay, Rig.Input.RightStick.ReadValue<Vector2>().y);
+        }
+
+        private const float StickScrollSpeed = 1400f; // UI pixels per second at full tilt
+
+        private static void ScrollWithStick(UnityEngine.XR.Interaction.Toolkit.Interactors.XRRayInteractor ray, float y)
+        {
+            if (ray == null || !ray.enabled || Mathf.Abs(y) < 0.2f) return;
+            if (!ray.TryGetCurrentUIRaycastResult(out var hit) || hit.gameObject == null) return;
+            var sr = hit.gameObject.GetComponentInParent<UnityEngine.UI.ScrollRect>();
+            if (sr == null || !sr.vertical || sr.content == null || sr.viewport == null) return;
+            var overflow = sr.content.rect.height - sr.viewport.rect.height;
+            if (overflow <= 1f) return;
+            sr.verticalNormalizedPosition = Mathf.Clamp01(sr.verticalNormalizedPosition + y * StickScrollSpeed * Time.unscaledDeltaTime / overflow);
+        }
+
         private void HandleGlobalInput()
         {
+            ScrollMenusWithSticks();
             var input = Rig.Input;
             if (input.Menu.WasPressedThisFrame())
             {

@@ -19,17 +19,39 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
   gamedefs.json), tuning constants grouped in one place (e.g. `HandReload.Tuning`). The owner revises often.
 - Stats reference for the owner: `docs/STATS.md` (regenerate from `GameDefs.ToMarkdown()` when numbers change).
 - Weapons should feel clean, open and responsive; the owner likes the current feel and the menu look.
+- Air control: blast jumps (and every Runner jump, `ClassDef.AirSteerOnly`) only turn momentum, never add it;
+  back-stick brakes gently then harder, full stop in 1.5 s (`PlayerMotor.Tuning`).
+
+## Class roles (the owner's vision, 2026-12-05)
+Internal names: Runner = scout, Rocketeer = soldier, Bulwark = heavy, Mender = medic, Bomber = demo,
+Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to design his buildings.
+- Heavy: meat shield (1.5x body) that forces enemies out of his path. His off-hand shield resists blasts and bullets.
+- Demo: lays walls of damage behind the heavy, or lands high-damage direct hits.
+- Scout: flanks, dodges, surgically removes enemies.
+- Soldier: "goes apeshit". Free rocket jumps: no self-damage unless the blast also hits an enemy.
+- Sniper: CoD-style quickscoping / pure gunplay, not designed yet.
+- Medic: the owner isn't sure he's fun. They rejected a big shield because it isolates him. He has the beam chain and speed match.
+Open questions: demo health vs soldier, medic rework, sniper rework, engineer. Ask before building these.
 
 ## Working agreements
 - Commit after each round of changes that works, so we can roll back. Ask before pushing.
 - Build outputs (`TF_VR/Builds/`, `Server/dist/`) are gitignored; never commit them.
+- Development is moving to the **Windows PC** (setup: `docs/DEV_SETUP_WINDOWS.md`). GitHub is the bridge between
+  machines: work on one at a time, commit and push (after asking) before switching, `git pull` after.
+- On the PC: the .NET 10 SDK can be installed (winget), so `Server/build-windows.ps1` builds the dedicated server.
+  Build the game from the editor menu **TF_VR → Build → Windows PC VR**, or batchmode with the editor closed.
 - If the Unity editor has the project open (check `TF_VR/Temp/UnityLockfile`), build from a copy of the project in
   a scratch folder, never by touching the open project's `ProjectSettings/`.
 - Windows game build from the Mac (Mono): `Unity -batchmode -nographics -quit -projectPath <copy> -buildTarget Win64
   -executeMethod TFVR.EditorTools.BuildTools.BatchBuildWindows`, then zip `Builds/Windows` without
   `*_BurstDebugInformation_DoNotShip` as `TF_VR/Builds/TF_VR-Windows-<version>.zip` for the owner to copy to the PC.
+  Put `docs/STATS.md` next to `TF_VR.exe` in the zip.
+- On the Mac there is no .NET SDK. Compile `Shared` + `ServerCore` + `Server/TFVR.Server` with Unity's bundled
+  `NetCoreRuntime/dotnet` + `DotNetSdkRoslyn/csc.dll` for quick server tests.
 - Gameplay numbers (class speed, jumps, health, weapons) live in `TF_VR/Assets/TFVR/Shared/Game/GameDefs.cs`
-  (built-in defaults) and can be overridden per server in `tfvr/cfg/gamedefs.json` without a rebuild.
+  (built-in defaults). `tfvr/cfg/gamedefs.json` holds per-server **overrides only** (format 2). Older full-copy
+  files are moved to `gamedefs.old.json` automatically, because they used to freeze servers on stale numbers.
+- Graphics presets (GPU load / fan noise) live in `Runtime/Core/GraphicsQuality.cs`, chosen in Settings.
 - Shared/ and ServerCore/ are compiled by both Unity and the .NET server: keep them netstandard2.1 / C# 9, no UnityEngine.
 - When the game misbehaves on the PC, ask for `C:\Users\<you>\AppData\LocalLow\TF_VR\TF_VR\Player.log`.
 

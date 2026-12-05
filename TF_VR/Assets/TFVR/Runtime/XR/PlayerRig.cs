@@ -271,8 +271,10 @@ namespace TFVR.Client
                 Position = feet.ToVec3(),
                 Velocity = Motor.Velocity.ToVec3(),
                 HeadPos = (Head.position - feet).ToVec3(), HeadRot = Head.rotation.ToQuat(),
-                LeftPos = (LeftHand.position - feet).ToVec3(), LeftRot = LeftHand.rotation.ToQuat(),
-                RightPos = (RightHand.position - feet).ToVec3(), RightRot = RightHand.rotation.ToQuat(),
+                // Hand rotations are the POINTING direction (same as the lasers), so held items such as the
+                // Heavy's shield face where the hand points, for you, other players and the server alike.
+                LeftPos = (LeftHand.position - feet).ToVec3(), LeftRot = (IsXR ? LeftAim : LeftHand).rotation.ToQuat(),
+                RightPos = (RightHand.position - feet).ToVec3(), RightRot = (IsXR ? RightAim : RightHand).rotation.ToQuat(),
                 AimPos = (aim.position - feet).ToVec3(), AimRot = aim.rotation.ToQuat(),
             };
         }

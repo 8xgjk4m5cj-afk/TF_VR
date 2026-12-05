@@ -250,6 +250,8 @@ namespace TFVR.Client
             UIFactory.Slider(right, "Seated height boost", 0, 0.8f, s.HeightOffset, false, v => $"{v * 100:0} cm", v => { s.HeightOffset = v; if (App.Rig.IsXR) App.Rig.HeightOffset.localPosition = new Vector3(0, v, 0); });
             UIFactory.Slider(right, "Volume", 0, 1, s.Volume, false, v => $"{v * 100:0}%", v => { s.Volume = v; App.Sounds.Volume = v; });
             UIFactory.Slider(right, "Mouse sensitivity", 0.2f, 3f, s.MouseSensitivity, false, v => $"{v:0.0}x", v => s.MouseSensitivity = v);
+            UIFactory.Slider(right, "Graphics (lower = quieter, cooler GPU)", 0, 2, s.GraphicsQuality, true, v => GraphicsQuality.Label((int)v),
+                v => { s.GraphicsQuality = (int)v; GraphicsQuality.Apply(s.GraphicsQuality); });
             UIFactory.TextField(right, "Master server(s) for the Internet tab", () => s.MasterServers, v => s.MasterServers = v.Trim(), false, "host:27010");
             UIFactory.Toggle(right, "Force desktop mode (no VR) - restart to apply", s.ForceDesktop, v => s.ForceDesktop = v, 26);
             UIFactory.Size(UIFactory.Label(right, $"Your player ID (give it to a server admin to be added to admins.cfg):\n<color=#ffd27a>{s.PlayerGuid}</color>", 22, TextAnchor.UpperLeft, UIFactory.TextDim), null, 70);
@@ -570,8 +572,10 @@ namespace TFVR.Client
         {
             if (output == null || shownVersion == App.ConsoleVersion) return;
             shownVersion = App.ConsoleVersion;
+            // Keep following new output only if you're already at the bottom, so you can scroll back and read.
+            var atEnd = scroll == null || scroll.verticalNormalizedPosition < 0.02f;
             output.text = App.ConsoleLog;
-            ScrollToEnd();
+            if (atEnd) ScrollToEnd();
         }
 
         private void ScrollToEnd()

@@ -60,7 +60,7 @@ namespace TFVR.Client
             shield = null;
             var c = Defs.Class(cls);
             if (c != null && c.ShieldArc > 0)
-                shield = WeaponModels.BuildShield(c.ShieldRadius, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, app.Rig.OffHand);
+                shield = WeaponModels.BuildShield(c.ShieldRadius, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, app.Rig.IsXR ? app.Rig.OffAim : app.Rig.OffHand);
             spinUp = 0;
             Equip();
         }

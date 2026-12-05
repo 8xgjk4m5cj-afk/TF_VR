@@ -13,21 +13,22 @@ namespace TFVR.Client
     {
         /// <summary>Air movement feel. Normal air control applies to ordinary jumps. "Blast" values apply from the moment
         /// an explosion launches you until you land (rocket/sticky jumps): the stick never adds speed then. Pushing it
-        /// sideways bends your path left/right; pulling it back brakes, fast at first and easing off (a log curve),
-        /// reaching a full stop after BlastBrakeTime seconds of full pull.</summary>
+        /// sideways bends your path left/right; pulling it back brakes, gently at first and harder the longer you hold
+        /// (a mirrored log curve), reaching a full stop after BlastBrakeTime seconds of full pull.</summary>
         public static class Tuning
         {
             public const float AirAccel = GameConstants.AirControl * 6f; // x move speed, per second
             public const float BlastMinImpulse = 3f;   // m/s shove that counts as a blast jump
             public const float BlastTurnRate = 120f;   // degrees/second the path bends at full sideways stick
             public const float BlastBrakeTime = 1.5f;  // seconds of full back-stick to come to a stop
-            public const float BlastBrakeCurve = 6f;   // higher = more of the slowdown happens early
+            public const float BlastBrakeCurve = 6f;   // higher = gentler start and a sharper finish
             public const float BlastBackThreshold = 0.3f; // how far back the stick must point (vs your flight) to brake
         }
 
-        /// <summary>Fraction of speed left after braking for t seconds: 1 - ln(1 + k t) / ln(1 + k T).</summary>
+        /// <summary>Fraction of speed left after braking for t seconds: ln(1 + k (T - t)) / ln(1 + k T).
+        /// Barely slows at first, then brakes harder and harder until a full stop at T.</summary>
         private static float BrakeCurve(float t) =>
-            Mathf.Clamp01(1f - Mathf.Log(1f + Tuning.BlastBrakeCurve * t) / Mathf.Log(1f + Tuning.BlastBrakeCurve * Tuning.BlastBrakeTime));
+            Mathf.Clamp01(Mathf.Log(1f + Tuning.BlastBrakeCurve * Mathf.Max(0f, Tuning.BlastBrakeTime - t)) / Mathf.Log(1f + Tuning.BlastBrakeCurve * Tuning.BlastBrakeTime));
 
         public Vector3 Velocity;
         public bool Grounded { get; private set; }
