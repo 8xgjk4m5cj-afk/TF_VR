@@ -17,6 +17,7 @@ namespace TFVR.Server
         public float ReloadEnd;
         public float SpinUp;      // seconds spun up
         public float LastFire = -100f;
+        public float NextInsertAt;  // hands-on reload rate limit
 
         public bool Reloading => ReloadEnd > 0;
 

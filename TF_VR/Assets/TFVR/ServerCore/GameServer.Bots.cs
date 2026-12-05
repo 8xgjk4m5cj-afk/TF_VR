@@ -139,7 +139,7 @@ namespace TFVR.Server
                 var toT = (b.Target.Feet - pos).Horizontal;
                 var dist = toT.Length;
                 var w = p.Active?.Def;
-                var ideal = w == null ? 8f : w.Kind == WeaponKind.Melee ? 0.9f : w.Kind == WeaponKind.Projectile ? 9f : w.Range > 100 ? 25f : 7f;
+                var ideal = w == null ? 8f : w.Kind == WeaponKind.Melee ? 0.9f : w.Kind == WeaponKind.Projectile ? 9f : w.EffectiveRange > 100 ? 25f : 7f;
                 var radial = dist > ideal ? toT.Normalized : dist < ideal * 0.6f ? -toT.Normalized : Vec3.Zero;
                 if (Now > b.NextStrafeSwap) { b.StrafeSign = -b.StrafeSign; b.NextStrafeSwap = Now + 0.6f + (float)b.Rng.NextDouble() * 1.2f; }
                 var strafe = Vec3.Cross(Vec3.Up, toT.Normalized) * b.StrafeSign;
@@ -356,7 +356,7 @@ namespace TFVR.Server
             if (t == null || !t.Alive) return;
             var dist = Vec3.Distance(p.HeadWorld, t.Center);
             // Reaction: only shoot when roughly facing the target and within the weapon's useful range.
-            var effective = def.Kind == WeaponKind.Melee ? 1.8f : def.Kind == WeaponKind.Projectile ? 35f : Math.Min(def.Range, 45f);
+            var effective = def.Kind == WeaponKind.Melee ? 1.8f : def.Kind == WeaponKind.Projectile ? 35f : Math.Min(def.EffectiveRange, 45f);
             if (dist > effective) return;
             if (def.Automatic)
             {
@@ -377,7 +377,7 @@ namespace TFVR.Server
             }
             // Marksman bots wait for some charge depending on skill.
             if (def.ChargeTime > 0 && Now - ws.LastFire < def.FireInterval + def.ChargeTime * 0.25f * BotSkill) return;
-            if (!CanFire(ws)) { TryAutoReload(ws); return; }
+            if (!CanFire(ws)) { TryAutoReload(p, ws); return; }
             FireWeapon(p, ws, p.Pose.AimWorld, aimDir, Now);
         }
     }

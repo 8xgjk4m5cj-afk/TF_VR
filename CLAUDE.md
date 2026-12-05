@@ -14,7 +14,10 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
 - **Flight** (boot world, future jetpacks/flight items) is **controller-directed in 3D** (off-hand pointer);
   **walking** is **head-directed and flat**. Use `PlayerMotor.Flying` for any new flight.
 - The boot-world **menu screen stays locked in the world**; only X / Recenter moves it.
-- Keep the **minigun model and hold exactly as is** (`PlayerRig.GripMount`). Other weapons mount on the aim ray.
+- All weapons (minigun included) mount on the aim ray (`PlayerRig.WeaponMount`) so the barrel points where shots go.
+- Build things **modular and data-driven**: new weapon/class behavior as `WeaponDef`/`ClassDef` fields (tunable in
+  gamedefs.json), tuning constants grouped in one place (e.g. `HandReload.Tuning`). The owner revises often.
+- Stats reference for the owner: `docs/STATS.md` (regenerate from `GameDefs.ToMarkdown()` when numbers change).
 - Weapons should feel clean, open and responsive; the owner likes the current feel and the menu look.
 
 ## Working agreements

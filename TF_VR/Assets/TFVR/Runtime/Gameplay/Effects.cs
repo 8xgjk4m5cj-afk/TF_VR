@@ -23,6 +23,7 @@ namespace TFVR.Client
             public TextMesh Text;
             public Vector3 Velocity;
             public float MaxScale;
+            public float BaseSize;
             public Color Color;
         }
 
@@ -154,14 +155,28 @@ namespace TFVR.Client
             sparks.Emit(4);
         }
 
+        /// <summary>
+        /// Floating damage number. Scaled with distance so it reads the same size near or far, pulled toward the
+        /// viewer so it isn't hidden inside the target, bold, and bright (headshots red with a "!").
+        /// </summary>
         public void DamageNumber(Vector3 at, int amount, bool heal, bool crit)
         {
             var t = GetText();
-            t.text = (heal ? "+" : "-") + amount;
-            t.color = heal ? new Color(0.5f, 1f, 0.6f) : crit ? new Color(1f, 0.35f, 0.25f) : new Color(1f, 0.92f, 0.4f);
-            t.characterSize = crit ? 0.045f : 0.032f;
-            t.transform.position = at + Vector3.up * 0.3f;
-            active.Add(new Fx { Start = Time.time, Duration = 0.9f, Text = t, Velocity = Vector3.up * 0.9f + Random.insideUnitSphere * 0.2f });
+            t.text = $"<b>{(heal ? "+" : "-")}{amount}{(crit ? "!" : "")}</b>";
+            t.richText = true;
+            t.color = heal ? new Color(0.45f, 1f, 0.55f) : crit ? new Color(1f, 0.25f, 0.2f) : new Color(1f, 0.95f, 0.25f);
+            var cam = Camera.main;
+            var pos = at + Vector3.up * 0.35f;
+            var dist = 3f;
+            if (cam != null)
+            {
+                var toCam = cam.transform.position - pos;
+                dist = toCam.magnitude;
+                pos += toCam.normalized * Mathf.Min(0.6f, dist * 0.3f);
+            }
+            t.characterSize = (crit ? 0.05f : 0.038f) * Mathf.Clamp(dist / 4f, 0.8f, 6f);
+            t.transform.position = pos;
+            active.Add(new Fx { Start = Time.time, Duration = 1.1f, Text = t, Velocity = Vector3.up * (0.6f + dist * 0.05f) + Random.insideUnitSphere * 0.15f, BaseSize = t.characterSize });
         }
 
         private void LateUpdate()
@@ -196,6 +211,7 @@ namespace TFVR.Client
                 if (f.Text != null)
                 {
                     f.Text.transform.position += f.Velocity * Time.deltaTime;
+                    if (f.BaseSize > 0) f.Text.characterSize = f.BaseSize * (t < 0.12f ? Mathf.Lerp(1.6f, 1f, t / 0.12f) : 1f); // pop in
                     if (cam != null) f.Text.transform.rotation = Quaternion.LookRotation(f.Text.transform.position - cam.transform.position);
                     var c = f.Text.color;
                     c.a = 1f - t * t;

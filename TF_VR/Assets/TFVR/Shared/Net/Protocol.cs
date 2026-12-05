@@ -16,8 +16,8 @@ namespace TFVR.Shared.Net
 {
     public static class Protocol
     {
-        public const ushort Version = 1;
-        public const string GameVersion = "0.1.0";
+        public const ushort Version = 2;
+        public const string GameVersion = "0.2.0";
         public const int DefaultPort = 27015;
         public const int DefaultMasterPort = 27010;
         public const string GameFolder = "tfvr";
@@ -81,6 +81,7 @@ namespace TFVR.Shared.Net
     {
         Hello = 1, MapReady = 2, RequestMap = 3, JoinTeam = 4, JoinClass = 5, Chat = 6,
         Fire = 7, Melee = 8, Reload = 9, Ping = 10, AdminCommand = 11, State = 12, Disconnect = 13,
+        ReloadInsert = 14, Suicide = 15,
     }
 
     /// <summary>Server to client TCP message types.</summary>
@@ -89,7 +90,7 @@ namespace TFVR.Shared.Net
         Welcome = 1, Reject = 2, MapChunk = 3, MapChange = 4, Transport = 5, PlayerInfo = 6, PlayerLeft = 7,
         Spawn = 8, Damage = 9, Death = 10, Impulse = 11, FireFx = 12, Explosion = 13, Chat = 14,
         ServerMessage = 15, ObjectiveEvent = 16, RoundEvent = 17, Pong = 18, Kicked = 19, Snapshot = 20,
-        SetPosition = 21, ConsoleOutput = 22, PickupEvent = 23, MapList = 24,
+        SetPosition = 21, ConsoleOutput = 22, PickupEvent = 23, MapList = 24, DroppedItem = 25,
     }
 
     public enum UdpMsg : byte { Bind = 1, State = 2, Snapshot = 3 }
@@ -137,7 +138,7 @@ namespace TFVR.Shared.Net
     public enum DamageFlags : byte { None = 0, Headshot = 1, Self = 2, Splash = 4, Melee = 8, Environment = 16, Heal = 32 }
 
     [Flags]
-    public enum StateButtons : byte { None = 0, Fire = 1, AltFire = 2, Grounded = 4, Crouch = 8, LeftHanded = 16 }
+    public enum StateButtons : byte { None = 0, Fire = 1, AltFire = 2, Grounded = 4, Crouch = 8, LeftHanded = 16, ManualReload = 32 }
 
     /// <summary>Full tracked pose of a player: feet position, velocity, head and both hands plus the weapon aim ray.</summary>
     public struct PlayerPose
@@ -522,6 +523,19 @@ namespace TFVR.Shared.Net
 
         public void Write(NetWriter w) { w.WriteByte(PickupIndex); w.WriteBool(Active); w.WriteByte(PlayerId); }
         public static PickupEventMsg Read(NetReader r) => new PickupEventMsg { PickupIndex = r.ReadByte(), Active = r.ReadBool(), PlayerId = r.ReadByte() };
+    }
+
+    /// <summary>A temporary world item (ammo dropped by a dead player). Active=false removes it.</summary>
+    public sealed class DroppedItemMsg
+    {
+        public ushort Id;
+        public bool Active;
+        public byte Kind;        // 0 = ammo, 1 = health
+        public Vec3 Position;
+        public byte PlayerId;    // who picked it up (0 = expired / removed)
+
+        public void Write(NetWriter w) { w.WriteUShort(Id); w.WriteBool(Active); w.WriteByte(Kind); w.WriteVec3(Position); w.WriteByte(PlayerId); }
+        public static DroppedItemMsg Read(NetReader r) => new DroppedItemMsg { Id = r.ReadUShort(), Active = r.ReadBool(), Kind = r.ReadByte(), Position = r.ReadVec3(), PlayerId = r.ReadByte() };
     }
 
     public sealed class MapListMsg

@@ -40,9 +40,21 @@ namespace TFVR.Shared.Game
         public float OverhealMax = 1.5f;  // beam: multiple of max health
         public float SpinUp;              // seconds before an automatic weapon starts firing
         public float FiringMoveScale = 1; // movement speed multiplier while firing
+        public float ActiveMoveScale = 1; // movement speed multiplier while this weapon is out (melee: 1.5)
+        public float DirectHitMultiplier = 1; // projectile damage multiplier on a direct (contact) hit
+        public bool Sticky;               // projectile sticks to surfaces and waits for alt-fire to detonate
+        public int MaxActive;             // sticky: most bombs out at once (oldest detonates); 0 = no limit
+        public float ArmTime;             // sticky: seconds before a bomb can be detonated
+        /// <summary>Hands-on VR reload: "single" = one round per insert (shells, rockets, grenades),
+        /// "magazine" = one insert fills the clip. Ignored by weapons that don't reload.</summary>
+        public string ReloadStyle = "magazine";
+        public float InsertInterval = 0.3f; // fastest allowed hands-on insert rate (seconds)
 
         public bool UsesAmmo => Kind != WeaponKind.Melee && Kind != WeaponKind.Beam;
         public bool Reloads => UsesAmmo && ReloadTime > 0 && MaxReserve > 0;
+        public bool SingleRoundReload => ReloadStyle == "single";
+        /// <summary>Hitscan weapons with Range 0 (or less) have unlimited range; damage falloff still applies.</summary>
+        public float EffectiveRange => Kind == WeaponKind.Hitscan && Range <= 0 ? 10000f : Range;
 
         public float FalloffMultiplier(float distance)
         {
@@ -71,7 +83,9 @@ namespace TFVR.Shared.Game
             .Set("splashRadius", SplashRadius).Set("selfDamageScale", SelfDamageScale).Set("knockback", Knockback)
             .Set("fuse", Fuse).Set("bounce", Bounce).Set("headshotMultiplier", HeadshotMultiplier)
             .Set("chargeTime", ChargeTime).Set("chargeMultiplier", ChargeMultiplier)
-            .Set("healRate", HealRate).Set("overhealMax", OverhealMax).Set("spinUp", SpinUp).Set("firingMoveScale", FiringMoveScale);
+            .Set("healRate", HealRate).Set("overhealMax", OverhealMax).Set("spinUp", SpinUp).Set("firingMoveScale", FiringMoveScale)
+            .Set("activeMoveScale", ActiveMoveScale).Set("directHitMultiplier", DirectHitMultiplier).Set("sticky", Sticky)
+            .Set("maxActive", MaxActive).Set("armTime", ArmTime).Set("reloadStyle", ReloadStyle).Set("insertInterval", InsertInterval);
 
         public static WeaponDef FromJson(JsonValue j, WeaponDef d = null)
         {
@@ -92,6 +106,11 @@ namespace TFVR.Shared.Game
                 ChargeMultiplier = j["chargeMultiplier"].AsFloat(d.ChargeMultiplier), HealRate = j["healRate"].AsFloat(d.HealRate),
                 OverhealMax = j["overhealMax"].AsFloat(d.OverhealMax), SpinUp = j["spinUp"].AsFloat(d.SpinUp),
                 FiringMoveScale = j["firingMoveScale"].AsFloat(d.FiringMoveScale),
+                ActiveMoveScale = MathUtil.Clamp(j["activeMoveScale"].AsFloat(d.ActiveMoveScale), 0.1f, 3f),
+                DirectHitMultiplier = j["directHitMultiplier"].AsFloat(d.DirectHitMultiplier), Sticky = j["sticky"].AsBool(d.Sticky),
+                MaxActive = Math.Max(0, j["maxActive"].AsInt(d.MaxActive)), ArmTime = Math.Max(0, j["armTime"].AsFloat(d.ArmTime)),
+                ReloadStyle = j["reloadStyle"].AsString(d.ReloadStyle).Trim().ToLowerInvariant(),
+                InsertInterval = Math.Max(0.05f, j["insertInterval"].AsFloat(d.InsertInterval)),
             };
         }
     }
@@ -182,6 +201,44 @@ namespace TFVR.Shared.Game
             return root.ToJson(pretty);
         }
 
+        /// <summary>Human-readable stat sheet (docs/STATS.md and the server's tfvr_stats command).</summary>
+        public string ToMarkdown()
+        {
+            var sb = new System.Text.StringBuilder();
+            string F(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            sb.AppendLine("## Classes\n");
+            sb.AppendLine("| Class | Health | Speed (m/s) | Jumps | Jump / air jump height (m) | Regen (hp/s) | Weapons |");
+            sb.AppendLine("|---|---|---|---|---|---|---|");
+            foreach (var c in Classes)
+                sb.AppendLine($"| {c.Name} | {c.Health} | {F(c.Speed)} | {c.Jumps} | {F(c.JumpHeight)}{(c.AirJumpHeight > 0 ? " / " + F(c.AirJumpHeight) : "")} | {F(c.Regen)} | {string.Join(", ", c.Weapons.ConvertAll(id => Weapon(WeaponIndexOf(id))?.Name ?? id))} |");
+            sb.AppendLine("\n## Weapons\n");
+            sb.AppendLine("Damage is per bullet/pellet/projectile at close range. DPS = damage x pellets / fire interval (before falloff).\n");
+            sb.AppendLine("| Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |");
+            sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|");
+            foreach (var w in Weapons)
+            {
+                var notes = new List<string>();
+                if (w.SplashRadius > 0) notes.Add($"splash {F(w.SplashRadius)} m");
+                if (w.DirectHitMultiplier != 1) notes.Add($"direct hit x{F(w.DirectHitMultiplier)}");
+                if (w.Sticky) notes.Add($"sticky: max {w.MaxActive}, arms in {F(w.ArmTime)} s, grip detonates");
+                if (w.Fuse > 0) notes.Add($"fuse {F(w.Fuse)} s");
+                if (w.HeadshotMultiplier > 1) notes.Add($"headshot x{F(w.HeadshotMultiplier)}");
+                if (w.ChargeMultiplier > 1) notes.Add($"charge x{F(w.ChargeMultiplier)} over {F(w.ChargeTime)} s");
+                if (w.SpinUp > 0) notes.Add($"spin-up {F(w.SpinUp)} s");
+                if (w.FiringMoveScale != 1) notes.Add($"move x{F(w.FiringMoveScale)} while firing");
+                if (w.ActiveMoveScale != 1) notes.Add($"move x{F(w.ActiveMoveScale)} while held");
+                if (w.HealRate > 0) notes.Add($"heals {F(w.HealRate)} hp/s (up to x3), overheal x{F(w.OverhealMax)}");
+                if (w.Knockback > 0) notes.Add($"knockback {F(w.Knockback)}");
+                var dps = w.Kind == WeaponKind.Beam ? "-" : F(w.Damage * w.Pellets / Math.Max(0.01f, w.FireInterval));
+                var ammo = !w.UsesAmmo ? "-" : $"{w.ClipSize} / {w.MaxReserve}";
+                var reload = !w.Reloads ? "-" : $"{F(w.ReloadTime)} s, {(w.SingleRoundReload ? "one at a time" : "magazine")}";
+                var range = w.Kind == WeaponKind.Hitscan && w.Range <= 0 ? "unlimited" : F(w.Range) + " m";
+                var falloff = w.Kind == WeaponKind.Hitscan && w.FalloffEnd > w.FalloffStart && w.FalloffStart < 1000 ? $"{F(w.FalloffStart)}-{F(w.FalloffEnd)}, x{F(w.FalloffMin)}" : "-";
+                sb.AppendLine($"| {w.Name} | {w.Kind.ToString().ToLowerInvariant()} | {F(w.Damage)} | {w.Pellets} | {F(w.FireInterval)} | {dps} | {ammo} | {reload} | {range} | {falloff} | {string.Join("; ", notes)} |");
+            }
+            return sb.ToString();
+        }
+
         /// <summary>Parses definitions. Weapons missing from the file inherit the built-in defaults by id.</summary>
         public static GameDefs FromJson(string json)
         {
@@ -218,22 +275,23 @@ namespace TFVR.Shared.Game
             var d = new GameDefs();
             d.Weapons.AddRange(new[]
             {
-                new WeaponDef { Id = "scattergun", Name = "Scattergun", Kind = WeaponKind.Hitscan, Model = "scattergun", Damage = 6, Pellets = 10, Spread = 4.5f, FireInterval = 0.625f, ClipSize = 6, MaxReserve = 32, ReloadTime = 1.4f, Range = 40, FalloffStart = 5, FalloffEnd = 25, FalloffMin = 0.35f },
-                new WeaponDef { Id = "pistol", Name = "Pistol", Kind = WeaponKind.Hitscan, Model = "pistol", Damage = 15, Spread = 0.8f, FireInterval = 0.17f, ClipSize = 12, MaxReserve = 36, ReloadTime = 1.25f, Range = 60, FalloffStart = 12, FalloffEnd = 40, FalloffMin = 0.5f },
-                new WeaponDef { Id = "bat", Name = "Bat", Kind = WeaponKind.Melee, Model = "melee", Damage = 35, FireInterval = 0.5f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.6f },
-                new WeaponDef { Id = "rocket_launcher", Name = "Rocket Launcher", Kind = WeaponKind.Projectile, Model = "rocket", Damage = 90, FireInterval = 0.8f, ClipSize = 4, MaxReserve = 20, ReloadTime = 3.2f, ProjectileSpeed = 20, ProjectileRadius = 0.12f, SplashRadius = 3.0f, SelfDamageScale = 0.6f, Knockback = 8.5f, Range = 200 },
-                new WeaponDef { Id = "shotgun", Name = "Shotgun", Kind = WeaponKind.Hitscan, Model = "shotgun", Damage = 6, Pellets = 10, Spread = 5f, FireInterval = 0.625f, ClipSize = 6, MaxReserve = 32, ReloadTime = 2.0f, Range = 40, FalloffStart = 5, FalloffEnd = 25, FalloffMin = 0.35f },
-                new WeaponDef { Id = "shovel", Name = "Shovel", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.7f },
-                new WeaponDef { Id = "minigun", Name = "Minigun", Kind = WeaponKind.Hitscan, Model = "minigun", Damage = 9, Pellets = 4, Spread = 3f, FireInterval = 0.1f, Automatic = true, ClipSize = 200, MaxReserve = 0, ReloadTime = 0, Range = 50, FalloffStart = 8, FalloffEnd = 30, FalloffMin = 0.5f, SpinUp = 0.85f, FiringMoveScale = 0.45f },
-                new WeaponDef { Id = "fists", Name = "Fists", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.5f },
+                new WeaponDef { Id = "scattergun", Name = "Scattergun", Kind = WeaponKind.Hitscan, Model = "scattergun", Damage = 6, Pellets = 10, Spread = 3f, FireInterval = 0.625f, ClipSize = 6, MaxReserve = 32, ReloadTime = 1.4f, Range = 0, FalloffStart = 10, FalloffEnd = 40, FalloffMin = 0.4f, ReloadStyle = "single", InsertInterval = 0.3f },
+                new WeaponDef { Id = "pistol", Name = "Pistol", Kind = WeaponKind.Hitscan, Model = "pistol", Damage = 15, Spread = 0.8f, FireInterval = 0.17f, ClipSize = 12, MaxReserve = 36, ReloadTime = 1.25f, Range = 0, FalloffStart = 12, FalloffEnd = 40, FalloffMin = 0.5f },
+                new WeaponDef { Id = "bat", Name = "Bat", Kind = WeaponKind.Melee, Model = "melee", Damage = 35, FireInterval = 0.5f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.6f, ActiveMoveScale = 1.5f },
+                new WeaponDef { Id = "rocket_launcher", Name = "Rocket Launcher", Kind = WeaponKind.Projectile, Model = "rocket", Damage = 90, FireInterval = 0.8f, ClipSize = 4, MaxReserve = 20, ReloadTime = 3.2f, ProjectileSpeed = 20, ProjectileRadius = 0.12f, SplashRadius = 3.0f, SelfDamageScale = 0.6f, Knockback = 8.5f, Range = 200, ReloadStyle = "single", InsertInterval = 0.5f },
+                new WeaponDef { Id = "shotgun", Name = "Shotgun", Kind = WeaponKind.Hitscan, Model = "shotgun", Damage = 6, Pellets = 10, Spread = 3.2f, FireInterval = 0.625f, ClipSize = 6, MaxReserve = 32, ReloadTime = 2.0f, Range = 0, FalloffStart = 10, FalloffEnd = 40, FalloffMin = 0.4f, ReloadStyle = "single", InsertInterval = 0.3f },
+                new WeaponDef { Id = "shovel", Name = "Shovel", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.7f, ActiveMoveScale = 1.5f },
+                new WeaponDef { Id = "minigun", Name = "Minigun", Kind = WeaponKind.Hitscan, Model = "minigun", Damage = 9, Pellets = 4, Spread = 3f, FireInterval = 0.1f, Automatic = true, ClipSize = 200, MaxReserve = 0, ReloadTime = 0, Range = 0, FalloffStart = 8, FalloffEnd = 30, FalloffMin = 0.5f, SpinUp = 0.85f, FiringMoveScale = 0.45f },
+                new WeaponDef { Id = "fists", Name = "Fists", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.5f, ActiveMoveScale = 1.5f },
                 new WeaponDef { Id = "heal_beam", Name = "Heal Beam", Kind = WeaponKind.Beam, Model = "beam", Damage = 0, FireInterval = 0.1f, Automatic = true, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 12, HealRate = 30, OverhealMax = 1.5f },
-                new WeaponDef { Id = "syringe_gun", Name = "Syringe Gun", Kind = WeaponKind.Projectile, Model = "syringe", Damage = 10, FireInterval = 0.105f, Automatic = true, ClipSize = 40, MaxReserve = 150, ReloadTime = 1.6f, ProjectileSpeed = 30, ProjectileGravity = 0.3f, ProjectileRadius = 0.05f, Range = 80 },
-                new WeaponDef { Id = "bonesaw", Name = "Bonesaw", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.6f },
-                new WeaponDef { Id = "grenade_launcher", Name = "Grenade Launcher", Kind = WeaponKind.Projectile, Model = "grenade", Damage = 100, FireInterval = 0.6f, ClipSize = 4, MaxReserve = 16, ReloadTime = 2.4f, ProjectileSpeed = 18, ProjectileGravity = 1f, ProjectileRadius = 0.11f, SplashRadius = 2.8f, SelfDamageScale = 0.6f, Knockback = 7f, Fuse = 2.3f, Bounce = true, Range = 200 },
-                new WeaponDef { Id = "mallet", Name = "Mallet", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.7f },
-                new WeaponDef { Id = "rifle", Name = "Charge Rifle", Kind = WeaponKind.Hitscan, Model = "rifle", Damage = 50, FireInterval = 1.5f, ClipSize = 25, MaxReserve = 0, ReloadTime = 0, Range = 250, FalloffStart = 1000, FalloffEnd = 1000, HeadshotMultiplier = 3, ChargeTime = 3.3f, ChargeMultiplier = 3f },
-                new WeaponDef { Id = "smg", Name = "SMG", Kind = WeaponKind.Hitscan, Model = "smg", Damage = 8, Spread = 2.5f, FireInterval = 0.105f, Automatic = true, ClipSize = 25, MaxReserve = 75, ReloadTime = 1.1f, Range = 50, FalloffStart = 10, FalloffEnd = 35, FalloffMin = 0.5f },
-                new WeaponDef { Id = "machete", Name = "Machete", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.6f },
+                new WeaponDef { Id = "syringe_gun", Name = "Syringe Gun", Kind = WeaponKind.Projectile, Model = "syringe", Damage = 10, FireInterval = 0.105f, Automatic = true, ClipSize = 40, MaxReserve = 150, ReloadTime = 1.6f, ProjectileSpeed = 30, ProjectileGravity = 0.3f, ProjectileRadius = 0.05f, Range = 80, ReloadStyle = "magazine" },
+                new WeaponDef { Id = "bonesaw", Name = "Bonesaw", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.6f, ActiveMoveScale = 1.5f },
+                new WeaponDef { Id = "grenade_launcher", Name = "Grenade Launcher", Kind = WeaponKind.Projectile, Model = "grenade", Damage = 100, FireInterval = 0.6f, ClipSize = 4, MaxReserve = 16, ReloadTime = 2.4f, ProjectileSpeed = 18, ProjectileGravity = 1f, ProjectileRadius = 0.11f, SplashRadius = 2.8f, SelfDamageScale = 0.6f, Knockback = 7f, Fuse = 2.3f, Bounce = true, Range = 200, DirectHitMultiplier = 1.2f, ReloadStyle = "single", InsertInterval = 0.45f },
+                new WeaponDef { Id = "sticky_launcher", Name = "Sticky Launcher", Kind = WeaponKind.Projectile, Model = "sticky", Damage = 110, FireInterval = 0.6f, ClipSize = 8, MaxReserve = 24, ReloadTime = 2.7f, ProjectileSpeed = 16, ProjectileGravity = 1f, ProjectileRadius = 0.1f, SplashRadius = 2.9f, SelfDamageScale = 0.5f, Knockback = 9f, Sticky = true, MaxActive = 8, ArmTime = 0.8f, Range = 200, ReloadStyle = "single", InsertInterval = 0.4f },
+                new WeaponDef { Id = "mallet", Name = "Mallet", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.7f, ActiveMoveScale = 1.5f },
+                new WeaponDef { Id = "rifle", Name = "Charge Rifle", Kind = WeaponKind.Hitscan, Model = "rifle", Damage = 50, FireInterval = 1.5f, ClipSize = 25, MaxReserve = 0, ReloadTime = 0, Range = 0, FalloffStart = 1000, FalloffEnd = 1000, HeadshotMultiplier = 3, ChargeTime = 3.3f, ChargeMultiplier = 3f },
+                new WeaponDef { Id = "smg", Name = "SMG", Kind = WeaponKind.Hitscan, Model = "smg", Damage = 8, Spread = 2.5f, FireInterval = 0.105f, Automatic = true, ClipSize = 25, MaxReserve = 75, ReloadTime = 1.1f, Range = 0, FalloffStart = 10, FalloffEnd = 35, FalloffMin = 0.5f },
+                new WeaponDef { Id = "machete", Name = "Machete", Kind = WeaponKind.Melee, Model = "melee", Damage = 65, FireInterval = 0.8f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, Range = 1.6f, ActiveMoveScale = 1.5f },
             });
             d.Classes.AddRange(new[]
             {
@@ -241,7 +299,7 @@ namespace TFVR.Shared.Game
                 new ClassDef { Id = "rocketeer", Name = "Rocketeer", Description = "Splash damage soldier. Rocket-jump with your own blasts.", Health = 200, Speed = 3.4f, Color = "#c8553d", Weapons = { "rocket_launcher", "shotgun", "shovel" } },
                 new ClassDef { Id = "bulwark", Name = "Bulwark", Description = "Huge health and a minigun. Slows down while firing.", Health = 300, Speed = 2.8f, JumpHeight = 0.9f, Color = "#7a5c3e", Weapons = { "minigun", "shotgun", "fists" } },
                 new ClassDef { Id = "mender", Name = "Mender", Description = "Heals and overheals teammates with the beam. Regenerates.", Health = 150, Speed = 4.0f, Regen = 3, Color = "#5fb49c", Weapons = { "heal_beam", "syringe_gun", "bonesaw" } },
-                new ClassDef { Id = "bomber", Name = "Bomber", Description = "Bouncing grenades for area denial and chokepoints.", Health = 175, Speed = 3.6f, Color = "#3f6c9e", Weapons = { "grenade_launcher", "shotgun", "mallet" } },
+                new ClassDef { Id = "bomber", Name = "Bomber", Description = "Bouncing grenades, plus sticky bombs you detonate with grip.", Health = 175, Speed = 3.6f, Color = "#3f6c9e", Weapons = { "grenade_launcher", "sticky_launcher", "mallet" } },
                 new ClassDef { Id = "marksman", Name = "Marksman", Description = "Long range. Patient shots charge up; headshots triple.", Health = 125, Speed = 3.8f, Color = "#6b8f3a", Weapons = { "rifle", "smg", "machete" } },
             });
             d.Validate();

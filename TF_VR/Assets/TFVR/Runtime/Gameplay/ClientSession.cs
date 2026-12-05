@@ -60,6 +60,7 @@ namespace TFVR.Client
         private string lastKiller = "";
         private uint lastTick;
         private readonly Dictionary<ushort, ProjectileVisual> projectiles = new Dictionary<ushort, ProjectileVisual>();
+        private readonly Dictionary<ushort, PickupView> droppedItems = new Dictionary<ushort, PickupView>();
         private RoundState lastRoundState = RoundState.WaitingForPlayers;
 
         private sealed class ProjectileVisual
@@ -158,11 +159,12 @@ namespace TFVR.Client
                     break;
                 }
                 case S2C.MapList: MapList = MapListMsg.Read(r); break;
+                case S2C.DroppedItem: OnDroppedItem(DroppedItemMsg.Read(r)); break;
                 case S2C.ConsoleOutput:
                 {
                     var text = r.ReadString();
-                    App.LastConsoleOutput = text;
-                    App.Menu.Toast(text.Split('\n').FirstOrDefault() ?? "", 5f);
+                    App.AppendConsole(text);
+                    if (!(App.Menu.Current is AdminPage)) App.Menu.Toast(text.Split('\n').FirstOrDefault() ?? "", 5f);
                     break;
                 }
                 case S2C.Kicked: break;
@@ -240,6 +242,8 @@ namespace TFVR.Client
             timeSynced = false;
             foreach (var a in Avatars.Values) a.ResetBuffer();
             ClearProjectiles();
+            foreach (var d in droppedItems.Values) if (d != null) UnityEngine.Object.Destroy(d.gameObject);
+            droppedItems.Clear();
             App.Hud.Center("Changing map to " + m.MapName, 3f);
             AcquireMap(m.MapName, m.Hash);
         }
@@ -298,9 +302,11 @@ namespace TFVR.Client
             }
             if (d.AttackerId == LocalId && d.VictimId != LocalId)
             {
+                var crit = (d.Flags & DamageFlags.Headshot) != 0;
                 App.Hud.HitMarker();
-                App.Sounds.Play2D("hit", (d.Flags & DamageFlags.Headshot) != 0 ? 1f : 0.7f);
-                App.Fx.DamageNumber(pos, d.Amount, false, (d.Flags & DamageFlags.Headshot) != 0);
+                // Distinct "ding" so hits are unmistakable; headshots ring higher. A kill gets its own sound in OnDeath.
+                if (d.VictimHealth > 0) App.Sounds.Play2D(crit ? "hitmarker_crit" : "hitmarker", 0.85f);
+                App.Fx.DamageNumber(pos, d.Amount, false, crit);
             }
         }
 
@@ -318,6 +324,7 @@ namespace TFVR.Client
                 if (d.KillerId == LocalId || d.VictimId == LocalId) line = "<b>" + line + "</b>";
                 App.Hud.KillFeed(line);
             }
+            if (!silent && d.KillerId == LocalId && d.VictimId != LocalId) App.Sounds.Play2D("killding", 0.9f);
             if (d.VictimId == LocalId)
             {
                 Alive = false;
@@ -431,12 +438,38 @@ namespace TFVR.Client
             // respawn can arrive after the Spawn message, so it must never flip us back to dead.
         }
 
+        private void OnDroppedItem(DroppedItemMsg m)
+        {
+            if (droppedItems.TryGetValue(m.Id, out var existing))
+            {
+                if (existing != null) UnityEngine.Object.Destroy(existing.gameObject);
+                droppedItems.Remove(m.Id);
+            }
+            if (!m.Active)
+            {
+                if (m.PlayerId == LocalId && m.PlayerId != 0) App.Sounds.Play2D("pickup", 0.7f);
+                return;
+            }
+            if (World == null) return;
+            var e = new MapEntity { Type = m.Kind == 1 ? EntityTypes.Health : EntityTypes.Ammo, Pos = m.Position };
+            e.Props["size"] = "small";
+            var view = PickupView.Create(World.Root.transform, e, App.Mats);
+            view.name = "Dropped " + view.name;
+            droppedItems[m.Id] = view;
+        }
+
         private GameObject BuildProjectile(SnapshotProjectile p)
         {
             var def = Defs.Weapon(p.WeaponIndex);
             var color = MaterialLibrary.TeamColor(p.Team);
             GameObject go;
-            if (def != null && def.Model == "grenade")
+            if (def != null && def.Model == "sticky")
+            {
+                go = MapWorld.Primitive(PrimitiveType.Sphere, World.Root.transform, p.Position.ToUnity(), Vector3.one * 0.16f, App.Mats.Lit(color, 0.6f, 0.2f));
+                var band = MapWorld.Primitive(PrimitiveType.Cube, go.transform, p.Position.ToUnity(), new Vector3(0.18f, 0.03f, 0.03f), App.Mats.Unlit(Color.Lerp(color, Color.white, 0.6f)));
+                band.transform.localScale = new Vector3(1.15f, 0.2f, 0.2f);
+            }
+            else if (def != null && def.Model == "grenade")
                 go = MapWorld.Primitive(PrimitiveType.Sphere, World.Root.transform, p.Position.ToUnity(), Vector3.one * 0.18f, App.Mats.Lit(color * 0.8f, 0.5f, 0.3f));
             else if (def != null && def.Model == "syringe")
                 go = MapWorld.Primitive(PrimitiveType.Capsule, World.Root.transform, p.Position.ToUnity(), new Vector3(0.03f, 0.08f, 0.03f), App.Mats.Unlit(new Color(0.5f, 1f, 0.6f)));
@@ -535,6 +568,7 @@ namespace TFVR.Client
             if (App.Rig.Motor.Grounded) buttons |= StateButtons.Grounded;
             if (App.Rig.LeftHanded) buttons |= StateButtons.LeftHanded;
             if (Alive && Weapons != null) buttons |= Weapons.HeldButtons;
+            if (App.IsXR && App.Settings.ManualReload) buttons |= StateButtons.ManualReload;
             Net.SendState(new ClientStateMsg
             {
                 Sequence = ++stateSeq, RenderTime = RenderTime, Pose = App.Rig.CapturePose(),
@@ -582,7 +616,14 @@ namespace TFVR.Client
             Net.Send(C2S.Chat, w => { w.WriteString(text, 400); w.WriteBool(teamOnly); });
         }
 
-        public void SendAdmin(string command) => Net.Send(C2S.AdminCommand, w => w.WriteString(command, 1000));
+        public void SendAdmin(string command)
+        {
+            App.AppendConsole("> " + command);
+            Net.Send(C2S.AdminCommand, w => w.WriteString(command, 1000));
+        }
+
+        public void SendReloadInsert(int slot) => Net.Send(C2S.ReloadInsert, w => w.WriteByte((byte)slot));
+        public void SendSuicide() => Net.Send(C2S.Suicide, w => { });
         public void SendFire(FireMsg msg) => Net.Send(C2S.Fire, w => msg.Write(w));
         public void SendMelee(MeleeMsg msg) => Net.Send(C2S.Melee, w => msg.Write(w));
         public void SendReload(int slot) => Net.Send(C2S.Reload, w => w.WriteByte((byte)slot));
@@ -590,6 +631,8 @@ namespace TFVR.Client
         public void ClearWorld()
         {
             Weapons?.Clear();
+            foreach (var d in droppedItems.Values) if (d != null) UnityEngine.Object.Destroy(d.gameObject);
+            droppedItems.Clear();
             foreach (var a in Avatars.Values) if (a != null) UnityEngine.Object.Destroy(a.gameObject);
             Avatars.Clear();
             ClearProjectiles();
@@ -602,6 +645,7 @@ namespace TFVR.Client
             Net.OnMessage -= HandleMessage;
             Net.OnSnapshot -= HandleSnapshot;
             ClearWorld();
+            Weapons?.Dispose();
         }
 
         // ------------------------------------------------------------------ helpers

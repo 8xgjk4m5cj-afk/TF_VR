@@ -168,7 +168,8 @@ internal static class Program
 
     private static void StartConsoleInput(Action<string> onLine)
     {
-        if (Console.IsInputRedirected && Console.In.Peek() == -1) return;
+        // No Peek() check here: on a pipe it blocks until input arrives, which stalled scripted/service startups.
+        // The reader thread simply ends at end-of-input.
         var t = new Thread(() =>
         {
             while (true)

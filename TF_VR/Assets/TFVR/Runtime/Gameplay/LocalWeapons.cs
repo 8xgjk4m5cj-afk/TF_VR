@@ -25,12 +25,20 @@ namespace TFVR.Client
         private bool firingHeld, altHeld;
         private float lastAutoFx;
         private FastRandom spreadRng = new FastRandom(777);
+        private readonly HandReload handReload;
 
         public LocalWeapons(ClientSession s, GameApp a)
         {
             session = s;
             app = a;
             beam = app.Fx.NewBeam(new Color(0.6f, 1f, 0.7f, 0.9f), 0.05f);
+            handReload = new HandReload(s, a);
+        }
+
+        public void Dispose()
+        {
+            Clear();
+            handReload.Dispose();
         }
 
         private GameDefs Defs => session.Defs;
@@ -56,6 +64,7 @@ namespace TFVR.Client
             if (beam != null) beam.enabled = false;
             firingHeld = altHeld = false;
             app.Rig.Motor.SpeedScale = 1f;
+            handReload?.Update(null, Slot, null, false); // hide the pouch (death, class change)
         }
 
         private void Equip()
@@ -63,7 +72,7 @@ namespace TFVR.Client
             Clear();
             var def = Current;
             if (def == null) return;
-            model = WeaponModels.Build(def.Model, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, def.Model == "minigun" ? app.Rig.GripMount : app.Rig.WeaponMount);
+            model = WeaponModels.Build(def.Model, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, app.Rig.WeaponMount);
             if (!app.Rig.IsXR) model.Root.transform.localScale = Vector3.one * 0.9f;
             if (def.Model == "minigun" || def.Model == "beam") loop = app.Sounds.Loop(def.Model == "beam" ? "beam" : "spin", model.Root.transform, 0.45f);
             nextFire = Mathf.Max(nextFire, Time.time + 0.25f);
@@ -83,7 +92,7 @@ namespace TFVR.Client
         {
             var input = app.Rig.Input;
             var def = Current;
-            if (def == null || model == null) { firingHeld = altHeld = false; return; }
+            if (def == null || model == null) { firingHeld = altHeld = false; handReload.Update(null, Slot, null, false); return; }
 
             // Weapon switching.
             if (input.NextWeapon.WasPressedThisFrame() || input.WheelStep > 0) Switch(NextSlot(1));
@@ -114,7 +123,10 @@ namespace TFVR.Client
                     else if (input.Fire.WasPressedThisFrame() && allowFire && !hasAmmo) app.Sounds.Play2D("click", 0.5f, 0.6f);
                     break;
             }
-            app.Rig.Motor.SpeedScale = def.FiringMoveScale < 1f && (firingHeld || altHeld) && def.Automatic ? def.FiringMoveScale : 1f;
+            // Speed: some weapons speed you up while held (melee 1.5x); some slow you while firing (minigun).
+            var firingScale = def.FiringMoveScale < 1f && (firingHeld || altHeld) && def.Automatic ? def.FiringMoveScale : 1f;
+            app.Rig.Motor.SpeedScale = firingScale * def.ActiveMoveScale;
+            handReload.Update(def, Slot, model, session.Alive);
             if (model.Spinner != null) model.Spinner.Rotate(0, 0, spinUp / Mathf.Max(0.01f, def.SpinUp) * 1500f * dt, Space.Self);
         }
 
@@ -153,8 +165,9 @@ namespace TFVR.Client
             for (var i = 0; i < Mathf.Min(def.Pellets, 12); i++)
             {
                 var d = spreadRng.Cone(dir.ToVec3(), def.Spread).ToUnity();
-                var end = origin + d * def.Range;
-                if (Physics.Raycast(origin, d, out var hit, def.Range, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                var range = Mathf.Min(def.EffectiveRange, 1000f);
+                var end = origin + d * range;
+                if (Physics.Raycast(origin, d, out var hit, range, ~(1 << 2), QueryTriggerInteraction.Ignore))
                 {
                     end = hit.point;
                     app.Fx.Impact(hit.point, hit.normal);

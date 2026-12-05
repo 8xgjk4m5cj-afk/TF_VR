@@ -151,7 +151,7 @@ namespace TFVR.Client
             if (def != null)
             {
                 weapon = WeaponModels.Build(def.Model, MaterialLibrary.TeamColor(Team), mats, RightHandT);
-                weaponKeepsGripHold = def.Model == "minigun";
+                weaponKeepsGripHold = false; // every weapon (minigun included) points along the aim ray
                 weapon.Root.transform.localRotation = Quaternion.Euler(gripPitch, 0, 0);
                 if (def.Model == "minigun" || def.Model == "beam") loop = GameApp.I.Sounds.Loop(def.Model == "beam" ? "beam" : "spin", transform, 0.5f);
             }

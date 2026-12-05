@@ -50,6 +50,13 @@ namespace TFVR.Client
             clips["spin"] = Hum(0.5f, 90f);
             clips["death"] = Sweep(0.6f, 400f, 90f, 0.5f, false);
             clips["spawn"] = Tone(new[] { 392f, 523f }, 0.1f, 0.35f);
+            // Hit feedback: a bright bell "ding" (higher for headshots) and a two-note kill confirm.
+            clips["hitmarker"] = Bell(new[] { 1568f }, 0.22f, 0.5f);
+            clips["hitmarker_crit"] = Bell(new[] { 2093f }, 0.26f, 0.55f);
+            clips["killding"] = Bell(new[] { 1568f, 2349f }, 0.16f, 0.55f);
+            // Hands-on reload: a shell/rocket clunking in, and a magazine seating.
+            clips["load"] = Noise(0.09f, 45f, 0.8f, 0.7f, 220f);
+            clips["mag_in"] = Noise(0.12f, 35f, 0.9f, 0.55f, 160f);
         }
 
         // ------------------------------------------------------------------ synthesis
@@ -109,6 +116,24 @@ namespace TFVR.Client
                 d[k * per + i] = (Mathf.Sin(t * notes[k] * Mathf.PI * 2f) + 0.3f * Mathf.Sin(t * notes[k] * 2f * Mathf.PI * 2f)) * env * gain;
             }
             return Make("tone", d);
+        }
+
+        /// <summary>Bell-like tone: inharmonic partials with a slow decay (cuts through gunfire without being harsh).</summary>
+        private static AudioClip Bell(float[] notes, float noteSeconds, float gain)
+        {
+            var per = (int)(noteSeconds * Rate);
+            var d = new float[per * notes.Length];
+            for (var k = 0; k < notes.Length; k++)
+            for (var i = 0; i < per; i++)
+            {
+                var t = i / (float)Rate;
+                var f = notes[k];
+                var env = Mathf.Exp(-t * 14f) * Mathf.Min(1f, t * 800f);
+                var s = Mathf.Sin(t * f * Mathf.PI * 2f) + 0.5f * Mathf.Sin(t * f * 2.76f * Mathf.PI * 2f) * Mathf.Exp(-t * 25f)
+                        + 0.25f * Mathf.Sin(t * f * 5.4f * Mathf.PI * 2f) * Mathf.Exp(-t * 40f);
+                d[k * per + i] = Mathf.Clamp(s * env * gain * 0.6f, -1f, 1f);
+            }
+            return Make("bell", d);
         }
 
         private static AudioClip Hum(float seconds, float hz)

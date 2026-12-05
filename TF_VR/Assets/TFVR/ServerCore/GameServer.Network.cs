@@ -71,6 +71,8 @@ namespace TFVR.Server
                 case C2S.AdminCommand: HandleAdminCommand(p, r.ReadString(1024)); break;
                 case C2S.State: if (p.InGame) ApplyState(p, ClientStateMsg.Read(r)); break;
                 case C2S.Disconnect: conn.Close("Disconnect by user"); break;
+                case C2S.ReloadInsert: if (p.InGame) HandleReloadInsert(p, r.ReadByte()); break;
+                case C2S.Suicide: HandleSuicide(p); break;
                 default: ServerLog.Debug($"Unknown message {type} from {p.DisplayName}"); break;
             }
         }
@@ -215,6 +217,7 @@ namespace TFVR.Server
             if (p.Conn != null && p.Conn.UdpEndPoint == null && p.NoUdpSince < 0) p.NoUdpSince = Now;
             if (!wasInGame && Teams.IsPlaying(p.Team) && p.ClassIndex >= 0) p.RespawnAt = Now;
             p.InfoDirty = true;
+            SendDroppedItemsTo(p);
             ServerLog.Debug($"{p.DisplayName} entered the game on {Map.Name}");
         }
 
@@ -437,7 +440,11 @@ namespace TFVR.Server
             var cls = Defs.Class(p.ClassIndex);
             var dt = Math.Max(0.1f, Now - p.LastAcceptedPoseAt);
             var moved = (pose.Position - p.LastValidPosition).HorizontalLength;
-            var allowed = ((cls?.Speed ?? 4f) * GameConstants.SpeedTolerance + 1.5f) * dt + 0.75f;
+            // Weapons that speed you up while held (melee) raise the limit; take the fastest in the loadout so a
+            // weapon switch mid-sprint isn't flagged.
+            var weaponScale = 1f;
+            foreach (var ws in p.Weapons) if (ws.Def != null) weaponScale = Math.Max(weaponScale, ws.Def.ActiveMoveScale);
+            var allowed = ((cls?.Speed ?? 4f) * weaponScale * GameConstants.SpeedTolerance + 1.5f) * dt + 0.75f;
             if (Now < p.ImpulseAllowanceUntil) allowed += 30f * dt;
             var inSolid = world.PointInSolid(pose.Position + new Vec3(0, 1.0f, 0), 0.05f, TraceMask.Movement, p.Team);
 

@@ -33,6 +33,18 @@ namespace TFVR.Client
         public bool IsXR { get; private set; }
         public bool Ready { get; private set; }
         public string LastConsoleOutput = "";
+        /// <summary>Server console history for the admin page (commands you sent and the server's replies).</summary>
+        public string ConsoleLog { get; private set; } = "";
+        public int ConsoleVersion { get; private set; }
+
+        public void AppendConsole(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            LastConsoleOutput = text;
+            ConsoleLog = ConsoleLog.Length == 0 ? text : ConsoleLog + "\n" + text;
+            if (ConsoleLog.Length > 12000) ConsoleLog = ConsoleLog.Substring(ConsoleLog.Length - 12000);
+            ConsoleVersion++;
+        }
 
         private string pendingPassword = "";
         private bool helloSent;

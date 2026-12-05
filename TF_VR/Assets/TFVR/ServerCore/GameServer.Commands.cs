@@ -73,6 +73,7 @@ namespace TFVR.Server
                     ctx.Reply($"{cv.Name,-28} {((cv.Flags & CvarFlags.Protected) != 0 ? "<protected>" : "\"" + cv.String + "\""),-16} {cv.Help}");
             });
             c.RegisterCommand("echo", "echo <text>", (ctx, a) => ctx.Reply(string.Join(" ", a)));
+            c.RegisterCommand("tfvr_stats", "tfvr_stats - print every class and weapon stat currently in use", (ctx, a) => ctx.Reply(Defs.ToMarkdown()));
             c.RegisterCommand("exec", "exec <file> - run a cfg file from the cfg folder", (ctx, a) => { if (a.Length > 0) c.Exec(a[0], ctx); });
 
             c.RegisterCommand("status", "status - server and player list", (ctx, a) =>

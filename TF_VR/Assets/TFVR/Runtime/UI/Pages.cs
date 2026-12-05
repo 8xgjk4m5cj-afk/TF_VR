@@ -282,11 +282,14 @@ namespace TFVR.Client
             UIFactory.Stretch(col);
             UIFactory.Toggle(col, "Mirror controls (swap sticks and A/B with X/Y; trigger and grip stay on the weapon hand)", s.MirrorControls,
                 v => { s.MirrorControls = v; Refresh(); }, 26);
+            UIFactory.Toggle(col, "Hands-on reloading: grab ammo from the pouch on your hip and load it into the gun", s.ManualReload,
+                v => s.ManualReload = v, 26);
 
-            var grid = UIFactory.HStack(col, 40, new RectOffset(0, 0, 0, 0), TextAnchor.UpperLeft);
+            var grid = UIFactory.HStack(col, 30, new RectOffset(0, 0, 0, 0), TextAnchor.UpperLeft);
             UIFactory.Size(grid, null, null, 1, 1);
-            var half = (RigInput.Remappable.Length + 1) / 2;
-            for (var c = 0; c < 2; c++)
+            const int columns = 3;
+            var half = (RigInput.Remappable.Length + columns - 1) / columns;
+            for (var c = 0; c < columns; c++)
             {
                 var list = UIFactory.VStack(grid, 6, new RectOffset(0, 0, 0, 0));
                 UIFactory.Size(list, null, null, 1, 1);
@@ -483,6 +486,7 @@ namespace TFVR.Client
             UIFactory.Button(left, "Team Chat", () => App.OpenChat(true), ButtonStyle.Secondary);
             if (s != null && s.IsAdmin) UIFactory.Button(left, "Server Admin", () => App.Menu.Show(new AdminPage()), ButtonStyle.Secondary);
             UIFactory.Button(left, "Settings", () => App.Menu.Show(new SettingsPage()), ButtonStyle.Secondary);
+            if (s != null && s.Alive) UIFactory.Button(left, "Suicide (respawn)", () => { s.SendSuicide(); App.CloseMenus(); }, ButtonStyle.Ghost);
             UIFactory.Spacer(left);
             UIFactory.Button(left, App.Listen != null ? "Stop Server & Leave" : "Disconnect", () => App.Disconnect(), ButtonStyle.Danger);
 
@@ -546,8 +550,35 @@ namespace TFVR.Client
                 var name = p.Name;
                 UIFactory.Button(plist, $"{name}{(p.IsBot ? " (bot)" : "")}", () => App.Menu.ShowModal("Kick player?", $"Kick {name} from the server?", "Kick", () => s.SendAdmin($"kick #{id}"), "Cancel"), ButtonStyle.Ghost, 26, 56);
             }
-            var output = UIFactory.Label(players, App.LastConsoleOutput, 20, TextAnchor.UpperLeft, UIFactory.TextDim);
-            UIFactory.Size(output, null, 180);
+            // Console output: full history, wrapped, scrollable, and updated live as replies arrive.
+            UIFactory.Size(UIFactory.Label(players, "Console output", 24, TextAnchor.MiddleLeft, UIFactory.TextDim), null, 30);
+            var outList = UIFactory.ScrollList(players, 0);
+            UIFactory.Size(outList.parent.parent, null, 300, -1, 0);
+            output = UIFactory.Label(outList, App.ConsoleLog, 19, TextAnchor.UpperLeft, UIFactory.TextColor);
+            output.horizontalOverflow = HorizontalWrapMode.Wrap;
+            output.verticalOverflow = VerticalWrapMode.Overflow;
+            scroll = outList.GetComponentInParent<ScrollRect>();
+            shownVersion = App.ConsoleVersion;
+            ScrollToEnd();
+        }
+
+        private Text output;
+        private ScrollRect scroll;
+        private int shownVersion;
+
+        public override void Tick()
+        {
+            if (output == null || shownVersion == App.ConsoleVersion) return;
+            shownVersion = App.ConsoleVersion;
+            output.text = App.ConsoleLog;
+            ScrollToEnd();
+        }
+
+        private void ScrollToEnd()
+        {
+            if (scroll == null) return;
+            Canvas.ForceUpdateCanvases();
+            scroll.verticalNormalizedPosition = 0f;
         }
     }
 }

@@ -21,7 +21,19 @@ namespace TFVR.Server
         public Vec3 Velocity;
         public float SpawnTime;
         public bool Bounced;
+        public bool Stuck;        // sticky bomb attached to a surface
         public bool Dead;
+        public bool Armed(float now) => Def.Sticky && now - SpawnTime >= Def.ArmTime;
+    }
+
+    /// <summary>Ammo (or health) dropped in the world, e.g. by a dead player. Expires after a while.</summary>
+    public sealed class DroppedItem
+    {
+        public ushort Id;
+        public Vec3 Position;
+        public bool IsHealth;
+        public float Fraction;
+        public float ExpiresAt;
     }
 
     public sealed partial class GameServer
@@ -32,6 +44,11 @@ namespace TFVR.Server
         private readonly List<(ZoneBox zone, Team team)> resupplyZones = new List<(ZoneBox, Team)>();
         private readonly List<(ZoneBox zone, Team team)> spawnRooms = new List<(ZoneBox, Team)>();
         private readonly List<(ZoneBox zone, float dps)> hurtZones = new List<(ZoneBox, float)>();
+        private readonly List<DroppedItem> droppedItems = new List<DroppedItem>();
+        private ushort nextDroppedId = 1;
+
+        /// <summary>How much ammo a dead player's dropped pack refills (fraction of max), and how long it lasts.</summary>
+        public const float DroppedAmmoFraction = 0.5f, DroppedItemLifetime = 20f;
 
         public IReadOnlyList<Projectile> Projectiles => projectiles;
         public IReadOnlyList<PickupState> Pickups => pickups;
@@ -58,6 +75,9 @@ namespace TFVR.Server
                     if (ws.Reloading && Now >= ws.ReloadEnd) FinishReload(ws);
                 }
 
+                // Sticky bombs: holding alt-fire (grip) detonates every armed bomb, whatever weapon is out.
+                if ((p.Buttons & StateButtons.AltFire) != 0 || p.IsBot) DetonateStickies(p, p.IsBot);
+
                 var active = p.Active;
                 if (active?.Def == null) continue;
                 var def = active.Def;
@@ -77,7 +97,7 @@ namespace TFVR.Server
                 var guard = 0;
                 while (Now >= active.NextFire && guard++ < 4)
                 {
-                    if (!CanFire(active)) { TryAutoReload(active); break; }
+                    if (!CanFire(active)) { TryAutoReload(p, active); break; }
                     FireWeapon(p, active, p.Pose.AimWorld, p.Pose.AimDir, p.RenderTime);
                 }
             }
@@ -85,10 +105,42 @@ namespace TFVR.Server
 
         private static bool CanFire(WeaponState ws) => ws.Def != null && !ws.Reloading && (!ws.Def.UsesAmmo || ws.Clip > 0);
 
-        private void TryAutoReload(WeaponState ws)
+        /// <summary>Starts a timed reload, unless the player reloads by hand (VR hands-on reloading).</summary>
+        private void TryAutoReload(ServerPlayer p, WeaponState ws)
+        {
+            if ((p.Buttons & StateButtons.ManualReload) != 0) return;
+            StartTimedReload(ws);
+        }
+
+        private void StartTimedReload(WeaponState ws)
         {
             if (ws.Def != null && ws.Def.Reloads && !ws.Reloading && ws.Clip < ws.Def.ClipSize && ws.Reserve > 0)
                 ws.ReloadEnd = Now + ws.Def.ReloadTime;
+        }
+
+        /// <summary>
+        /// Hands-on reload: the player took a round (or magazine) from their ammo pouch and put it in the gun.
+        /// Validated here: the weapon must reload, have spare ammo and room, and inserts can't come faster than
+        /// the weapon's InsertInterval.
+        /// </summary>
+        private void HandleReloadInsert(ServerPlayer p, byte slot)
+        {
+            if (!p.Alive || slot >= p.Weapons.Length) return;
+            var ws = p.Weapons[slot];
+            var def = ws.Def;
+            if (def == null || !def.Reloads || ws.Reserve <= 0 || ws.Clip >= def.ClipSize) return;
+            if (Now < ws.NextInsertAt) return;
+            var take = Math.Min(def.SingleRoundReload ? 1 : def.ClipSize - ws.Clip, ws.Reserve);
+            ws.Clip += take;
+            ws.Reserve -= take;
+            ws.ReloadEnd = 0;
+            ws.NextInsertAt = Now + def.InsertInterval;
+        }
+
+        private void HandleSuicide(ServerPlayer p)
+        {
+            if (!p.Alive || !p.InGame) return;
+            Kill(p, null, -1, DamageFlags.Self);
         }
 
         private void FinishReload(WeaponState ws)
@@ -103,7 +155,7 @@ namespace TFVR.Server
         public void StartReload(ServerPlayer p, int slot)
         {
             if (!p.Alive || slot < 0 || slot >= p.Weapons.Length) return;
-            TryAutoReload(p.Weapons[slot]);
+            StartTimedReload(p.Weapons[slot]); // the reload button always works, even with hands-on reloading
         }
 
         // ------------------------------------------------------------------ firing
@@ -116,7 +168,7 @@ namespace TFVR.Server
             var def = ws.Def;
             if (def == null || def.Kind == WeaponKind.Melee || def.Kind == WeaponKind.Beam || def.Automatic) return;
             if (Now + 0.06f < ws.NextFire) return; // faster than the weapon allows (small jitter tolerance)
-            if (!CanFire(ws)) { TryAutoReload(ws); return; }
+            if (!CanFire(ws)) { TryAutoReload(p, ws); return; }
             if (msg.Slot != p.ActiveSlot) p.ActiveSlot = msg.Slot;
 
             var expected = p.Pose.AimWorld;
@@ -146,7 +198,7 @@ namespace TFVR.Server
 
             if (def.Kind == WeaponKind.Hitscan) FireHitscan(p, ws, def, origin, dir, renderTime, charge);
             else if (def.Kind == WeaponKind.Projectile) SpawnProjectile(p, ws, def, origin, dir);
-            if (def.UsesAmmo && ws.Clip <= 0) TryAutoReload(ws);
+            if (def.UsesAmmo && ws.Clip <= 0) TryAutoReload(p, ws);
         }
 
         private struct ShotTarget
@@ -184,8 +236,8 @@ namespace TFVR.Server
             for (var i = 0; i < def.Pellets; i++)
             {
                 var pd = rng.Cone(dir, def.Spread);
-                var maxDist = def.Range;
-                if (Map.World.Trace(origin, pd, def.Range, out var wh)) maxDist = wh.Distance;
+                var maxDist = def.EffectiveRange;
+                if (Map.World.Trace(origin, pd, maxDist, out var wh)) maxDist = wh.Distance;
                 var hit = TraceLagCompensated(p, origin, pd, maxDist, renderTime);
                 var end = origin + pd * (hit.Player != null ? hit.Distance : maxDist);
                 ends.Add(end);
@@ -217,6 +269,13 @@ namespace TFVR.Server
 
         private void SpawnProjectile(ServerPlayer p, WeaponState ws, WeaponDef def, Vec3 origin, Vec3 dir)
         {
+            if (def.Sticky && def.MaxActive > 0)
+            {
+                // Over the limit: the oldest bomb goes off, like the classic sticky launcher.
+                var mine = projectiles.Where(x => x.Owner == p && x.Def == def && !x.Dead).ToList();
+                for (var i = 0; i <= mine.Count - def.MaxActive; i++) Explode(mine[i], mine[i].Position, null);
+                projectiles.RemoveAll(x => x.Dead);
+            }
             if (projectiles.Count >= 256) projectiles.RemoveAt(0);
             projectiles.Add(new Projectile
             {
@@ -242,7 +301,8 @@ namespace TFVR.Server
         private void StepProjectile(Projectile pr, float dt)
         {
             var def = pr.Def;
-            if (Now - pr.SpawnTime > 12f || pr.Owner == null) { pr.Dead = true; return; }
+            if (pr.Owner == null || (!def.Sticky && Now - pr.SpawnTime > 12f)) { pr.Dead = true; return; }
+            if (pr.Stuck) return;
             if (def.Fuse > 0 && Now - pr.SpawnTime >= def.Fuse) { Explode(pr, pr.Position, null); return; }
 
             pr.Velocity = pr.Velocity + Vec3.Down * (GameConstants.Gravity * def.ProjectileGravity * dt);
@@ -259,6 +319,7 @@ namespace TFVR.Server
             var directT = limit;
             foreach (var o in Players)
             {
+                if (def.Sticky) break; // stickies only attach to the world; they never go off on contact
                 if (!o.Alive || !o.InGame) continue;
                 if (o == pr.Owner) continue;
                 if (o.Team == pr.Team && !MpFriendlyFire.Bool) continue;
@@ -282,7 +343,13 @@ namespace TFVR.Server
 
             if (worldHit)
             {
-                if (def.Bounce)
+                if (def.Sticky)
+                {
+                    pr.Position = wh.Point + wh.Normal * def.ProjectileRadius;
+                    pr.Velocity = Vec3.Zero;
+                    pr.Stuck = true;
+                }
+                else if (def.Bounce)
                 {
                     var v = pr.Velocity;
                     var n = wh.Normal;
@@ -324,7 +391,7 @@ namespace TFVR.Server
                 if (o != direct && d > def.SplashRadius) continue;
                 if (o != direct && !Map.World.LineOfSight(at, closest) && !Map.World.LineOfSight(at, o.HeadWorld)) continue;
 
-                var falloff = o == direct ? 1f : MathUtil.Lerp(1f, 0.5f, d / Math.Max(0.01f, def.SplashRadius));
+                var falloff = o == direct ? def.DirectHitMultiplier : MathUtil.Lerp(1f, 0.5f, d / Math.Max(0.01f, def.SplashRadius));
                 var dmg = def.Damage * falloff * (self ? def.SelfDamageScale : 1f);
 
                 if (def.Knockback > 0)
@@ -337,6 +404,25 @@ namespace TFVR.Server
                 }
                 Damage(o, pr.Owner, dmg, pr.WeaponIndex, DamageFlags.Splash | (self ? DamageFlags.Self : DamageFlags.None), closest);
             }
+        }
+
+        /// <summary>Detonates the player's armed sticky bombs. Bots only detonate when an enemy is in the blast.</summary>
+        private void DetonateStickies(ServerPlayer p, bool onlyIfEnemyNear)
+        {
+            var any = false;
+            foreach (var pr in projectiles)
+            {
+                if (pr.Owner != p || pr.Dead || !pr.Armed(Now)) continue;
+                if (onlyIfEnemyNear && !Players.Any(o => o.Alive && o.InGame && o.Team != p.Team && Vec3.Distance(o.Center, pr.Position) < pr.Def.SplashRadius * 0.8f)) continue;
+                Explode(pr, pr.Position, null);
+                any = true;
+            }
+            if (any) projectiles.RemoveAll(x => x.Dead);
+        }
+
+        private void RemoveStickies(ServerPlayer p)
+        {
+            foreach (var pr in projectiles) if (pr.Owner == p && pr.Def.Sticky) pr.Dead = true;
         }
 
         public void ApplyImpulse(ServerPlayer p, Vec3 velocity)
@@ -477,6 +563,8 @@ namespace TFVR.Server
             if (assister != null) { assister.Assists++; assister.InfoDirty = true; }
             victim.RespawnAt = Rules.RespawnTimeFor(victim, Now);
             victim.InfoDirty = true;
+            RemoveStickies(victim);
+            if (victim.ClassIndex >= 0) DropItem(victim.Feet, false, DroppedAmmoFraction);
             Rules.Mode?.OnPlayerKilled(victim, killer);
 
             var msg = new DeathMsg
@@ -501,6 +589,7 @@ namespace TFVR.Server
             p.Health = 0;
             p.DiedAt = Now;
             p.HealTarget = null;
+            RemoveStickies(p);
             Rules.Mode?.OnPlayerRemoved(p);
             p.CarriedFlag = null;
             p.InfoDirty = true;
@@ -514,6 +603,7 @@ namespace TFVR.Server
         private void BuildPickupsAndZones()
         {
             pickups.Clear();
+            droppedItems.Clear();
             resupplyZones.Clear();
             spawnRooms.Clear();
             hurtZones.Clear();
@@ -542,6 +632,61 @@ namespace TFVR.Server
         public void ResetPickups()
         {
             foreach (var pk in pickups) { pk.Active = true; pk.RespawnAt = 0; }
+            foreach (var d in droppedItems) SendDroppedItem(d, false, 0);
+            droppedItems.Clear();
+        }
+
+        /// <summary>Drops a temporary pickup at (or below) a position, e.g. the ammo pack a dead player leaves.</summary>
+        public void DropItem(Vec3 at, bool health, float fraction)
+        {
+            if (Map?.World == null) return;
+            // Land it on the floor under the player (they may have died mid-air).
+            var start = at + new Vec3(0, 0.5f, 0);
+            var pos = Map.World.Trace(start, Vec3.Down, 60f, out var floor) ? floor.Point : at;
+            if (droppedItems.Count >= 32) { SendDroppedItem(droppedItems[0], false, 0); droppedItems.RemoveAt(0); }
+            var item = new DroppedItem { Id = nextDroppedId++, Position = pos, IsHealth = health, Fraction = fraction, ExpiresAt = Now + DroppedItemLifetime };
+            if (nextDroppedId == 0) nextDroppedId = 1;
+            droppedItems.Add(item);
+            SendDroppedItem(item, true, 0);
+        }
+
+        private void SendDroppedItem(DroppedItem d, bool active, byte playerId)
+        {
+            var w = Protocol.BeginFrame((byte)S2C.DroppedItem);
+            new DroppedItemMsg { Id = d.Id, Active = active, Kind = (byte)(d.IsHealth ? 1 : 0), Position = d.Position, PlayerId = playerId }.Write(w);
+            BroadcastFrame(Protocol.EndFrame(w), o => o.InGame);
+        }
+
+        /// <summary>Tells a player who just loaded the map about items already lying around.</summary>
+        public void SendDroppedItemsTo(ServerPlayer p)
+        {
+            foreach (var d in droppedItems)
+            {
+                var w = Protocol.BeginFrame((byte)S2C.DroppedItem);
+                new DroppedItemMsg { Id = d.Id, Active = true, Kind = (byte)(d.IsHealth ? 1 : 0), Position = d.Position }.Write(w);
+                p.Send(Protocol.EndFrame(w));
+            }
+        }
+
+        private void UpdateDroppedItems()
+        {
+            for (var i = droppedItems.Count - 1; i >= 0; i--)
+            {
+                var d = droppedItems[i];
+                if (Now >= d.ExpiresAt) { SendDroppedItem(d, false, 0); droppedItems.RemoveAt(i); continue; }
+                foreach (var p in Players)
+                {
+                    if (!p.Alive || !p.InGame) continue;
+                    var delta = p.Feet - d.Position;
+                    if (delta.HorizontalLength > 0.85f || delta.y < -0.8f || delta.y > 1.4f) continue;
+                    if (d.IsHealth ? Heal(p, d.Fraction) : Refill(p, d.Fraction))
+                    {
+                        SendDroppedItem(d, false, p.Id);
+                        droppedItems.RemoveAt(i);
+                        break;
+                    }
+                }
+            }
         }
 
         public bool InOwnSpawnRoom(ServerPlayer p) => spawnRooms.Any(z => z.team == p.Team && z.zone.Contains(p.Feet)) ||
@@ -549,6 +694,7 @@ namespace TFVR.Server
 
         private void UpdatePickupsAndTriggers(float dt)
         {
+            UpdateDroppedItems();
             foreach (var pk in pickups)
             {
                 if (!pk.Active)

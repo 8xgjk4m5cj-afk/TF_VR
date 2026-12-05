@@ -22,13 +22,13 @@ namespace TFVR.Client
     /// </summary>
     public sealed class RigInput : IDisposable
     {
-        public InputAction Move, Turn, Look, Jump, Fire, AltFire, NextWeapon, PrevWeapon, Slot1, Slot2, Slot3, Reload, Menu, Scoreboard, Chat;
+        public InputAction Move, Turn, Look, Jump, Fire, AltFire, NextWeapon, PrevWeapon, Slot1, Slot2, Slot3, Reload, Menu, Scoreboard, Chat, Grab;
         private readonly InputActionMap map = new InputActionMap("TF_VR Gameplay");
 
         // ------------------------------------------------------------------ binding model
 
         /// <summary>Actions the player can remap, in the order the mapping screen lists them.</summary>
-        public static readonly string[] Remappable = { "Fire", "AltFire", "Jump", "NextWeapon", "PrevWeapon", "Reload", "Menu", "Scoreboard" };
+        public static readonly string[] Remappable = { "Fire", "AltFire", "Jump", "NextWeapon", "PrevWeapon", "Reload", "Grab", "Menu", "Scoreboard" };
 
         public static readonly string[] Options =
         {
@@ -40,7 +40,7 @@ namespace TFVR.Client
         {
             ["Fire"] = "weapon:trigger", ["AltFire"] = "weapon:grip", ["Jump"] = "weapon:primary",
             ["NextWeapon"] = "weapon:secondary", ["PrevWeapon"] = "none", ["Reload"] = "weapon:stickclick",
-            ["Menu"] = "off:primary", ["Scoreboard"] = "off:secondary",
+            ["Menu"] = "off:primary", ["Scoreboard"] = "off:secondary", ["Grab"] = "off:grip",
         };
 
         public static string DefaultFor(string action) => Defaults.TryGetValue(action, out var d) ? d : "none";
@@ -50,7 +50,8 @@ namespace TFVR.Client
 
         public static string ActionLabel(string action) => action switch
         {
-            "AltFire" => "Alt-fire", "NextWeapon" => "Next weapon", "PrevWeapon" => "Previous weapon",
+            "AltFire" => "Alt-fire / detonate", "NextWeapon" => "Next weapon", "PrevWeapon" => "Previous weapon",
+            "Grab" => "Grab ammo (hip pouch)", "Reload" => "Reload button",
             "Menu" => "Menu (recenter in boot world)", _ => action,
         };
 
@@ -132,6 +133,7 @@ namespace TFVR.Client
             Menu = Button("Menu", s, "<XRController>{LeftHand}/{MenuButton}", "<Keyboard>/escape", "<Gamepad>/start");
             Scoreboard = Button("Scoreboard", s, "<Keyboard>/tab", "<Gamepad>/select");
             Chat = Button("Chat", null, "<Keyboard>/t", "<Keyboard>/enter");
+            Grab = Button("Grab", s);
             map.Enable();
         }
 
