@@ -244,6 +244,7 @@ namespace TFVR.Client
             UIFactory.Slider(left, "Smooth turn speed", 30, 360, s.SmoothTurnSpeed, true, v => $"{v:0}°/s", v => s.SmoothTurnSpeed = v);
             UIFactory.Toggle(left, "Move where I look (off = where my hand points)", s.HeadRelativeMovement, v => s.HeadRelativeMovement = v, 26);
             UIFactory.Toggle(left, "Left-handed (weapon in left hand) - restart to apply", s.LeftHanded, v => s.LeftHanded = v, 26);
+            UIFactory.Toggle(left, "Helmet HUD (off = classic HUD)", s.HelmetHud, v => { s.HelmetHud = v; App.Hud.SetTheme(v); }, 26);
 
             var right = UIFactory.VStack(row, 6, new RectOffset(0, 0, 0, 0));
             UIFactory.Size(right, null, null, 1, 1);

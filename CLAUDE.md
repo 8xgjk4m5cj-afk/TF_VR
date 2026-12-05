@@ -25,6 +25,12 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
   `ClassDef.AirAccel` (Runner 40: ordinary jumps accelerate up to run speed; blast jumps stay steer-only). If the owner
   rejects it, `git revert 8fe8bb2`; if he keeps parts, tune the numbers in GameDefs.cs instead.
 
+- In-game HUD (2026-12-05): **Helmet** look is the default (pale-cyan clusters angled toward the eye, `Hud.HelmetTuning`);
+  the original look stays as **Classic** (Settings → "Helmet HUD" off). In VR the HUD draws over everything (shield,
+  walls). Playtest pending: if the owner rejects the helmet look, default `AppSettings.HelmetHud` to false.
+- Internet play (port forwarding, master server) is **parked until Steam's networking tools** are integrated; the code
+  stays but don't spend effort on it. LAN and same-PC testing only for now.
+
 ## Class roles (the owner's vision, 2026-12-05)
 Internal names: Runner = scout, Rocketeer = soldier, Bulwark = heavy, Mender = medic, Bomber = demo,
 Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to design his buildings.
