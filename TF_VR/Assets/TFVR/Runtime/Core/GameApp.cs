@@ -91,6 +91,7 @@ namespace TFVR.Client
             Mats = new MaterialLibrary();
             Sounds = SoundBank.Create(transform);
             Sounds.Volume = Settings.Volume;
+            Sounds.StartCoroutine(Sounds.LoadCallouts(MultiKill.VoiceNames())); // optional recorded sound bites
             Fx = Effects.Create(transform, Mats);
             Rig = PlayerRig.Create(IsXR, Settings, Mats.Unlit(new Color(1f, 0.85f, 0.5f, 0.9f)), Mats.Lit(new Color(0.85f, 0.8f, 0.72f), 0.3f));
             UIFactory.EnsureEventSystem();

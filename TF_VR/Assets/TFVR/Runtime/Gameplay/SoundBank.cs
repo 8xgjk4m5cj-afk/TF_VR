@@ -61,7 +61,71 @@ namespace TFVR.Client
             // Hands-on reload: a shell/rocket clunking in, and a magazine seating.
             clips["load"] = Noise(0.09f, 45f, 0.8f, 0.7f, 220f);
             clips["mag_in"] = Noise(0.12f, 35f, 0.9f, 0.55f, 160f);
+            // Multi-kill stingers (MultiKill.cs): one per tier, each bigger and a step higher than the last. They are
+            // heavy to synthesize, so the samples are computed on a worker thread and turned into clips in Update.
+            for (var tier = 2; tier <= MultiKill.Tuning.TopTier; tier++)
+            {
+                var t = tier;
+                building.Add(("multikill" + t, System.Threading.Tasks.Task.Run(() => Fanfare(t))));
+            }
         }
+
+        private readonly List<(string name, System.Threading.Tasks.Task<float[]> task)> building = new List<(string, System.Threading.Tasks.Task<float[]>)>();
+
+        private void Update()
+        {
+            for (var i = building.Count - 1; i >= 0; i--)
+            {
+                var (name, task) = building[i];
+                if (!task.IsCompleted) continue;
+                building.RemoveAt(i);
+                if (task.Status == System.Threading.Tasks.TaskStatus.RanToCompletion) clips[name] = Make(name, task.Result);
+                else Debug.LogWarning($"Could not build sound {name}: {task.Exception?.GetBaseException().Message}");
+            }
+        }
+
+        // ------------------------------------------------------------------ custom sound bites
+
+        /// <summary>
+        /// Optional recorded sound bites (e.g. an announcer saying "Double kill!"), registered as "voice_&lt;name&gt;".
+        /// Looked up in Resources/TFVR/Callouts/&lt;name&gt; inside the project, then as &lt;name&gt;.wav / .ogg / .mp3 in a
+        /// "Callouts" folder next to the game's .exe or in the game's save folder, so anyone can drop their own in.
+        /// </summary>
+        public System.Collections.IEnumerator LoadCallouts(IEnumerable<string> names)
+        {
+            var folders = new List<string> { System.IO.Path.Combine(Application.persistentDataPath, "Callouts") };
+            var gameDir = System.IO.Path.GetDirectoryName(Application.dataPath);
+            if (!string.IsNullOrEmpty(gameDir)) folders.Insert(0, System.IO.Path.Combine(gameDir, "Callouts"));
+            foreach (var name in names)
+            {
+                var res = Resources.Load<AudioClip>("TFVR/Callouts/" + name);
+                if (res != null) { clips["voice_" + name] = res; continue; }
+                foreach (var folder in folders)
+                {
+                    string file = null;
+                    var type = AudioType.UNKNOWN;
+                    foreach (var (ext, t) in new[] { (".wav", AudioType.WAV), (".ogg", AudioType.OGGVORBIS), (".mp3", AudioType.MPEG) })
+                    {
+                        var f = System.IO.Path.Combine(folder, name + ext);
+                        if (System.IO.File.Exists(f)) { file = f; type = t; break; }
+                    }
+                    if (file == null) continue;
+                    using (var req = UnityEngine.Networking.UnityWebRequestMultimedia.GetAudioClip(new System.Uri(file).AbsoluteUri, type))
+                    {
+                        yield return req.SendWebRequest();
+                        if (req.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+                        {
+                            var clip = UnityEngine.Networking.DownloadHandlerAudioClip.GetContent(req);
+                            if (clip != null) { clips["voice_" + name] = clip; Debug.Log($"Sound bite loaded: {file}"); }
+                        }
+                        else Debug.LogWarning($"Could not load sound bite {file}: {req.error}");
+                    }
+                    break;
+                }
+            }
+        }
+
+        public bool Has(string clip) => clips.ContainsKey(clip);
 
         // ------------------------------------------------------------------ synthesis
 
@@ -138,6 +202,119 @@ namespace TFVR.Client
                 d[k * per + i] = Mathf.Clamp(s * env * gain * 0.6f, -1f, 1f);
             }
             return Make("bell", d);
+        }
+
+        /// <summary>
+        /// Multi-kill stinger, built to feel like a jackpot:
+        ///  1. an instant sub "thump" you feel in the chest (the payoff lands on the frame of the kill),
+        ///  2. a fast rising arpeggio of bright, fat (three detuned saws) notes - one more note per tier,
+        ///  3. a held major chord with a little vibrato that rings out,
+        ///  4. from triple kill up: sparkles on top; from quad kill up: a cymbal-like crash.
+        /// Each tier is transposed two semitones higher than the one before, so the streak audibly climbs.
+        /// </summary>
+        /// <remarks>Pure maths (runs on a worker thread): returns the samples; the clip is made on the main thread.</remarks>
+        private static float[] Fanfare(int tier)
+        {
+            const float Pi2 = Mathf.PI * 2f;
+            var seconds = 1.5f + 0.1f * tier;
+            var n = (int)(seconds * Rate);
+            var d = new float[n];
+            var rng = new System.Random(1000 + tier);
+            var root = 523.25f * Mathf.Pow(2f, 2f * (tier - 2) / 12f); // C5, then D5, E5, F#5 ...
+            int[] steps = { 0, 4, 7, 12, 16, 19, 24, 28 };              // major arpeggio climbing octaves
+            var notes = Mathf.Min(tier + 1, steps.Length);
+            const float NoteGap = 0.062f;
+            var finalAt = 0.02f + (notes - 1) * NoteGap;
+
+            float Saw(float f, float t)
+            {
+                var s = 0f;
+                for (var h = 1; h <= 6; h++) s += Mathf.Sin(Pi2 * f * h * t) / h;
+                return s * 0.55f;
+            }
+            void Add(int at, float value) { if (at >= 0 && at < n) d[at] += value; }
+
+            // 1. Thump: a sine diving from ~155 Hz to 45 Hz, plus a tiny click for attack.
+            var thumpN = (int)(0.35f * Rate);
+            float phase = 0;
+            for (var i = 0; i < thumpN; i++)
+            {
+                var t = i / (float)Rate;
+                phase += (45f + 110f * Mathf.Exp(-t * 18f)) / Rate * Pi2;
+                Add(i, Mathf.Sin(phase) * Mathf.Exp(-t * 9f) * (0.9f + 0.05f * tier) + (float)(rng.NextDouble() * 2 - 1) * Mathf.Exp(-t * 300f) * 0.35f);
+            }
+
+            // 2 + 3. Arpeggio; the last note holds and a lower chord swells under it.
+            for (var k = 0; k < notes; k++)
+            {
+                var start = 0.02f + k * NoteGap;
+                var last = k == notes - 1;
+                var f = root * Mathf.Pow(2f, steps[k] / 12f);
+                var len = last ? seconds - start : 0.24f;
+                var s0 = (int)(start * Rate);
+                var count = (int)(len * Rate);
+                for (var i = 0; i < count; i++)
+                {
+                    var t = i / (float)Rate;
+                    var env = Mathf.Min(1f, t * 330f) * Mathf.Exp(-t * (last ? 2.4f : 9f));
+                    var vib = last ? 1f + 0.004f * Mathf.Sin(Pi2 * 5.5f * t) * Mathf.Min(1f, t * 3f) : 1f;
+                    var ff = f * vib;
+                    var v = (Saw(ff * 0.994f, t) + Saw(ff, t) + Saw(ff * 1.006f, t)) * 0.33f
+                            + 0.35f * Mathf.Sin(Pi2 * ff * 2f * t) * Mathf.Exp(-t * 14f); // bell-like ping on top
+                    Add(s0 + i, v * env * 0.42f);
+                }
+                if (!last) continue;
+                foreach (var semis in new[] { -12, -8, -5 })
+                {
+                    var cf = root * Mathf.Pow(2f, semis / 12f);
+                    for (var i = 0; i < count; i++)
+                    {
+                        var t = i / (float)Rate;
+                        var env = Mathf.Min(1f, t * 60f) * Mathf.Exp(-t * 2f);
+                        Add(s0 + i, (Saw(cf * 0.997f, t) + Saw(cf * 1.003f, t)) * 0.5f * env * 0.2f);
+                    }
+                }
+            }
+
+            // 4. Sparkles (triple and up): short high pings scattered over the tail.
+            for (var p = 0; p < (tier - 2) * 7; p++)
+            {
+                var at = (int)((0.12f + (float)rng.NextDouble() * 0.9f) * Rate);
+                var f = 2200f + (float)rng.NextDouble() * 2600f;
+                for (var i = 0; i < (int)(0.12f * Rate); i++)
+                {
+                    var t = i / (float)Rate;
+                    Add(at + i, Mathf.Sin(Pi2 * f * t) * Mathf.Exp(-t * 32f) * 0.09f);
+                }
+            }
+
+            // Crash (quad and up): bright filtered noise that blooms on the final chord.
+            if (tier >= 4)
+            {
+                var at = (int)(finalAt * Rate);
+                float prev = 0;
+                for (var i = 0; i < (int)(1.1f * Rate); i++)
+                {
+                    var t = i / (float)Rate;
+                    var white = (float)(rng.NextDouble() * 2 - 1);
+                    var high = white - prev; // crude high-pass: keeps the hiss, drops the rumble
+                    prev = white;
+                    Add(at + i, high * Mathf.Min(1f, t * 200f) * Mathf.Exp(-t * 3.5f) * 0.16f);
+                }
+            }
+
+            // Glue: soft saturation for loudness, then normalise to just under full scale.
+            var peak = 0f;
+            for (var i = 0; i < n; i++)
+            {
+                d[i] = (float)System.Math.Tanh(d[i] * 1.5f);
+                peak = Mathf.Max(peak, Mathf.Abs(d[i]));
+            }
+            if (peak > 0f) for (var i = 0; i < n; i++) d[i] *= 0.92f / peak;
+            // Short fade at the very end so nothing clicks.
+            var fade = Rate / 50;
+            for (var i = 0; i < fade && i < n; i++) d[n - 1 - i] *= i / (float)fade;
+            return d;
         }
 
         private static AudioClip Hum(float seconds, float hz)

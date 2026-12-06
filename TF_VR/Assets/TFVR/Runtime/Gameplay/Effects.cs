@@ -208,6 +208,29 @@ namespace TFVR.Client
             active.Add(new Fx { Start = Time.time, Duration = 1.3f, Text = t, Velocity = Vector3.up * (0.5f + dist * 0.04f), BaseSize = t.characterSize });
         }
 
+        /// <summary>A multi-kill title ("DOUBLE KILL") that pops up over the victim, bigger and slower than crit text.</summary>
+        public void CalloutText(Vector3 at, string title, Color color)
+        {
+            var t = GetText();
+            t.text = $"<b>{title}</b>";
+            t.richText = true;
+            t.color = color;
+            var cam = Camera.main;
+            var pos = at + Vector3.up * 1.2f;
+            var dist = 3f;
+            if (cam != null)
+            {
+                var toCam = cam.transform.position - pos;
+                dist = toCam.magnitude;
+                pos += toCam.normalized * Mathf.Min(0.8f, dist * 0.3f);
+            }
+            t.characterSize = 0.075f * Mathf.Clamp(dist / 4f, 0.8f, 6f);
+            t.transform.position = pos;
+            active.Add(new Fx { Start = Time.time, Duration = 1.8f, Text = t, Velocity = Vector3.up * (0.35f + dist * 0.03f), BaseSize = t.characterSize });
+            sparks.transform.position = at + Vector3.up;
+            sparks.Emit(50);
+        }
+
         /// <summary>A crit explosion: the normal blast plus a team-coloured shock sphere and extra sparks.</summary>
         public void CritExplosion(Vector3 at, float radius, Color team)
         {

@@ -65,6 +65,27 @@ namespace TFVR.Client
         private float TopMargin => xr ? VrTuning.TopMargin : 12f;
         private Canvas canvas;
         private Text health, healthLabel, ammo, weaponName, timer, objective, center, chat, respawn, scoreboardText, hint, shield;
+        private Text callout, calloutSub;
+        private Vector2 calloutBase;
+        private float calloutStart, calloutUntil, flashStart, flashUntil;
+        private Color calloutColor, flashColor;
+        private int calloutTier;
+        private bool calloutRainbow;
+
+        /// <summary>Multi-kill callout animation (see MultiKill), in one place.</summary>
+        public static class CalloutLook
+        {
+            public const int DesktopSize = 84, VrSize = 60;
+            public const float PunchFrom = 1.9f;     // starts this big ...
+            public const float VrPunchFrom = 1.35f;  // (VR: less, so it never swells into the middle of the view)
+            public const float PunchTime = 0.13f;    // ... slams down to slightly under size in this long ...
+            public const float SettleTime = 0.12f;   // ... and springs back to size
+            public const float WhiteTime = 0.07f;    // flashes white on impact
+            public const float ShakePerTier = 2.5f;  // px of shake per kill in the streak, fading over ShakeTime
+            public const float ShakeTime = 0.35f;
+            public const float FadeTime = 0.5f;
+            public const float FlashAlpha = 0.5f;    // visor-edge flash strength (classic look: a fraction of this)
+        }
         private RectTransform feedRoot;
         private Image healthBar, hitMarker, crosshair, scoreboardBg;
         private Image[] healthSegments;
@@ -372,6 +393,12 @@ namespace TFVR.Client
                 var col = VrTuning.MessageColumn;
                 center = L("", 40, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-SideMargin, 30), new Vector2(col, 170));
                 center.rectTransform.pivot = new Vector2(1, 0.5f);
+                // Multi-kill callout: right-hand column, under the announcements (the kill feed fills the top of the
+                // column) and above the weapon cluster.
+                callout = L("", CalloutLook.VrSize, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-SideMargin, -115), new Vector2(col, 100));
+                callout.rectTransform.pivot = new Vector2(1, 0.5f);
+                calloutSub = L("", 28, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-SideMargin, -190), new Vector2(col, 44));
+                calloutSub.rectTransform.pivot = new Vector2(1, 0.5f);
                 hint = L("", 28, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(SideMargin, 110), new Vector2(col, 90), FontStyle.Normal);
                 hint.rectTransform.pivot = new Vector2(0, 0.5f);
                 respawn = L("", 36, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(SideMargin, -10), new Vector2(col, 150));
@@ -382,7 +409,15 @@ namespace TFVR.Client
                 center = L("", 46, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 170), new Vector2(1300, 140));
                 hint = L("", 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, -170), new Vector2(1200, 60), FontStyle.Normal);
                 respawn = L("", 40, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(1200, 160));
+                callout = L("", CalloutLook.DesktopSize, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 300), new Vector2(1400, 120));
+                calloutSub = L("", 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 375), new Vector2(800, 44));
             }
+            callout.horizontalOverflow = calloutSub.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var outline = callout.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0, 0, 0, 0.65f);
+            outline.effectDistance = new Vector2(3, -3);
+            calloutBase = callout.rectTransform.anchoredPosition;
+            callout.text = calloutSub.text = "";
 
             feedRoot = UIFactory.Rect("Kill Feed", root);
             UIFactory.Anchor(feedRoot, new Vector2(1, 1), new Vector2(1, 1), new Vector2(xr ? -SideMargin : -30, xr ? -TopMargin : -20), new Vector2(xr ? 480 : 760, 300));
@@ -557,6 +592,48 @@ namespace TFVR.Client
             chat.text = string.Join("\n", chatLines.Select(c => c.text));
         }
 
+        /// <summary>Multi-kill callout: <paramref name="title"/> punches in big in <paramref name="color"/> (or cycling
+        /// colours when <paramref name="rainbow"/>), with <paramref name="sub"/> above it; shakes harder the higher the tier.</summary>
+        public void Callout(string title, string sub, Color color, int tier, bool rainbow, float seconds)
+        {
+            callout.text = title;
+            calloutSub.text = sub;
+            calloutColor = color;
+            calloutTier = tier;
+            calloutRainbow = rainbow;
+            calloutStart = Time.time;
+            calloutUntil = Time.time + seconds;
+        }
+
+        /// <summary>A short coloured glow at the visor edges (helmet look) or a light full-view tint (classic).</summary>
+        public void Flash(Color color, float seconds)
+        {
+            flashColor = color;
+            flashStart = Time.time;
+            flashUntil = Time.time + seconds;
+        }
+
+        private void AnimateCallout(float now)
+        {
+            if (callout.text.Length == 0) return;
+            if (now > calloutUntil) { callout.text = calloutSub.text = ""; callout.rectTransform.localScale = Vector3.one; return; }
+            var t = now - calloutStart;
+            float scale;
+            if (t < CalloutLook.PunchTime) { var k = t / CalloutLook.PunchTime; scale = Mathf.Lerp(xr ? CalloutLook.VrPunchFrom : CalloutLook.PunchFrom, 0.9f, k * k); }
+            else if (t < CalloutLook.PunchTime + CalloutLook.SettleTime) scale = Mathf.Lerp(0.9f, 1f, Mathf.Sin((t - CalloutLook.PunchTime) / CalloutLook.SettleTime * Mathf.PI * 0.5f));
+            else scale = 1f + 0.03f * Mathf.Sin(t * 9f) * Mathf.Exp(-(t - 0.25f) * 2f); // gentle throb after it lands
+            callout.rectTransform.localScale = Vector3.one * scale;
+
+            var shake = t < CalloutLook.ShakeTime ? CalloutLook.ShakePerTier * calloutTier * (1f - t / CalloutLook.ShakeTime) : 0f;
+            callout.rectTransform.anchoredPosition = calloutBase + (shake > 0 ? new Vector2(Random.Range(-shake, shake), Random.Range(-shake, shake)) : Vector2.zero);
+
+            var c = calloutRainbow ? Color.HSVToRGB(Mathf.Repeat(t * 0.9f, 1f), 0.75f, 1f) : calloutColor;
+            if (t < CalloutLook.WhiteTime) c = Color.Lerp(Color.white, c, t / CalloutLook.WhiteTime);
+            var alpha = Mathf.Clamp01((calloutUntil - now) / CalloutLook.FadeTime);
+            callout.color = new Color(c.r, c.g, c.b, alpha);
+            calloutSub.color = new Color(c.r, c.g, c.b, alpha * 0.85f);
+        }
+
         public void HitMarker() => hitUntil = Time.time + 0.15f;
         public void Hurt() => hurtUntil = Time.time + 0.3f;
 
@@ -595,12 +672,12 @@ namespace TFVR.Client
             if (hint.text.Length > 0 && now > hintUntil) hint.text = "";
             var hit = Mathf.Clamp01((hitUntil - now) / 0.15f);
             hitMarker.color = new Color(1f, 0.95f, 0.6f, hit);
-            var hurt = Mathf.Clamp01((hurtUntil - now) / 0.3f);
+            var hurt = Mathf.Clamp01((hurtUntil - now) / 0.3f) * hurtStrength;
+            var flash = flashUntil > now ? Mathf.Clamp01((flashUntil - now) / Mathf.Max(0.01f, flashUntil - flashStart)) * CalloutLook.FlashAlpha * (helmet ? 1f : 0.4f) : 0f;
+            var hurtColor = helmet ? new Color(0.9f, 0.08f, 0.04f) : new Color(0.8f, 0.05f, 0.02f);
             foreach (var img in hurtImages)
-            {
-                var c = img.color;
-                img.color = new Color(c.r, c.g, c.b, hurt * hurtStrength);
-            }
+                img.color = flash > hurt ? new Color(flashColor.r, flashColor.g, flashColor.b, flash) : new Color(hurtColor.r, hurtColor.g, hurtColor.b, hurt);
+            AnimateCallout(now);
             if (feedLines.RemoveAll(f => f.until < now) > 0) RenderFeed();
             if (chatLines.Count > 0 && chatLines[0].until < now) { chatLines.RemoveAt(0); chat.text = string.Join("\n", chatLines.Select(c => c.text)); }
         }
@@ -616,7 +693,8 @@ namespace TFVR.Client
             feedLines.Clear();
             chatLines.Clear();
             RenderFeed();
-            chat.text = center.text = hint.text = respawn.text = "";
+            chat.text = center.text = hint.text = respawn.text = callout.text = calloutSub.text = "";
+            flashUntil = 0f;
         }
     }
 }

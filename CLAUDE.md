@@ -34,6 +34,11 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
   everything, every element in the periphery (messages go in side columns, no centre hit marker in VR), and **each
   side shown to one eye only** (left elements left eye, right elements right eye, via the `TFVR/HudEye` shader in
   `Resources/TFVR/`). Keep new HUD elements out of the centre and let `DrawOnTop()` assign their eye.
+- Multi-kill callouts (2026-12-05, playtest pending): kills within 4.5 s chain into DOUBLE / TRIPLE / QUAD / PENTA
+  KILL / UNSTOPPABLE with a synthesized stinger, HUD callout (VR: right column, below the announcements), visor flash,
+  world text and haptic rhythm (`MultiKill.Tuning`, `Hud.CalloutLook`). Optional voice clips: `Callouts/<name>.wav`
+  next to the exe. The owner wants these to be maximally rewarding ("maximize the dopamine").
+- Haptics all go through `Runtime/Core/Haptics.cs` (merged per hand, OpenXR haptic actions, stopped on boot/focus).
 - Internet play (port forwarding, master server) is **parked until Steam's networking tools** are integrated; the code
   stays but don't spend effort on it. LAN and same-PC testing only for now.
 

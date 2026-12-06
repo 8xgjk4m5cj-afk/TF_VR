@@ -58,6 +58,7 @@ namespace TFVR.Client
         private bool timeSynced;
         private bool teamPromptShown;
         private string lastKiller = "";
+        private readonly MultiKill multiKill;
         private uint lastTick;
         private readonly Dictionary<ushort, ProjectileVisual> projectiles = new Dictionary<ushort, ProjectileVisual>();
         private readonly Dictionary<ushort, PickupView> droppedItems = new Dictionary<ushort, PickupView>();
@@ -76,6 +77,7 @@ namespace TFVR.Client
             App = app;
             Net = net;
             Address = address;
+            multiKill = new MultiKill(app);
             Net.OnMessage += HandleMessage;
             Net.OnSnapshot += HandleSnapshot;
         }
@@ -340,7 +342,12 @@ namespace TFVR.Client
                 if (mine) line = "<b>" + line + "</b>";
                 App.Hud.KillFeed(line, mine);
             }
-            if (!silent && d.KillerId == LocalId && d.VictimId != LocalId) App.Sounds.Play2D("killding", 0.9f);
+            if (!silent && d.KillerId == LocalId && d.VictimId != LocalId)
+            {
+                // Plays the kill ding, or for kills in quick succession DOUBLE KILL, TRIPLE KILL ...
+                var victimPos = Avatars.TryGetValue(d.VictimId, out var victim) ? victim.transform.position : App.Rig.Head.position + App.Rig.Head.forward * 5f;
+                multiKill.OnKill(victimPos);
+            }
             if (d.VictimId == LocalId)
             {
                 Alive = false;
@@ -539,6 +546,7 @@ namespace TFVR.Client
 
         public void Update(float dt)
         {
+            multiKill.Update();
             if (State != Phase.InGame || World == null) return;
             var renderTime = RenderTime;
             foreach (var av in Avatars.Values)
