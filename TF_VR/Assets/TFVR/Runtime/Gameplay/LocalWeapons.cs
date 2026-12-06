@@ -24,6 +24,7 @@ namespace TFVR.Client
         private Vector3 tipVelocity;
         private bool firingHeld, altHeld, specialHeld;
         private float lastAutoFx;
+        private float nextBeamBuzz;
         private FastRandom spreadRng = new FastRandom(777);
         private readonly HandReload handReload;
         private readonly AimReticle reticle;
@@ -300,7 +301,7 @@ namespace TFVR.Client
                 session.Avatars.TryGetValue(targetId, out var t);
                 beam.startColor = beam.endColor = Color.Lerp(MaterialLibrary.TeamColor(session.LocalTeam), Color.white, 0.35f);
                 Effects.SetBeam(beam, model.Muzzle.position, model.Muzzle.forward, t.transform.position + Vector3.up * 1.1f);
-                if (Random.value < 0.1f) app.Haptic(0.12f, 0.03f);
+                if (Time.time >= nextBeamBuzz) { app.Haptic(0.12f, 0.08f); nextBeamBuzz = Time.time + 0.25f; } // steady gentle hum
             }
             if (loop != null)
             {

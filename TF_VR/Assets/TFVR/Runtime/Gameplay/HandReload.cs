@@ -24,6 +24,8 @@ namespace TFVR.Client
             public const float LoadRadius = 0.3f;     // how close the round must be to a load port
             public const float HoverBuzz = 0.35f;     // vibration when the hand is over the pouch and ammo can be taken
             public const float HoverBuzzTime = 0.06f;
+            public const float HoverExitRadius = 0.42f; // the hand must move this far out before the hover buzz re-arms
+            public const float HoverRebuzzGap = 0.4f;   // s: never hover-buzz more often than this
             public const float GrabBuzz = 0.5f;       // vibration when a round is taken
             public const float LoadBuzz = 0.7f;       // vibration when a round goes in
         }
@@ -37,11 +39,14 @@ namespace TFVR.Client
         private int heldSlot = -1;
         private float readyAt;          // the weapon's insert cooldown: nothing loads (or buzzes) before this
         private bool wasHoverReady;
+        private bool inHoverZone;       // hysteresis: entered at GrabRadius, left at HoverExitRadius
+        private float lastHoverBuzz = -10f;
 
         public HandReload(ClientSession s, GameApp a)
         {
             session = s;
             app = a;
+            if (app.Haptics != null) app.Haptics.FocusChanged += ResetHover;
             pouch = new GameObject("Ammo Pouch").transform;
             var bag = MapWorld.Primitive(PrimitiveType.Cube, pouch, Vector3.zero, new Vector3(0.16f, 0.12f, 0.09f), app.Mats.Lit(new Color(0.3f, 0.27f, 0.2f), 0.25f));
             bag.transform.localPosition = Vector3.zero;
@@ -60,7 +65,7 @@ namespace TFVR.Client
         public void Update(WeaponDef def, int slot, WeaponModels.Built model, bool alive)
         {
             var show = Enabled && alive && def != null && def.Reloads;
-            if (!show) { pouch.gameObject.SetActive(false); DropHeld(); return; }
+            if (!show) { pouch.gameObject.SetActive(false); DropHeld(); ResetHover(); return; }
             pouch.gameObject.SetActive(true);
             PlacePouch();
             if (heldSlot != slot) DropHeld();
@@ -70,7 +75,11 @@ namespace TFVR.Client
             var reserve = session.Local.Reserve[slot];
             var needsAmmo = clip < def.ClipSize && reserve > 0;
             var ready = Time.time >= readyAt;
-            var near = Vector3.Distance(hand.position, pouch.position) < Tuning.GrabRadius;
+            var dist = Vector3.Distance(hand.position, pouch.position);
+            var near = dist < Tuning.GrabRadius;
+            // The pouch follows the head, so a resting hand sits right at the grab edge and wobbles across it; the
+            // hover buzz uses a wider exit edge so it doesn't flicker on and off.
+            inHoverZone = inHoverZone ? dist < Tuning.HoverExitRadius : near;
 
             // Pouch glow: bright when your hand can grab, pulsing when the clip is empty, off when full.
             glow.enabled = needsAmmo && held == null;
@@ -79,9 +88,18 @@ namespace TFVR.Client
 
             // Buzz the off hand once when it's over the pouch and a round can be taken (and again each time the
             // insert cooldown finishes while it stays there), so you can reload by feel without looking.
-            var hoverReady = held == null && needsAmmo && near && ready;
-            if (hoverReady && !wasHoverReady) app.HapticOffHand(Tuning.HoverBuzz, Tuning.HoverBuzzTime);
-            wasHoverReady = hoverReady;
+            var hoverReady = held == null && needsAmmo && inHoverZone && ready;
+            // (If the gap holds a buzz back, the edge isn't used up: it buzzes as soon as the gap has passed.)
+            if (hoverReady && !wasHoverReady)
+            {
+                if (Time.time - lastHoverBuzz >= Tuning.HoverRebuzzGap)
+                {
+                    app.HapticOffHand(Tuning.HoverBuzz, Tuning.HoverBuzzTime);
+                    lastHoverBuzz = Time.time;
+                    wasHoverReady = true;
+                }
+            }
+            else wasHoverReady = hoverReady;
 
             var grabbing = app.Rig.Input.Grab.IsPressed();
             if (held == null)
@@ -138,8 +156,16 @@ namespace TFVR.Client
             heldSlot = -1;
         }
 
+        /// <summary>Re-arms the hover buzz (pouch hidden, or vibration was reset because focus changed).</summary>
+        private void ResetHover()
+        {
+            wasHoverReady = false;
+            inHoverZone = false;
+        }
+
         public void Dispose()
         {
+            if (app.Haptics != null) app.Haptics.FocusChanged -= ResetHover;
             DropHeld();
             if (pouch != null) Object.Destroy(pouch.gameObject);
         }

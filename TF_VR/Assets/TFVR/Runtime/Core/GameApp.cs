@@ -31,6 +31,8 @@ namespace TFVR.Client
         public NetClient Net { get; private set; }
         public ClientSession Session { get; private set; }
         public bool IsXR { get; private set; }
+        /// <summary>Controller vibration (VR only; null on desktop).</summary>
+        public Haptics Haptics { get; private set; }
         public bool Ready { get; private set; }
         public string LastConsoleOutput = "";
         /// <summary>Server console history for the admin page (commands you sent and the server's replies).</summary>
@@ -80,6 +82,7 @@ namespace TFVR.Client
             yield return XRBoot.TryStart(forceDesktop, ok => xr = ok);
             IsXR = xr;
             if (!IsXR) QualitySettings.vSyncCount = 1;
+            if (IsXR) { Haptics = new Haptics(); StartCoroutine(StopHapticsAfterBoot()); }
 
             // Scene cameras (e.g. in an editor scene) would fight with the rig camera.
             foreach (var cam in FindObjectsByType<Camera>()) cam.gameObject.SetActive(false);
@@ -119,6 +122,7 @@ namespace TFVR.Client
         {
             Session?.Dispose();
             Session = null;
+            Haptics?.StopAll(); // nothing carries over from a match
             MenuWorld.SetVisible(true);
             Hud.SetVisible(false);
             Hud.ClearTransient();
@@ -339,25 +343,33 @@ namespace TFVR.Client
 
         // ------------------------------------------------------------------ helpers
 
+        /// <summary>Vibrates the weapon hand (and the off hand too with <paramref name="both"/>). See <see cref="Haptics"/>.</summary>
         public void Haptic(float amplitude, float duration, bool both = false)
         {
-            if (!IsXR) return;
-            var weaponLeft = Settings.LeftHanded;
-            SendHaptic(weaponLeft ? UnityEngine.InputSystem.CommonUsages.LeftHand : UnityEngine.InputSystem.CommonUsages.RightHand, amplitude, duration);
-            if (both) SendHaptic(weaponLeft ? UnityEngine.InputSystem.CommonUsages.RightHand : UnityEngine.InputSystem.CommonUsages.LeftHand, amplitude, duration);
+            if (!IsXR || Haptics == null) return;
+            var weaponLeft = Rig.LeftHanded; // the hand actually holding the gun right now
+            Haptics.Request(weaponLeft, amplitude, duration);
+            if (both) Haptics.Request(!weaponLeft, amplitude, duration);
         }
 
         /// <summary>Vibrates only the off hand (the one without the gun).</summary>
         public void HapticOffHand(float amplitude, float duration)
         {
-            if (!IsXR) return;
-            SendHaptic(Settings.LeftHanded ? UnityEngine.InputSystem.CommonUsages.RightHand : UnityEngine.InputSystem.CommonUsages.LeftHand, amplitude, duration);
+            if (!IsXR || Haptics == null) return;
+            Haptics.Request(!Rig.LeftHanded, amplitude, duration);
         }
 
-        private static void SendHaptic(string usage, float amplitude, float duration)
+        private void LateUpdate() => Haptics?.Flush();
+
+        private void OnApplicationFocus(bool focused) => Haptics?.OnFocus(focused);
+
+        private void OnApplicationPause(bool paused) { if (paused) Haptics?.StopAll("paused"); }
+
+        private IEnumerator StopHapticsAfterBoot()
         {
-            var device = InputSystem.GetDevice<XRControllerWithRumble>(usage);
-            device?.SendImpulse(Mathf.Clamp01(amplitude), duration);
+            Haptics.StopAll("boot");
+            yield return new WaitForSecondsRealtime(Haptics.Tuning.StopAfterBootDelay);
+            Haptics?.StopAll("boot, second pass");
         }
 
         public void SaveSettings()
@@ -383,6 +395,9 @@ namespace TFVR.Client
             ShutdownConnection(true);
             Settings?.Save();
             Browser.Dispose();
+            Haptics?.StopAll("quit");
+            Haptics?.Dispose();
+            Haptics = null;
             XRBoot.Stop();
         }
 
