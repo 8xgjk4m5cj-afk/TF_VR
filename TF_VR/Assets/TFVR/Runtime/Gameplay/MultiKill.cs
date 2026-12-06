@@ -14,26 +14,29 @@ namespace TFVR.Client
     {
         public static class Tuning
         {
-            public const float Window = 4.5f;          // s after a kill in which the next one extends the streak
+            public const float Window = 1f;            // s after a kill in which the next one extends the streak (owner: 1 s)
             public const float BatchTime = 0.08f;      // s: kills this close together (one blast) are celebrated once
             public const int TopTier = 6;              // highest tier with its own stinger (6+ = UNSTOPPABLE)
-            public const float Volume = 1f;            // stinger volume
-            public const float VoiceDelay = 0.2f;      // s after the stinger before a recorded sound bite plays
+            public const float Volume = 1f;            // stinger volume when there is no announcer clip
+            public const float VolumeUnderVoice = 0.55f; // stinger volume under the announcer, so the words are clear
+            public const float VoiceDelay = 0.12f;     // s after the stinger's thump before the announcer speaks
             public const float VoiceVolume = 1f;
+            public const float VoicePitch = 0.9f;      // < 1 = deeper (and slightly slower) announcer
             public const float CalloutSeconds = 2.4f;  // how long the HUD callout stays
             public const float FlashSeconds = 0.45f;   // visor-edge flash
             public const float PulseGap = 0.075f;      // s between controller pulses (one pulse per kill in the streak)
 
             /// <summary>Per tier (index = kills in the streak; 6 and up use the last entry): title, colour, and the
-            /// sound-bite file name (see SoundBank.LoadCallouts) - drop e.g. Callouts/double_kill.wav next to the
-            /// game to have it announced.</summary>
+            /// announcer clip (see SoundBank.LoadCallouts). The bundled deep-voiced announcer is the WARLORD pack by
+            /// VoiceBosch (docs/CREDITS.md) in Resources/TFVR/Callouts; a Callouts/&lt;name&gt;.wav next to the
+            /// game replaces it.</summary>
             public static readonly (string Title, Color Color, string Voice)[] Tiers =
             {
                 default, default,
                 ("DOUBLE KILL", new Color(1f, 0.83f, 0.22f), "double_kill"),
                 ("TRIPLE KILL", new Color(1f, 0.52f, 0.12f), "triple_kill"),
-                ("QUAD KILL", new Color(1f, 0.26f, 0.58f), "quad_kill"),
-                ("PENTA KILL", new Color(0.72f, 0.36f, 1f), "penta_kill"),
+                ("RAMPAGE", new Color(1f, 0.26f, 0.58f), "rampage"),
+                ("ANNIHILATION", new Color(0.72f, 0.36f, 1f), "annihilation"),
                 ("UNSTOPPABLE", new Color(0.35f, 0.95f, 1f), "unstoppable"),
             };
         }
@@ -81,8 +84,9 @@ namespace TFVR.Client
             var (title, color, voice) = Tuning.Tiers[tierIndex];
             var top = kills >= Tuning.TopTier;
 
-            app.Sounds.Play2D("multikill" + Mathf.Min(kills, Tuning.TopTier), Tuning.Volume);
-            if (app.Sounds.Has("voice_" + voice)) { pendingVoice = "voice_" + voice; voiceAt = Time.time + Tuning.VoiceDelay; }
+            var hasVoice = app.Sounds.Has("voice_" + voice);
+            app.Sounds.Play2D("multikill" + Mathf.Min(kills, Tuning.TopTier), hasVoice ? Tuning.VolumeUnderVoice : Tuning.Volume);
+            if (hasVoice) { pendingVoice = "voice_" + voice; voiceAt = Time.time + Tuning.VoiceDelay; }
 
             app.Hud.Callout(title, $"{kills} KILLS", color, tierIndex, top, Tuning.CalloutSeconds);
             app.Hud.Flash(color, Tuning.FlashSeconds);
@@ -112,7 +116,7 @@ namespace TFVR.Client
             }
             if (pendingVoice != null && now >= voiceAt)
             {
-                app.Sounds.Play2D(pendingVoice, Tuning.VoiceVolume);
+                app.Sounds.PlayVoice(pendingVoice, Tuning.VoiceVolume, Tuning.VoicePitch);
                 pendingVoice = null;
             }
         }

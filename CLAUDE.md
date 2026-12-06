@@ -34,10 +34,16 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
   everything, every element in the periphery (messages go in side columns, no centre hit marker in VR), and **each
   side shown to one eye only** (left elements left eye, right elements right eye, via the `TFVR/HudEye` shader in
   `Resources/TFVR/`). Keep new HUD elements out of the centre and let `DrawOnTop()` assign their eye.
-- Multi-kill callouts (2026-12-05, playtest pending): kills within 4.5 s chain into DOUBLE / TRIPLE / QUAD / PENTA
-  KILL / UNSTOPPABLE with a synthesized stinger, HUD callout (VR: right column, below the announcements), visor flash,
-  world text and haptic rhythm (`MultiKill.Tuning`, `Hud.CalloutLook`). Optional voice clips: `Callouts/<name>.wav`
-  next to the exe. The owner wants these to be maximally rewarding ("maximize the dopamine").
+- Multi-kill callouts (2026-12-05, playtest pending): kills within **1 s** of each other (owner's choice) chain into
+  DOUBLE KILL / TRIPLE KILL / RAMPAGE / ANNIHILATION / UNSTOPPABLE, spoken by a deep announcer (WARLORD pack by
+  VoiceBosch, CC-BY-SA 4.0, `Resources/TFVR/Callouts/`) over a synthesized stinger, plus HUD callout (VR: right
+  column, below the announcements), visor flash, world text and haptic rhythm (`MultiKill.Tuning`, `Hud.CalloutLook`).
+  Kills from one blast are grouped and celebrated once (owner liked this). `Callouts/<name>.wav` next to the exe
+  overrides a clip. The owner wants these to be maximally rewarding ("maximize the dopamine").
+- **Third-party assets** (anything not made in code) must be listed with author, source and license in
+  `docs/CREDITS.md`; prefer CC0 / CC-BY, and note share-alike terms. Needed for the Steam release credits.
+- This is **beta development**: the owner may later restart from a clean codebase built from the features proven here,
+  so keep each feature's behaviour, tuning and the owner's decisions written down (here and in docs/).
 - Haptics all go through `Runtime/Core/Haptics.cs` (merged per hand, OpenXR haptic actions, stopped on boot/focus).
 - Internet play (port forwarding, master server) is **parked until Steam's networking tools** are integrated; the code
   stays but don't spend effort on it. LAN and same-PC testing only for now.

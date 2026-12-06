@@ -87,9 +87,9 @@ namespace TFVR.Client
         // ------------------------------------------------------------------ custom sound bites
 
         /// <summary>
-        /// Optional recorded sound bites (e.g. an announcer saying "Double kill!"), registered as "voice_&lt;name&gt;".
-        /// Looked up in Resources/TFVR/Callouts/&lt;name&gt; inside the project, then as &lt;name&gt;.wav / .ogg / .mp3 in a
-        /// "Callouts" folder next to the game's .exe or in the game's save folder, so anyone can drop their own in.
+        /// Recorded sound bites (the announcer saying "Double kill!"), registered as "voice_&lt;name&gt;". The bundled ones
+        /// live in Resources/TFVR/Callouts/&lt;name&gt;; a &lt;name&gt;.wav / .ogg / .mp3 in a "Callouts" folder next to the
+        /// game's .exe (or in the game's save folder) replaces the bundled clip, so anyone can drop their own in.
         /// </summary>
         public System.Collections.IEnumerator LoadCallouts(IEnumerable<string> names)
         {
@@ -98,8 +98,9 @@ namespace TFVR.Client
             if (!string.IsNullOrEmpty(gameDir)) folders.Insert(0, System.IO.Path.Combine(gameDir, "Callouts"));
             foreach (var name in names)
             {
+                // The bundled clip first, so it's ready at once; a file next to the game then replaces it.
                 var res = Resources.Load<AudioClip>("TFVR/Callouts/" + name);
-                if (res != null) { clips["voice_" + name] = res; continue; }
+                if (res != null) clips["voice_" + name] = res;
                 foreach (var folder in folders)
                 {
                     string file = null;
@@ -368,6 +369,26 @@ namespace TFVR.Client
         {
             if (clips.TryGetValue(clip, out var c)) ui.PlayOneShot(c, volume);
         }
+
+        /// <summary>The announcer: one voice at a time (a newer line cuts off the older one), with its own pitch.</summary>
+        public void PlayVoice(string clip, float volume = 1f, float pitch = 1f)
+        {
+            if (!clips.TryGetValue(clip, out var c)) return;
+            if (voice == null)
+            {
+                voice = gameObject.AddComponent<AudioSource>();
+                voice.spatialBlend = 0f;
+                voice.playOnAwake = false;
+                voice.priority = 0; // never dropped when many sounds play
+            }
+            voice.Stop();
+            voice.clip = c;
+            voice.volume = volume;
+            voice.pitch = pitch;
+            voice.Play();
+        }
+
+        private AudioSource voice;
 
         public void UiClick() => Play2D("click", 0.6f);
 
