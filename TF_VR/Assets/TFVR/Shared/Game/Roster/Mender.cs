@@ -1,4 +1,5 @@
-// Mender (medic): heal beam chain and speed match, plus the barrier wall (an uber stand-in) on alt-fire.
+// Mender (medic): heal beam chain and speed match. The stock Heal Beam builds a kritz charge; the Triage Beam
+// auto-targets, doubles your walk speed and carries the barrier shield (Special / off-hand trigger).
 using System.Collections.Generic;
 
 namespace TFVR.Shared.Game
@@ -8,15 +9,9 @@ namespace TFVR.Shared.Game
         private static ClassDef Mender() => new ClassDef
         {
             Id = "mender", Name = "Mender", Color = "#5fb49c",
-            Description = "Heals and overheals teammates with the beam. Alt-fire raises a barrier wall. Regenerates.",
+            Description = "Heals and overheals teammates with the beam, and charges kritz or a barrier shield. Regenerates.",
             Health = 150, Speed = 4.0f, Regen = 3,
             Weapons = { "heal_beam", "syringe_gun", "bonesaw" },
-            // Barrier wall: see ClassDef for what each number means.
-            ShieldArc = 60f, ShieldDistance = 2.5f, ShieldMinDistance = 0.8f, ShieldHeight = 2.4f,
-            ShieldBlastResist = 1f, ShieldBulletResist = 1f, ShieldHealth = 500f,
-            ShieldDrain = 10f,                          // hp/s while up: 500 hp lasts 50 s if nobody shoots it
-            ShieldRegenSlow = 8f, ShieldRegenFast = 30f, // recharge after breaking: about 30 s from empty to full
-            ShieldBreakResist = 0.5f, ShieldBreakResistTime = 3f,
         };
 
         private static IEnumerable<WeaponDef> MenderWeapons() => new[]
@@ -25,16 +20,28 @@ namespace TFVR.Shared.Game
             new WeaponDef
             {
                 Id = "heal_beam", Name = "Heal Beam", Slot = 0, Kind = WeaponKind.Beam, Model = "beam",
-                Description = "Steady heals and big overheal. You're pulled along with your patient.",
+                Description = "Steady heals and big overheal. Healing charges KRITZ: Special (off-hand trigger) gives you and your patient crits.",
                 FireInterval = 0.1f, Automatic = true, Range = 12, ClipSize = 0, MaxReserve = 0, ReloadTime = 0,
                 HealRate = 30, OverhealMax = 1.5f, BeamChain = 1f, BeamMatchSpeed = true,
+                KritzBuildTime = 40f, KritzDuration = 8f, // 40 s of healing fills it; 8 s of crits
             },
             new WeaponDef
             {
                 Id = "triage_beam", Name = "Triage Beam", Slot = 0, Kind = WeaponKind.Beam, Model = "beam",
-                Description = "Heals 50% faster but barely overheals. Keeps a push alive, can't stack buffs.",
+                Description = "Locks on to the most injured teammate, doubles your walk speed while out, and carries a barrier shield (Special / off-hand trigger).",
                 FireInterval = 0.1f, Automatic = true, Range = 12, ClipSize = 0, MaxReserve = 0, ReloadTime = 0,
                 HealRate = 45, OverhealMax = 1.15f, BeamChain = 1f, BeamMatchSpeed = true,
+                BeamAutoTarget = true, ActiveMoveScale = 2f,
+                // The barrier shield: every number is explained in ShieldSpec.cs.
+                Shield = new ShieldSpec
+                {
+                    Arc = 60f, Distance = 3.75f, MinDistance = 0.8f, Height = 3.2f, Lift = 0.2f,
+                    Smoothing = 0.15f, TurnSpeed = 220f,
+                    BlastResist = 1f, BulletResist = 1f,
+                    Energy = 10000f, Drain = 400f, DamageScale = 1f, // open 25 s if untouched
+                    RegenDelay = 1.5f, RegenSlow = 250f, RegenFast = 750f, // empty to full in about 22 s
+                    Cooldown = 6f, BreakResist = 0.5f, BreakResistTime = 3f,
+                },
             },
 
             // ---------------------------------------------------------------- secondary

@@ -64,11 +64,19 @@ namespace TFVR.Server
         /// <summary>Chosen weapon index per slot for <see cref="DesiredClass"/> (-1 = stock). Applied at spawn.</summary>
         public readonly int[] Loadout = { -1, -1, -1 };
 
-        // Barrier wall (ClassDef.ShieldArc): hit points, raised/broken, and the brief resist after it breaks.
-        public float ShieldHp;
+        // Barrier shield (WeaponDef.Shield, from a weapon in the loadout): energy bar, open/closed, the forced
+        // cooldown after it empties, the brief resist after it breaks, and where it points (smoothed).
+        public ShieldSpec ShieldSpec;      // null = no shield this life
+        public int ShieldWeapon = -1;      // weapon index that gives it
+        public float ShieldHp;             // energy
         public bool ShieldUp, ShieldBroken;
-        public float ShieldResistUntil = -1;
-        public bool AltWasDown; // for alt-fire press detection
+        public float ShieldCooldownUntil = -1, ShieldRegenAt = -1, ShieldResistUntil = -1;
+        public ShieldAim ShieldAim;
+        public bool SpecialWasDown;        // for Special-button press detection
+
+        // Kritz (WeaponDef.KritzBuildTime): charge 0..1 built by healing, and guaranteed crits until CritBoostUntil.
+        public float KritzCharge;
+        public float CritBoostUntil = -1;
         public bool Alive;
         public float Health;
         public int MaxHealth = 100;
@@ -136,14 +144,25 @@ namespace TFVR.Server
             position = Pose.Position + (leftIsOff ? Pose.LeftPos : Pose.RightPos);
             forward = (leftIsOff ? Pose.LeftRot : Pose.RightRot).Forward;
         }
-        /// <summary>This player's barrier wall right now (false if it isn't raised or their class has none).</summary>
-        public bool Shield(ClassDef cls, out ShieldWall wall)
+        /// <summary>This player's barrier shield right now (false if it isn't open or they have none).</summary>
+        public bool Shield(out ShieldWall wall)
         {
             wall = default;
-            if (!ShieldUp || !Alive) return false;
-            OffHand(out _, out var fwd);
-            return ShieldWall.For(cls, Pose.Position, HeadWorld, fwd, out wall);
+            if (!ShieldUp || !Alive || ShieldSpec == null) return false;
+            if (!ShieldAim.Valid) StepShieldAim(0f);
+            wall = ShieldWall.For(ShieldSpec, Pose.Position, HeadWorld, ShieldAim);
+            return true;
         }
+
+        /// <summary>Moves the shield toward the off hand (smoothed like a turret). Called every tick while open.</summary>
+        public void StepShieldAim(float dt)
+        {
+            if (ShieldSpec == null) return;
+            OffHand(out _, out var fwd);
+            ShieldAim.Step(ShieldSpec, fwd, ShieldWall.Lean(Pose.Position, HeadWorld), dt);
+        }
+
+        public bool CritBoosted(float now) => Alive && now < CritBoostUntil;
 
         public WeaponState Active => ActiveSlot < Weapons.Length ? Weapons[ActiveSlot] : null;
 

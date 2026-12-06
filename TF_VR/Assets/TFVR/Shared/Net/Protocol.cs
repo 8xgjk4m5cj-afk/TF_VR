@@ -16,8 +16,8 @@ namespace TFVR.Shared.Net
 {
     public static class Protocol
     {
-        public const ushort Version = 3; // 3: loadouts (spawn weapons, snapshot weapon), barrier wall state
-        public const string GameVersion = "0.3.0";
+        public const ushort Version = 4; // 3: loadouts, barrier wall state. 4: crits, kritz, weapon shields, Special button
+        public const string GameVersion = "0.4.0";
         /// <summary>Loadout byte meaning "the class's stock weapon".</summary>
         public const byte StockWeapon = 255;
         public const int DefaultPort = 27015;
@@ -137,10 +137,10 @@ namespace TFVR.Shared.Net
     public enum MessageKind : byte { Console = 0, Center = 1, Hint = 2 }
 
     [Flags]
-    public enum DamageFlags : byte { None = 0, Headshot = 1, Self = 2, Splash = 4, Melee = 8, Environment = 16, Heal = 32 }
+    public enum DamageFlags : byte { None = 0, Headshot = 1, Self = 2, Splash = 4, Melee = 8, Environment = 16, Heal = 32, Crit = 64 }
 
     [Flags]
-    public enum StateButtons : byte { None = 0, Fire = 1, AltFire = 2, Grounded = 4, Crouch = 8, LeftHanded = 16, ManualReload = 32 }
+    public enum StateButtons : byte { None = 0, Fire = 1, AltFire = 2, Grounded = 4, Crouch = 8, LeftHanded = 16, ManualReload = 32, Special = 64 }
 
     /// <summary>Full tracked pose of a player: feet position, velocity, head and both hands plus the weapon aim ray.</summary>
     public struct PlayerPose
@@ -454,12 +454,13 @@ namespace TFVR.Shared.Net
     public sealed class FireFxMsg
     {
         public byte ShooterId, WeaponIndex;
+        public bool Crit;
         public Vec3 Origin;
         public List<Vec3> Ends = new List<Vec3>();
 
         public void Write(NetWriter w)
         {
-            w.WriteByte(ShooterId); w.WriteByte(WeaponIndex); w.WriteVec3(Origin);
+            w.WriteByte(ShooterId); w.WriteByte(WeaponIndex); w.WriteBool(Crit); w.WriteVec3(Origin);
             var n = Math.Min(Ends.Count, 32);
             w.WriteByte((byte)n);
             for (var i = 0; i < n; i++) w.WriteVec3(Ends[i]);
@@ -467,7 +468,7 @@ namespace TFVR.Shared.Net
 
         public static FireFxMsg Read(NetReader r)
         {
-            var m = new FireFxMsg { ShooterId = r.ReadByte(), WeaponIndex = r.ReadByte(), Origin = r.ReadVec3() };
+            var m = new FireFxMsg { ShooterId = r.ReadByte(), WeaponIndex = r.ReadByte(), Crit = r.ReadBool(), Origin = r.ReadVec3() };
             var n = r.ReadByte();
             for (var i = 0; i < n; i++) m.Ends.Add(r.ReadVec3());
             return m;
@@ -479,9 +480,10 @@ namespace TFVR.Shared.Net
         public Vec3 Position;
         public float Radius;
         public byte WeaponIndex, OwnerId;
+        public bool Crit;
 
-        public void Write(NetWriter w) { w.WriteVec3(Position); w.WriteFloat(Radius); w.WriteByte(WeaponIndex); w.WriteByte(OwnerId); }
-        public static ExplosionMsg Read(NetReader r) => new ExplosionMsg { Position = r.ReadVec3(), Radius = r.ReadFloat(), WeaponIndex = r.ReadByte(), OwnerId = r.ReadByte() };
+        public void Write(NetWriter w) { w.WriteVec3(Position); w.WriteFloat(Radius); w.WriteByte(WeaponIndex); w.WriteByte(OwnerId); w.WriteBool(Crit); }
+        public static ExplosionMsg Read(NetReader r) => new ExplosionMsg { Position = r.ReadVec3(), Radius = r.ReadFloat(), WeaponIndex = r.ReadByte(), OwnerId = r.ReadByte(), Crit = r.ReadBool() };
     }
 
     public sealed class ChatMsg
@@ -672,7 +674,9 @@ namespace TFVR.Shared.Net
         public byte ClassId;
         public byte ActiveSlot;
         public byte WeaponIndex = Protocol.StockWeapon; // the weapon in their hand (loadouts differ per player)
-        public bool ShieldUp;                           // barrier wall raised
+        public bool ShieldUp;                           // barrier shield open
+        public byte ShieldWeapon = Protocol.StockWeapon; // the weapon giving that shield (sent only while open)
+        public bool CritBoosted;                        // kritz: glowing, every shot crits
         public short Health;
         public byte BeamTargetId;
         public PlayerPose Pose;
@@ -683,6 +687,7 @@ namespace TFVR.Shared.Net
         public ushort Id;
         public byte WeaponIndex;
         public Team Team;
+        public bool Crit;     // glowing crit projectile (sent in the top bit of the team byte)
         public Vec3 Position;
         public Vec3 Velocity;
     }
@@ -767,9 +772,12 @@ namespace TFVR.Shared.Net
         public byte ReloadingMask;
         public uint LastStateSeq;
         public byte BeamTargetId;
-        /// <summary>Barrier wall: hit points as a fraction of full (0..1), and its state.</summary>
+        /// <summary>Barrier shield: energy as a fraction of full (0..1), and its state (Broken = forced cooldown).</summary>
         public float ShieldFraction;
         public bool ShieldUp, ShieldBroken, ShieldResist;
+        /// <summary>Kritz: charge (0..1) and whether crits are active right now.</summary>
+        public float KritzCharge;
+        public bool CritBoosted;
 
         public void Write(NetWriter w)
         {
@@ -777,7 +785,8 @@ namespace TFVR.Shared.Net
             for (var i = 0; i < 3; i++) { w.WriteShort(Clip[i]); w.WriteShort(Reserve[i]); }
             w.WriteByte(ReloadingMask); w.WriteUInt(LastStateSeq); w.WriteByte(BeamTargetId);
             w.WriteByte((byte)MathUtil.Clamp((int)Math.Round(ShieldFraction * 255f), 0, 255));
-            w.WriteByte((byte)((ShieldUp ? 1 : 0) | (ShieldBroken ? 2 : 0) | (ShieldResist ? 4 : 0)));
+            w.WriteByte((byte)((ShieldUp ? 1 : 0) | (ShieldBroken ? 2 : 0) | (ShieldResist ? 4 : 0) | (CritBoosted ? 8 : 0)));
+            w.WriteByte((byte)MathUtil.Clamp((int)Math.Round(KritzCharge * 255f), 0, 255));
         }
 
         public static LocalStateBlock Read(NetReader r)
@@ -787,7 +796,8 @@ namespace TFVR.Shared.Net
             l.ReloadingMask = r.ReadByte(); l.LastStateSeq = r.ReadUInt(); l.BeamTargetId = r.ReadByte();
             l.ShieldFraction = r.ReadByte() / 255f;
             var s = r.ReadByte();
-            l.ShieldUp = (s & 1) != 0; l.ShieldBroken = (s & 2) != 0; l.ShieldResist = (s & 4) != 0;
+            l.ShieldUp = (s & 1) != 0; l.ShieldBroken = (s & 2) != 0; l.ShieldResist = (s & 4) != 0; l.CritBoosted = (s & 8) != 0;
+            l.KritzCharge = r.ReadByte() / 255f;
             return l;
         }
     }
@@ -806,7 +816,7 @@ namespace TFVR.Shared.Net
         public List<SnapshotPlayer> Players = new List<SnapshotPlayer>();
         public List<SnapshotProjectile> Projectiles = new List<SnapshotProjectile>();
 
-        public const int PlayerBytes = 1 + 1 + 1 + 1 + 1 + 2 + 1 + 12 + 6 + 3 * (6 + 4);
+        public const int PlayerBytes = 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 12 + 6 + 3 * (6 + 4);
         public const int ProjectileBytes = 2 + 1 + 1 + 12 + 6;
 
         public static void WritePlayer(NetWriter w, SnapshotPlayer p)
@@ -818,7 +828,9 @@ namespace TFVR.Shared.Net
             if (p.Firing) flags |= 16;
             if (p.Grounded) flags |= 32;
             if (p.ShieldUp) flags |= 64;
+            if (p.CritBoosted) flags |= 128;
             w.WriteByte(flags); w.WriteByte(p.ClassId); w.WriteByte(p.ActiveSlot); w.WriteByte(p.WeaponIndex); w.WriteShort(p.Health); w.WriteByte(p.BeamTargetId);
+            if (p.ShieldUp) w.WriteByte(p.ShieldWeapon);
             p.Pose.WriteRemote(w);
         }
 
@@ -827,21 +839,26 @@ namespace TFVR.Shared.Net
             var p = new SnapshotPlayer { Id = r.ReadByte() };
             var flags = r.ReadByte();
             p.Alive = (flags & 1) != 0; p.Team = (Team)((flags >> 1) & 3); p.HasFlag = (flags & 8) != 0;
-            p.Firing = (flags & 16) != 0; p.Grounded = (flags & 32) != 0; p.ShieldUp = (flags & 64) != 0;
+            p.Firing = (flags & 16) != 0; p.Grounded = (flags & 32) != 0; p.ShieldUp = (flags & 64) != 0; p.CritBoosted = (flags & 128) != 0;
             p.ClassId = r.ReadByte(); p.ActiveSlot = r.ReadByte(); p.WeaponIndex = r.ReadByte(); p.Health = r.ReadShort(); p.BeamTargetId = r.ReadByte();
+            if (p.ShieldUp) p.ShieldWeapon = r.ReadByte();
             p.Pose = PlayerPose.ReadRemote(r);
             return p;
         }
 
         public static void WriteProjectile(NetWriter w, SnapshotProjectile p)
         {
-            w.WriteUShort(p.Id); w.WriteByte(p.WeaponIndex); w.WriteByte((byte)p.Team); w.WriteVec3(p.Position); w.WriteVec3Cm(p.Velocity);
+            w.WriteUShort(p.Id); w.WriteByte(p.WeaponIndex); w.WriteByte((byte)((byte)p.Team | (p.Crit ? 0x80 : 0))); w.WriteVec3(p.Position); w.WriteVec3Cm(p.Velocity);
         }
 
-        public static SnapshotProjectile ReadProjectile(NetReader r) => new SnapshotProjectile
+        public static SnapshotProjectile ReadProjectile(NetReader r)
         {
-            Id = r.ReadUShort(), WeaponIndex = r.ReadByte(), Team = (Team)r.ReadByte(), Position = r.ReadVec3(), Velocity = r.ReadVec3Cm(),
-        };
+            var p = new SnapshotProjectile { Id = r.ReadUShort(), WeaponIndex = r.ReadByte() };
+            var team = r.ReadByte();
+            p.Team = (Team)(team & 0x7f); p.Crit = (team & 0x80) != 0;
+            p.Position = r.ReadVec3(); p.Velocity = r.ReadVec3Cm();
+            return p;
+        }
 
         /// <summary>Writes the snapshot body (no message type byte) for the given part range.</summary>
         public void WriteHeaderAndState(NetWriter w, byte part, byte partCount)

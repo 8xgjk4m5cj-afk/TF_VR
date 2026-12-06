@@ -21,13 +21,19 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
 - Weapons should feel clean, open and responsive; the owner likes the current feel and the menu look.
 - Air control: blast jumps (and every Runner jump, `ClassDef.AirSteerOnly`) only turn momentum, never add it;
   back-stick brakes gently then harder, full stop in 1.5 s (`PlayerMotor.Tuning`).
-  **Playtest pending (2026-12-05):** commit 8fe8bb2 added `ClassDef.Accel` (ground, all 40 -> 80, Runner 120) and
-  `ClassDef.AirAccel` (Runner 40: ordinary jumps accelerate up to run speed; blast jumps stay steer-only). If the owner
-  rejects it, `git revert 8fe8bb2`; if he keeps parts, tune the numbers in GameDefs.cs instead.
+  **The stick overrides momentum completely** (owner, 2026-12-05): `ClassDef.Accel` defaults to
+  `ClassDef.InstantAccel` (ground speed = stick, no acceleration curve), and the Runner's `AirAccel` is instant too
+  (ordinary jumps: a pushed stick sets air speed, up to run speed; blast jumps stay steer-only). Lower numbers bring
+  back gradual acceleration.
 
 - In-game HUD (2026-12-05): **Helmet** look is the default (pale-cyan clusters angled toward the eye, `Hud.HelmetTuning`);
-  the original look stays as **Classic** (Settings → "Helmet HUD" off). In VR the HUD draws over everything (shield,
-  walls). Playtest pending: if the owner rejects the helmet look, default `AppSettings.HelmetHud` to false.
+  the original look stays as **Classic** (Settings → "Helmet HUD" off). Playtest pending: if the owner rejects the
+  helmet look, default `AppSettings.HelmetHud` to false.
+- VR HUD rules (owner, 2026-12-05): it must feel **etched into the eyes, at infinite distance**, never like an object
+  in front of you, and **nothing in the middle of the view**. So (`Hud.VrTuning`): head-locked 20 m away, drawn over
+  everything, every element in the periphery (messages go in side columns, no centre hit marker in VR), and **each
+  side shown to one eye only** (left elements left eye, right elements right eye, via the `TFVR/HudEye` shader in
+  `Resources/TFVR/`). Keep new HUD elements out of the centre and let `DrawOnTop()` assign their eye.
 - Internet play (port forwarding, master server) is **parked until Steam's networking tools** are integrated; the code
   stays but don't spend effort on it. LAN and same-PC testing only for now.
 
@@ -35,18 +41,26 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
 Internal names: Runner = scout, Rocketeer = soldier, Bulwark = heavy, Mender = medic, Bomber = demo,
 Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to design his buildings.
 - Heavy: meat shield (1.5x body) that forces enemies out of his path. No shield any more (it moved to the Mender).
-- Mender barrier (2026-12-05, playtest pending), his stand-in for an uber charge: a flat translucent wall, 60 degrees
-  wide, steered by the off hand around his body (`Shared/Game/ShieldWall.cs`, same geometry on client and server).
-  Pointing the hand level puts it 2.5 m out; pointing up or down pulls it in to 0.8 m. Alt-fire raises it, and
-  **once up it stays up until it breaks** (the owner wants it used until broken, not toggled; it also wears down
-  slowly, `ShieldDrain`). It has its own HP instead of a timer; when it breaks the Mender alone gets brief damage
-  resistance to retreat, then it recharges (slow when empty, faster as it fills) and can be raised again when full. Server logic: `UpdateShield`/`DamageShield` in `ServerCore/GameServer.Combat.cs`;
-  numbers are the `Shield*` fields in `Roster/Mender.cs`.
+- Mender (2026-12-05, playtest pending). The **Special** button (default: off-hand / left trigger) does the medi
+  gun's special:
+  - **Heal Beam** (stock) builds **kritz**: 40 s of healing, then Special gives the Mender and the patient 8 s of
+    guaranteed crits.
+  - **Triage Beam** auto-targets the most injured teammate in range, doubles walk speed while out, and carries the
+    **barrier shield** (`WeaponDef.Shield`, a `ShieldSpec`): a curved 60-degree wall around the body steered by the
+    off hand (0.8 m when pointing up/down, 3.75 m level, 3.2 m tall, raised 0.2 m), trailing the hand with
+    turret-like smoothing (`ShieldAim`, same on client and server). Open/close freely; a 10,000 energy bar drains
+    while open and from every hit it stops; hitting zero forces a cooldown and gives a brief retreat resist.
+    Shape: `Shared/Game/ShieldWall.cs`; numbers: the `Shield = new ShieldSpec {...}` block in `Roster/Mender.cs`;
+    server: `UpdateShield`/`DamageShield`/`UpdateKritz` in `ServerCore/GameServer.Combat.cs`.
+- Crits (2026-12-05): x3 damage, no distance falloff (`GameConstants.CritMultiplier`). Random chance per weapon
+  (`WeaponDef.CritChance`, default 2% guns / 15% melee), cvar `tf_weapon_criticals 0` turns random crits off; kritz
+  crits always work. They must look and sound **flashy** (`Effects.CritLook`).
 - Demo: lays walls of damage behind the heavy, or lands high-damage direct hits.
 - Scout: flanks, dodges, surgically removes enemies.
 - Soldier: "goes apeshit". Free rocket jumps: no self-damage unless the blast also hits an enemy.
 - Sniper: CoD-style quickscoping / pure gunplay, not designed yet.
-- Medic: the owner isn't sure he's fun. They rejected a big shield because it isolates him. He has the beam chain and speed match.
+- Medic: the owner isn't sure the class is fun yet. A big bubble shield was rejected because it isolates him; the
+  barrier wall (above) and kritz are the current answer. He also has the beam chain and speed match.
 Open questions: demo health vs soldier, medic rework, sniper rework, engineer. Ask before building these.
 
 ## Working agreements

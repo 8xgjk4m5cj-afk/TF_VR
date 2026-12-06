@@ -9,7 +9,7 @@ namespace TFVR.Shared.Game
         {
             Id = "runner", Name = "Runner", Color = "#e8c547",
             Description = "Fastest class. Double jump. Close-range scattergun bursts.",
-            Health = 125, Speed = 9.0f, Accel = 120f, AirAccel = 40f,
+            Health = 125, Speed = 9.0f, Accel = ClassDef.InstantAccel, AirAccel = ClassDef.InstantAccel,
             Jumps = 2, JumpHeight = 2.2f, AirJumpHeight = 4.4f, AirSteerOnly = true,
             Weapons = { "scattergun", "pistol", "bat" },
         };
@@ -22,6 +22,7 @@ namespace TFVR.Shared.Game
                 Id = "scattergun", Name = "Scattergun", Slot = 0, Kind = WeaponKind.Hitscan, Model = "scattergun",
                 Description = "Six quick shells. Devastating up close.",
                 Damage = 6, Pellets = 10, Spread = 3f, FireInterval = 0.15f, Range = 0, FalloffStart = 10, FalloffEnd = 40, FalloffMin = 0.4f,
+                Crosshair = true, CrosshairStyle = "ring", // open circle showing the pellet spread
                 ClipSize = 6, MaxReserve = 32, ReloadTime = 1.4f, ReloadStyle = "single", InsertInterval = 0.3f,
             },
             new WeaponDef
@@ -29,6 +30,7 @@ namespace TFVR.Shared.Game
                 Id = "twin_burst", Name = "Twin Burst", Slot = 0, Kind = WeaponKind.Hitscan, Model = "scattergun",
                 Description = "Two huge blasts, then a fast full reload. Ambush, then run.",
                 Damage = 6, Pellets = 14, Spread = 4f, FireInterval = 0.3f, Range = 0, FalloffStart = 8, FalloffEnd = 30, FalloffMin = 0.35f,
+                Crosshair = true, CrosshairStyle = "ring",
                 ClipSize = 2, MaxReserve = 32, ReloadTime = 1.2f, ReloadStyle = "magazine",
             },
 

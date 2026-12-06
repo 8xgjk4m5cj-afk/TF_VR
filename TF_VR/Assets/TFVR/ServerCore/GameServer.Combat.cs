@@ -21,6 +21,7 @@ namespace TFVR.Server
         public Vec3 Velocity;
         public float SpawnTime;
         public bool Bounced;
+        public bool Crit;         // x CritMultiplier damage (never on its owner), glowing in flight
         public bool Stuck;        // sticky bomb attached to a surface
         public bool Dead;
         public bool Armed(float now) => Def.Sticky && now - SpawnTime >= Def.ArmTime;
@@ -68,7 +69,13 @@ namespace TFVR.Server
                     p.Health = Math.Min(p.MaxHealth, p.Health + cls.Regen * dt);
                 if (p.Health > p.MaxHealth)
                     p.Health = Math.Max(p.MaxHealth, p.Health - p.MaxHealth * 0.5f / 15f * dt);
-                if (cls != null && cls.ShieldArc > 0) UpdateShield(p, cls, dt);
+                // Special button (off-hand trigger): the shield of a shield weapon, or a kritz beam's charge.
+                var special = (p.Buttons & StateButtons.Special) != 0;
+                var specialPressed = special && !p.SpecialWasDown;
+                p.SpecialWasDown = special;
+                if (p.ShieldSpec != null) UpdateShield(p, specialPressed, dt);
+                var kritzBeam = KritzBeam(p);
+                if (kritzBeam != null) UpdateKritz(p, kritzBeam, specialPressed);
 
                 for (var i = 0; i < p.Weapons.Length; i++)
                 {
@@ -104,52 +111,95 @@ namespace TFVR.Server
             }
         }
 
-        // ------------------------------------------------------------------ barrier wall (ClassDef.ShieldArc)
+        // ------------------------------------------------------------------ barrier shield (WeaponDef.Shield)
 
-        /// <summary>Alt-fire raises the wall when it is fully charged. Once up it stays up until it breaks (enemy fire,
-        /// or its slow ShieldDrain), so it is a commitment like an uber, not something to flick on and off.
-        /// Broken, it recharges slowly when empty and faster as it fills, and can be raised again only when full.</summary>
-        private void UpdateShield(ServerPlayer p, ClassDef cls, float dt)
+        /// <summary>
+        /// The Special button (off-hand trigger) opens and closes the shield whenever it isn't in cooldown. Open, it
+        /// drains by itself (and from every hit it stops, see <see cref="DamageShield"/>); closed, it refills after
+        /// RegenDelay, slowly when low and faster when high. Hitting zero closes it, forces Cooldown seconds before it
+        /// can refill or open again, and gives the owner alone BreakResist for a moment to retreat.
+        /// </summary>
+        private void UpdateShield(ServerPlayer p, bool specialPressed, float dt)
         {
-            var alt = (p.Buttons & StateButtons.AltFire) != 0;
-            if (alt && !p.AltWasDown)
+            var s = p.ShieldSpec;
+            if (specialPressed)
             {
-                if (p.ShieldUp) SendMessage(p, MessageKind.Hint, "Barrier holds until it breaks", 1.5f);
-                else if (!p.ShieldBroken && p.ShieldHp > 0) p.ShieldUp = true;
-                else SendMessage(p, MessageKind.Hint, "Barrier is recharging", 1.5f);
+                if (p.ShieldUp) { p.ShieldUp = false; p.ShieldRegenAt = Now + s.RegenDelay; }
+                else if (p.ShieldBroken) SendMessage(p, MessageKind.Hint, "Shield cooling down", 1.2f);
+                else if (p.ShieldHp > 0) { p.ShieldUp = true; p.ShieldAim.Valid = false; }
             }
-            p.AltWasDown = alt;
-
-            if (p.ShieldUp)
-            {
-                if (cls.ShieldDrain > 0) DamageShield(p, cls.ShieldDrain * dt);
-                return; // no refill while raised
-            }
-            var max = cls.ShieldHealth;
-            var rate = MathUtil.Lerp(cls.ShieldRegenSlow, cls.ShieldRegenFast, MathUtil.Clamp01(p.ShieldHp / max));
-            p.ShieldHp = Math.Min(max, p.ShieldHp + rate * dt);
-            if (p.ShieldBroken && p.ShieldHp >= max)
+            if (p.ShieldBroken && Now >= p.ShieldCooldownUntil)
             {
                 p.ShieldBroken = false;
-                SendMessage(p, MessageKind.Hint, "Barrier ready", 1.5f);
+                SendMessage(p, MessageKind.Hint, "Shield recharging", 1.2f);
             }
+            if (p.ShieldUp)
+            {
+                p.StepShieldAim(dt);
+                if (s.Drain > 0) DamageShield(p, s.Drain * dt / Math.Max(0.0001f, s.DamageScale));
+                return;
+            }
+            if (p.ShieldBroken || Now < p.ShieldRegenAt) return;
+            var rate = MathUtil.Lerp(s.RegenSlow, s.RegenFast, MathUtil.Clamp01(p.ShieldHp / s.Energy));
+            p.ShieldHp = Math.Min(s.Energy, p.ShieldHp + rate * dt);
         }
 
-        /// <summary>Damage soaked up by a raised wall. At 0 it breaks: down, locked until fully refilled, and its owner
-        /// alone gets a short damage resist to retreat.</summary>
+        /// <summary>Damage stopped by an open shield comes off its energy (x DamageScale). At zero it breaks: closed,
+        /// forced cooldown, and its owner alone gets a short damage resist to retreat.</summary>
         private void DamageShield(ServerPlayer owner, float amount)
         {
-            if (owner == null || !owner.ShieldUp || amount <= 0) return;
-            owner.ShieldHp -= amount;
+            var s = owner?.ShieldSpec;
+            if (s == null || !owner.ShieldUp || amount <= 0) return;
+            owner.ShieldHp -= amount * s.DamageScale;
             if (owner.ShieldHp > 0) return;
-            var cls = Defs.Class(owner.ClassIndex);
             owner.ShieldHp = 0;
             owner.ShieldUp = false;
             owner.ShieldBroken = true;
-            owner.ShieldResistUntil = Now + (cls?.ShieldBreakResistTime ?? 0f);
-            SendMessage(owner, MessageKind.Center, "BARRIER BROKEN - fall back!", 2f);
+            owner.ShieldCooldownUntil = Now + s.Cooldown;
+            owner.ShieldResistUntil = Now + s.BreakResistTime;
+            SendMessage(owner, MessageKind.Center, "SHIELD DOWN - fall back!", 2f);
         }
 
+        // ------------------------------------------------------------------ kritz (WeaponDef.KritzBuildTime)
+
+        /// <summary>Special with a full charge: crits for you and your patient for KritzDuration seconds.</summary>
+        private void UpdateKritz(ServerPlayer p, WeaponDef beam, bool specialPressed)
+        {
+            if (!specialPressed) return;
+            if (Now < p.CritBoostUntil) return;
+            if (p.KritzCharge < 1f) { SendMessage(p, MessageKind.Hint, $"Kritz {(int)(p.KritzCharge * 100)}%", 1f); return; }
+            p.KritzCharge = 0f;
+            p.CritBoostUntil = Now + beam.KritzDuration;
+            SendMessage(p, MessageKind.Center, "KRITZ!", 1.5f);
+            if (p.HealTarget != null && p.HealTarget.Alive) SendMessage(p.HealTarget, MessageKind.Center, "KRITZ! Every shot crits", 1.5f);
+        }
+
+        /// <summary>The beam in this player's loadout that builds kritz (null = none).</summary>
+        private static WeaponDef KritzBeam(ServerPlayer p)
+        {
+            foreach (var w in p.Weapons) if (w.Def != null && w.Def.KritzBuildTime > 0) return w.Def;
+            return null;
+        }
+
+        /// <summary>Crit boosted right now: your own kritz, or a teammate's kritz beam on you.</summary>
+        private bool IsCritBoosted(ServerPlayer p)
+        {
+            if (!p.Alive) return false;
+            if (Now < p.CritBoostUntil) return true;
+            foreach (var m in Players)
+                if (m != p && m.Alive && m.HealTarget == p && Now < m.CritBoostUntil) return true;
+            return false;
+        }
+
+        /// <summary>Is this shot a critical hit? Crit boosted always; otherwise the weapon's random chance (when the
+        /// server allows random crits).</summary>
+        private bool RollCrit(ServerPlayer p, WeaponDef def, ref FastRandom rng)
+        {
+            if (IsCritBoosted(p)) return true;
+            if (!MpRandomCrits.Bool) return false;
+            var chance = def.RandomCritChance;
+            return chance > 0 && rng.NextFloat() < chance;
+        }
         /// <summary>The nearest raised enemy wall (an enemy of <paramref name="shooter"/>) a ray hits before
         /// <paramref name="maxDist"/>.</summary>
         private ServerPlayer NearestEnemyWall(ServerPlayer shooter, Vec3 origin, Vec3 dir, float maxDist, float pad, out float t)
@@ -160,7 +210,7 @@ namespace TFVR.Server
             {
                 if (!o.Alive || !o.InGame || !o.ShieldUp || o == shooter) continue;
                 if (shooter != null && o.Team == shooter.Team) continue;
-                if (o.Shield(Defs.Class(o.ClassIndex), out var wall) && wall.Ray(origin, dir, pad, out var tw) && tw < t) { best = o; t = tw; }
+                if (o.Shield(out var wall) && wall.Ray(origin, dir, pad, out var tw) && tw < t) { best = o; t = tw; }
             }
             return best;
         }
@@ -293,6 +343,7 @@ namespace TFVR.Server
         private void FireHitscan(ServerPlayer p, WeaponState ws, WeaponDef def, Vec3 origin, Vec3 dir, float renderTime, float charge)
         {
             var rng = new FastRandom((uint)(TickCount * 2654435761u) ^ ((uint)p.Id << 16) ^ (uint)ws.Clip);
+            var crit = RollCrit(p, def, ref rng);
             var ends = new List<Vec3>(def.Pellets);
             var totals = new Dictionary<ServerPlayer, (float dmg, bool head, Vec3 point)>();
             for (var i = 0; i < def.Pellets; i++)
@@ -307,34 +358,41 @@ namespace TFVR.Server
                 var passed = 1f;
                 if (wallOwner != null)
                 {
-                    var resist = Defs.Class(wallOwner.ClassIndex)?.ShieldBulletResist ?? 1f;
-                    DamageShield(wallOwner, def.Damage * def.FalloffMultiplier(tWall) * chargeScale * resist);
+                    var resist = wallOwner.ShieldSpec?.BulletResist ?? 1f;
+                    DamageShield(wallOwner, def.Damage * (crit ? GameConstants.CritMultiplier : def.FalloffMultiplier(tWall)) * chargeScale * resist);
                     passed = 1f - resist;
                     if (passed <= 0.001f) { ends.Add(origin + pd * tWall); continue; }
                 }
                 var end = origin + pd * (hit.Player != null ? hit.Distance : maxDist);
                 ends.Add(end);
                 if (hit.Player == null) continue;
-                var dmg = def.Damage * def.FalloffMultiplier(hit.Distance) * chargeScale * passed;
-                if (hit.Head && def.HeadshotMultiplier > 1) dmg *= def.HeadshotMultiplier;
+                // Crits: x CritMultiplier and no distance falloff (a crit headshot is still just a crit).
+                var dmg = def.Damage * chargeScale * passed;
+                if (crit) dmg *= GameConstants.CritMultiplier;
+                else
+                {
+                    dmg *= def.FalloffMultiplier(hit.Distance);
+                    if (hit.Head && def.HeadshotMultiplier > 1) dmg *= def.HeadshotMultiplier;
+                }
                 totals.TryGetValue(hit.Player, out var acc);
                 totals[hit.Player] = (acc.dmg + dmg, acc.head || hit.Head, end);
             }
             foreach (var kv in totals)
             {
                 var flags = kv.Value.head && def.HeadshotMultiplier > 1 ? DamageFlags.Headshot : DamageFlags.None;
+                if (crit) flags |= DamageFlags.Crit;
                 Damage(kv.Key, p, kv.Value.dmg, ws.WeaponIndex, flags, kv.Value.point);
             }
-            SendFireFx(p, ws.WeaponIndex, origin, ends);
+            SendFireFx(p, ws.WeaponIndex, origin, ends, crit);
         }
 
-        private void SendFireFx(ServerPlayer shooter, int weaponIndex, Vec3 origin, List<Vec3> ends)
+        private void SendFireFx(ServerPlayer shooter, int weaponIndex, Vec3 origin, List<Vec3> ends, bool crit = false)
         {
             var w = Protocol.BeginFrame((byte)S2C.FireFx, 32 + ends.Count * 12);
-            new FireFxMsg { ShooterId = shooter.Id, WeaponIndex = (byte)Math.Max(0, weaponIndex), Origin = origin, Ends = ends }.Write(w);
+            new FireFxMsg { ShooterId = shooter.Id, WeaponIndex = (byte)Math.Max(0, weaponIndex), Crit = crit, Origin = origin, Ends = ends }.Write(w);
             var frame = Protocol.EndFrame(w);
-            // The shooter already predicted the effect locally.
-            BroadcastFrame(frame, o => o != shooter && o.InGame);
+            // The shooter already predicted the normal effect locally; crits are decided here, so they get those too.
+            BroadcastFrame(frame, o => (o != shooter || crit) && o.InGame);
         }
 
         // ------------------------------------------------------------------ projectiles
@@ -349,13 +407,15 @@ namespace TFVR.Server
                 projectiles.RemoveAll(x => x.Dead);
             }
             if (projectiles.Count >= 256) projectiles.RemoveAt(0);
+            var rng = new FastRandom((uint)(TickCount * 2654435761u) ^ ((uint)p.Id << 16) ^ (uint)ws.Clip ^ 0x5bd1e995u);
+            var crit = RollCrit(p, def, ref rng);
             projectiles.Add(new Projectile
             {
                 Id = nextProjectileId++, Owner = p, Team = p.Team, WeaponIndex = ws.WeaponIndex, Def = def,
-                Position = origin, Velocity = dir * def.ProjectileSpeed, SpawnTime = Now,
+                Position = origin, Velocity = dir * def.ProjectileSpeed, SpawnTime = Now, Crit = crit,
             });
             if (nextProjectileId == 0) nextProjectileId = 1;
-            SendFireFx(p, ws.WeaponIndex, origin, new List<Vec3>());
+            SendFireFx(p, ws.WeaponIndex, origin, new List<Vec3>(), crit);
         }
 
         public void KillProjectiles() => projectiles.Clear();
@@ -396,7 +456,7 @@ namespace TFVR.Server
                 if (o == pr.Owner) continue;
                 if (o.Team == pr.Team && !MpFriendlyFire.Bool) continue;
                 // Enemy barrier walls stop rockets, grenades and stickies that fly into their outer face.
-                if (o.Shield(Defs.Class(o.ClassIndex), out var wall) && wall.Ray(pr.Position, dir, def.ProjectileRadius, out var ts) && ts <= directT)
+                if (o.Shield(out var wall) && wall.Ray(pr.Position, dir, def.ProjectileRadius, out var ts) && ts <= directT)
                 {
                     direct = null; directT = ts; shieldT = ts; shieldOwner = o;
                 }
@@ -411,7 +471,7 @@ namespace TFVR.Server
             if (shieldT >= 0)
             {
                 // Hit a wall: it soaks up the projectile's damage, which blows up right there (splash weapons) or just stops.
-                DamageShield(shieldOwner, def.Damage);
+                DamageShield(shieldOwner, def.Damage * (pr.Crit ? GameConstants.CritMultiplier : 1f));
                 var at = pr.Position + dir * shieldT;
                 if (def.SplashRadius > 0) Explode(pr, at, null);
                 else pr.Dead = true;
@@ -424,7 +484,7 @@ namespace TFVR.Server
                 if (def.SplashRadius > 0) Explode(pr, at, direct);
                 else
                 {
-                    Damage(direct, pr.Owner, def.Damage, pr.WeaponIndex, DamageFlags.None, at);
+                    Damage(direct, pr.Owner, def.Damage * (pr.Crit ? GameConstants.CritMultiplier : 1f), pr.WeaponIndex, pr.Crit ? DamageFlags.Crit : DamageFlags.None, at);
                     pr.Dead = true;
                 }
                 return;
@@ -464,7 +524,7 @@ namespace TFVR.Server
             pr.Dead = true;
             var def = pr.Def;
             var w = Protocol.BeginFrame((byte)S2C.Explosion);
-            new ExplosionMsg { Position = at, Radius = def.SplashRadius, WeaponIndex = (byte)Math.Max(0, pr.WeaponIndex), OwnerId = pr.Owner?.Id ?? 0 }.Write(w);
+            new ExplosionMsg { Position = at, Radius = def.SplashRadius, WeaponIndex = (byte)Math.Max(0, pr.WeaponIndex), OwnerId = pr.Owner?.Id ?? 0, Crit = pr.Crit }.Write(w);
             BroadcastFrame(Protocol.EndFrame(w), o => o.InGame);
 
             // Gather everyone in the blast first, so self-damage can depend on whether an enemy was caught too.
@@ -489,7 +549,7 @@ namespace TFVR.Server
             foreach (var (o, self, d, closest) in hits)
             {
                 var falloff = o == direct ? def.DirectHitMultiplier : MathUtil.Lerp(1f, 0.5f, d / Math.Max(0.01f, def.SplashRadius));
-                var dmg = def.Damage * falloff * (self ? def.SelfDamageScale : 1f);
+                var dmg = def.Damage * falloff * (self ? def.SelfDamageScale : pr.Crit ? GameConstants.CritMultiplier : 1f);
                 if (self && def.SelfDamageNeedsEnemyHit && !enemyHit) dmg = 0;
                 // Blast in front of their shield: less damage and less shove.
                 var shieldScale = self ? 1f : 1f - ShieldBlastResist(o, at);
@@ -506,7 +566,7 @@ namespace TFVR.Server
                         kb = new Vec3(kb.x * def.AirKnockbackHorizontal, kb.y * def.AirKnockbackVertical, kb.z * def.AirKnockbackHorizontal);
                     ApplyImpulse(o, kb * shieldScale);
                 }
-                if (dmg > 0) Damage(o, pr.Owner, dmg, pr.WeaponIndex, DamageFlags.Splash | (self ? DamageFlags.Self : DamageFlags.None), closest);
+                if (dmg > 0) Damage(o, pr.Owner, dmg, pr.WeaponIndex, DamageFlags.Splash | (self ? DamageFlags.Self : pr.Crit ? DamageFlags.Crit : DamageFlags.None), closest);
             }
         }
 
@@ -537,9 +597,9 @@ namespace TFVR.Server
             foreach (var o in Players)
             {
                 if (!o.Alive || !o.InGame || !o.ShieldUp || o.Team != victim.Team) continue;
-                var cls = Defs.Class(o.ClassIndex);
-                if (cls == null || cls.ShieldBlastResist <= best || !o.Shield(cls, out var wall)) continue;
-                if (wall.Blocks(at, victim.Center)) best = cls.ShieldBlastResist;
+                var resist = o.ShieldSpec?.BlastResist ?? 0f;
+                if (resist <= best || !o.Shield(out var wall)) continue;
+                if (wall.Blocks(at, victim.Center)) best = resist;
             }
             return best;
         }
@@ -573,7 +633,8 @@ namespace TFVR.Server
             var origin = p.Pose.AimWorld;
             var aim = p.Pose.AimDir;
             var target = p.HealTarget;
-            if (target != null)
+            if (def.BeamAutoTarget) target = AutoHealTarget(p, def, origin, target);
+            else if (target != null)
             {
                 var dist = Vec3.Distance(origin, target.Center);
                 var visible = Map.World.LineOfSight(origin, target.Center) || Map.World.LineOfSight(origin, target.HeadWorld);
@@ -585,7 +646,7 @@ namespace TFVR.Server
                 }
                 else p.HealTargetLostAt = -1;
             }
-            if (target == null)
+            if (target == null && !def.BeamAutoTarget)
             {
                 // Acquire the teammate closest to the aim ray within a 12 degree cone.
                 var bestScore = float.MaxValue;
@@ -617,11 +678,34 @@ namespace TFVR.Server
             // Heals faster on patients who haven't been hurt recently (up to 3x).
             var ramp = 1f + 2f * MathUtil.Clamp01((Now - target.LastDamagedAt - 10f) / 5f);
             var cap = target.MaxHealth * def.OverhealMax;
+            // Kritz charge: full rate while it heals, half rate on a patient who is already topped up.
+            if (def.KritzBuildTime > 0 && Now >= p.CritBoostUntil)
+                p.KritzCharge = Math.Min(1f, p.KritzCharge + dt / def.KritzBuildTime * (target.Health < cap ? 1f : 0.5f));
             if (target.Health >= cap) return;
             var amount = Math.Min(def.HealRate * ramp * dt, cap - target.Health);
             target.Health += amount;
             p.HealingDone += amount;
             if ((int)(p.HealingDone / 600f) != (int)((p.HealingDone - amount) / 600f)) p.InfoDirty = true;
+        }
+
+        /// <summary>Auto-targeting beam: the most injured teammate (lowest health fraction) in range and in sight. The
+        /// current patient is kept unless someone else is clearly worse off, so the beam doesn't flicker.</summary>
+        private ServerPlayer AutoHealTarget(ServerPlayer p, WeaponDef def, Vec3 origin, ServerPlayer current)
+        {
+            float Fraction(ServerPlayer o) => o.Health / Math.Max(1f, o.MaxHealth);
+            bool Valid(ServerPlayer o) => o != null && o != p && o.Alive && o.InGame && o.Team == p.Team
+                && Vec3.Distance(origin, o.Center) <= def.Range
+                && (Map.World.LineOfSight(origin, o.Center) || Map.World.LineOfSight(origin, o.HeadWorld));
+            ServerPlayer best = null;
+            var bestFraction = float.MaxValue;
+            foreach (var o in Players)
+            {
+                if (!Valid(o)) continue;
+                var f = Fraction(o);
+                if (f < bestFraction) { bestFraction = f; best = o; }
+            }
+            if (Valid(current) && (best == null || Fraction(current) <= bestFraction + 0.1f)) return current;
+            return best;
         }
 
         private void HandleMelee(ServerPlayer p, MeleeMsg msg)
@@ -647,7 +731,9 @@ namespace TFVR.Server
             var headReach = Vec3.Distance(s.Head, msg.HandPos) - s.HeadRadius;
             if (Math.Min(reach, headReach) > ws.Def.Range * 0.5f + 0.35f) return;
             if (!Map.World.LineOfSight(p.HeadWorld, msg.HandPos)) return;
-            Damage(target, p, ws.Def.Damage, ws.WeaponIndex, DamageFlags.Melee, msg.HandPos);
+            var rng = new FastRandom((uint)(TickCount * 2654435761u) ^ ((uint)p.Id << 16) ^ 0x27d4eb2fu);
+            var crit = RollCrit(p, ws.Def, ref rng);
+            Damage(target, p, ws.Def.Damage * (crit ? GameConstants.CritMultiplier : 1f), ws.WeaponIndex, DamageFlags.Melee | (crit ? DamageFlags.Crit : DamageFlags.None), msg.HandPos);
         }
 
         // ------------------------------------------------------------------ damage & death
@@ -662,7 +748,7 @@ namespace TFVR.Server
             }
             // Holding a weapon that changes damage taken (ActiveDamageTaken), and the brief resist after a barrier breaks.
             amount *= victim.Active?.Def?.ActiveDamageTaken ?? 1f;
-            if (Now < victim.ShieldResistUntil) amount *= 1f - (Defs.Class(victim.ClassIndex)?.ShieldBreakResist ?? 0f);
+            if (Now < victim.ShieldResistUntil) amount *= 1f - (victim.ShieldSpec?.BreakResist ?? 0f);
             if (amount <= 0) return;
             var ev = new DamageEvent { Victim = victim, Attacker = attacker, Amount = amount, WeaponIndex = weaponIndex, Flags = flags };
             Events.RaiseDamage(ev);

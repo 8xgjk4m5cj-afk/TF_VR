@@ -22,13 +22,14 @@ namespace TFVR.Client
         private AudioSource loop;
         private Vector3 lastTip;
         private Vector3 tipVelocity;
-        private bool firingHeld, altHeld;
+        private bool firingHeld, altHeld, specialHeld;
         private float lastAutoFx;
         private FastRandom spreadRng = new FastRandom(777);
         private readonly HandReload handReload;
         private readonly AimReticle reticle;
-        private GameObject shield; // class barrier wall (ClassDef.ShieldArc), steered by the off hand
-        private ClassDef shieldClass;
+        private ShieldView shield;  // barrier shield from a loadout weapon (WeaponDef.Shield), steered by the off hand
+        private float bodyScale = 1f;
+        private Light critLight;    // crit boosted (kritz): the gun glows
 
         public LocalWeapons(ClientSession s, GameApp a)
         {
@@ -44,7 +45,8 @@ namespace TFVR.Client
             Clear();
             handReload.Dispose();
             reticle.Dispose();
-            if (shield != null) Object.Destroy(shield);
+            shield?.Destroy();
+            if (critLight != null) Object.Destroy(critLight.gameObject);
         }
 
         private GameDefs Defs => session.Defs;
@@ -52,35 +54,43 @@ namespace TFVR.Client
         private WeaponDef WeaponIn(int slot) => Defs.Weapon(session.LoadoutWeapon(slot));
 
         public StateButtons HeldButtons =>
-            (firingHeld ? StateButtons.Fire : StateButtons.None) | (altHeld ? StateButtons.AltFire : StateButtons.None);
+            (firingHeld ? StateButtons.Fire : StateButtons.None) | (altHeld ? StateButtons.AltFire : StateButtons.None) |
+            (specialHeld ? StateButtons.Special : StateButtons.None);
+
+        /// <summary>The loadout weapon that gives a shield this life (null = none).</summary>
+        public WeaponDef ShieldWeapon
+        {
+            get { for (var s = 0; s < 3; s++) { var w = WeaponIn(s); if (w?.Shield != null) return w; } return null; }
+        }
+
+        /// <summary>The loadout beam that builds kritz this life (null = none).</summary>
+        public WeaponDef KritzWeapon
+        {
+            get { for (var s = 0; s < 3; s++) { var w = WeaponIn(s); if (w != null && w.KritzBuildTime > 0) return w; } return null; }
+        }
 
         public void SetClass(int cls)
         {
             classIndex = cls;
             Slot = 0;
-            if (shield != null) Object.Destroy(shield);
+            shield?.Destroy();
             shield = null;
-            var c = Defs.Class(cls);
-            shieldClass = c;
-            if (c != null && c.ShieldArc > 0)
-            {
-                shield = WeaponModels.BuildShieldWall(c, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, own: true);
-                PlaceShield();
-            }
+            bodyScale = Defs.Class(cls)?.Scale ?? 1f;
+            var spec = ShieldWeapon?.Shield;
+            if (spec != null) shield = new ShieldView(spec, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, own: true);
             spinUp = 0;
             Equip();
         }
 
-        /// <summary>Puts your wall where the server has it: same body axis (head offset scaled by body size, like the
-        /// server's hitbox head) and the off hand's pointing direction.</summary>
-        private void PlaceShield()
+        /// <summary>Puts your shield where the server has it: same body axis (head offset scaled by body size, like
+        /// the server's hitbox head), the off hand's pointing direction, and the same smoothing.</summary>
+        private void PlaceShield(float dt)
         {
             var rig = app.Rig;
             var feet = rig.FeetPosition;
-            var head = feet + (rig.Head.position - feet) * (shieldClass?.Scale ?? 1f);
+            var head = feet + (rig.Head.position - feet) * bodyScale;
             var pointing = (rig.IsXR ? rig.OffAim : rig.OffHand).forward;
-            if (ShieldWall.For(shieldClass, feet.ToVec3(), head.ToVec3(), pointing.ToVec3(), out var wall))
-                WeaponModels.PlaceShieldWall(shield, wall);
+            shield.Update(feet, head, pointing, dt);
         }
 
         public void Clear()
@@ -90,8 +100,10 @@ namespace TFVR.Client
             if (loop != null) Object.Destroy(loop.gameObject);
             loop = null;
             if (beam != null) beam.enabled = false;
-            firingHeld = altHeld = false;
+            firingHeld = altHeld = specialHeld = false;
             app.Rig.Motor.SpeedScale = 1f;
+            if (critLight != null) Object.Destroy(critLight.gameObject);
+            critLight = null;
             handReload?.Update(null, Slot, null, false); // hide the pouch (death, class change)
             reticle?.Update(false, default, default, 0);
         }
@@ -121,9 +133,12 @@ namespace TFVR.Client
         {
             var input = app.Rig.Input;
             var def = Current;
-            var wallUp = session.Alive && session.Local.ShieldUp;
-            if (shield != null && shield.activeSelf != wallUp) shield.SetActive(wallUp);
-            if (shield != null && shield.activeSelf) PlaceShield();
+            specialHeld = allowFire && input.Special.IsPressed();
+            if (shield != null)
+            {
+                shield.Visible = session.Alive && session.Local.ShieldUp;
+                PlaceShield(dt);
+            }
             if (def == null || model == null) { firingHeld = altHeld = false; handReload.Update(null, Slot, null, false); reticle.Update(false, default, default, 0); return; }
 
             // Weapon switching.
@@ -156,12 +171,43 @@ namespace TFVR.Client
                     break;
             }
             // Speed: some weapons speed you up while held (melee 1.5x); some slow you while firing (minigun).
+            // A heal beam's speed match never stacks with its own speed bonus: you get whichever is faster.
             var firingScale = def.FiringMoveScale < 1f && (firingHeld || altHeld) && def.Automatic ? def.FiringMoveScale : 1f;
-            app.Rig.Motor.SpeedScale = firingScale * def.ActiveMoveScale * MatchSpeedScale(def);
+            app.Rig.Motor.SpeedScale = Mathf.Max(firingScale * def.ActiveMoveScale, MatchSpeedScale(def));
+            UpdateCritGlow(session.Local.CritBoosted);
             handReload.Update(def, Slot, model, session.Alive);
             var (aimFrom, aimDir) = AimRay();
-            reticle.Update(def.Crosshair && session.Alive, aimFrom, aimDir, def.EffectiveRange);
+            reticle.Update(def.Crosshair && session.Alive, aimFrom, aimDir, def.EffectiveRange, def.CrosshairStyle == "ring", def.Spread);
             if (model.Spinner != null) model.Spinner.Rotate(0, 0, spinUp / Mathf.Max(0.01f, def.SpinUp) * 1500f * dt, Space.Self);
+        }
+
+        /// <summary>Crit boosted (kritz): the gun glows and pulses in team colour.</summary>
+        private void UpdateCritGlow(bool on)
+        {
+            if (on && critLight == null && model != null)
+            {
+                critLight = new GameObject("Crit Glow").AddComponent<Light>();
+                critLight.transform.SetParent(model.Root.transform, false);
+                critLight.transform.localPosition = new Vector3(0, 0.05f, 0.2f);
+                critLight.type = LightType.Point;
+                critLight.range = 1.2f;
+                critLight.color = Color.Lerp(MaterialLibrary.TeamColor(session.LocalTeam), Color.white, 0.2f);
+                critLight.shadows = LightShadows.None;
+            }
+            if (critLight == null) return;
+            if (critLight.gameObject.activeSelf != on) critLight.gameObject.SetActive(on);
+            if (on) critLight.intensity = 2f + 1.5f * Mathf.Sin(Time.time * 9f);
+        }
+
+        /// <summary>The server rolled a crit on one of our shots (random crits can't be predicted): draw it over the
+        /// normal effect we already showed.</summary>
+        public void ServerCritFx(System.Collections.Generic.List<Vec3> ends)
+        {
+            if (model == null) return;
+            var from = model.Muzzle.position;
+            app.Sounds.Play("critshot", from, 0.9f);
+            var team = MaterialLibrary.TeamColor(session.LocalTeam);
+            foreach (var e in ends) app.Fx.CritTracer(from, e.ToUnity(), team);
         }
 
         private int NextSlot(int dir)
@@ -195,7 +241,10 @@ namespace TFVR.Client
             app.Sounds.Play(SoundBank.ShotFor(def.Model), muzzle.position, 0.9f);
             app.Haptic(def.Kind == WeaponKind.Projectile || def.Pellets > 1 ? 0.75f : 0.4f, 0.06f);
             if (def.Kind != WeaponKind.Hitscan) return;
+            var boosted = session.Local.CritBoosted;
+            if (boosted) app.Sounds.Play("critshot", muzzle.position, 0.8f);
             var color = new Color(1f, 0.9f, 0.6f, 0.9f);
+            var team = MaterialLibrary.TeamColor(session.LocalTeam);
             for (var i = 0; i < Mathf.Min(def.Pellets, 12); i++)
             {
                 var d = spreadRng.Cone(dir.ToVec3(), def.Spread).ToUnity();
@@ -206,7 +255,8 @@ namespace TFVR.Client
                     end = hit.point;
                     app.Fx.Impact(hit.point, hit.normal);
                 }
-                app.Fx.Tracer(muzzle.position, end, color, def.Pellets > 1 ? 0.008f : 0.012f);
+                if (boosted) app.Fx.CritTracer(muzzle.position, end, team);
+                else app.Fx.Tracer(muzzle.position, end, color, def.Pellets > 1 ? 0.008f : 0.012f);
             }
         }
 

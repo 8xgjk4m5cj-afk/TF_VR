@@ -15,20 +15,21 @@ namespace TFVR.Client
     /// Settings > Controller Mapping and is saved in <see cref="AppSettings.Bindings"/>.
     ///
     /// Defaults (right-handed): left stick move, right stick turn, right trigger fire, right grip alt-fire,
-    /// A jump, B next weapon, right stick click reload, X menu (recenters the menu in the boot world), Y scoreboard.
+    /// A jump, B next weapon, right stick click reload, X menu (recenters the menu in the boot world), Y scoreboard,
+    /// left trigger Special (the Mender's barrier shield or kritz).
     /// The left controller's menu button always opens the menu too, so you can't lock yourself out.
-    /// Desktop: WASD move, mouse look, LMB fire, RMB alt-fire, Space jump, 1-3 / wheel weapons, R reload,
+    /// Desktop: WASD move, mouse look, LMB fire, RMB alt-fire, F / middle mouse Special, Space jump, 1-3 / wheel weapons, R reload,
     /// Tab scoreboard, Esc menu, T chat.
     /// </summary>
     public sealed class RigInput : IDisposable
     {
-        public InputAction Move, Turn, Look, Jump, Fire, AltFire, NextWeapon, PrevWeapon, Slot1, Slot2, Slot3, Reload, Menu, Scoreboard, Chat, Grab, LeftStick, RightStick;
+        public InputAction Move, Turn, Look, Jump, Fire, AltFire, Special, NextWeapon, PrevWeapon, Slot1, Slot2, Slot3, Reload, Menu, Scoreboard, Chat, Grab, LeftStick, RightStick;
         private readonly InputActionMap map = new InputActionMap("TF_VR Gameplay");
 
         // ------------------------------------------------------------------ binding model
 
         /// <summary>Actions the player can remap, in the order the mapping screen lists them.</summary>
-        public static readonly string[] Remappable = { "Fire", "AltFire", "Jump", "NextWeapon", "PrevWeapon", "Reload", "Grab", "Menu", "Scoreboard" };
+        public static readonly string[] Remappable = { "Fire", "AltFire", "Special", "Jump", "NextWeapon", "PrevWeapon", "Reload", "Grab", "Menu", "Scoreboard" };
 
         public static readonly string[] Options =
         {
@@ -38,7 +39,7 @@ namespace TFVR.Client
 
         private static readonly Dictionary<string, string> Defaults = new Dictionary<string, string>
         {
-            ["Fire"] = "weapon:trigger", ["AltFire"] = "weapon:grip", ["Jump"] = "weapon:primary",
+            ["Fire"] = "weapon:trigger", ["AltFire"] = "weapon:grip", ["Special"] = "off:trigger", ["Jump"] = "weapon:primary",
             ["NextWeapon"] = "weapon:secondary", ["PrevWeapon"] = "none", ["Reload"] = "weapon:stickclick",
             ["Menu"] = "off:primary", ["Scoreboard"] = "off:secondary", ["Grab"] = "off:grip",
         };
@@ -50,7 +51,7 @@ namespace TFVR.Client
 
         public static string ActionLabel(string action) => action switch
         {
-            "AltFire" => "Alt-fire / detonate", "NextWeapon" => "Next weapon", "PrevWeapon" => "Previous weapon",
+            "AltFire" => "Alt-fire / detonate", "Special" => "Special (shield / kritz)", "NextWeapon" => "Next weapon", "PrevWeapon" => "Previous weapon",
             "Grab" => "Grab ammo (hip pouch)", "Reload" => "Reload button",
             "Menu" => "Menu (recenter in boot world)", _ => action,
         };
@@ -130,6 +131,7 @@ namespace TFVR.Client
             Jump = Button("Jump", s, "<Keyboard>/space", "<Gamepad>/buttonSouth");
             Fire = Button("Fire", s, "<Mouse>/leftButton", "<Gamepad>/rightTrigger");
             AltFire = Button("AltFire", s, "<Mouse>/rightButton", "<Gamepad>/leftTrigger");
+            Special = Button("Special", s, "<Keyboard>/f", "<Mouse>/middleButton", "<Gamepad>/rightShoulder");
             NextWeapon = Button("NextWeapon", s, "<Keyboard>/e", "<Gamepad>/buttonNorth");
             PrevWeapon = Button("PrevWeapon", s, "<Keyboard>/q", "<Gamepad>/leftShoulder");
             Slot1 = Button("Slot1", null, "<Keyboard>/1");

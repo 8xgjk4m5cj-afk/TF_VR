@@ -11,8 +11,10 @@ using UnityEngine.UI;
 namespace TFVR.Client
 {
     /// <summary>
-    /// In-game HUD. Desktop: screen overlay. VR: a world-space "visor" panel in front of the eyes, elements kept
-    /// toward the edges of view. Same layout code for both.
+    /// In-game HUD. Desktop: screen overlay. VR: a head-locked panel far away (so it reads as "at infinity", etched
+    /// into the eyes rather than an object in front of you), drawn over everything, with every element out in the
+    /// periphery and each side shown to one eye only (left-side elements to the left eye, right-side to the right),
+    /// so it behaves like a flat overlay. Same layout code for both; <see cref="VrTuning"/> holds the VR numbers.
     /// Two looks, picked in Settings (AppSettings.HelmetHud): <b>Helmet</b> (default since 2026-12-05) - pale-cyan
     /// instrument clusters with corner brackets, angled toward the eye like the inside of a curved visor; and
     /// <b>Classic</b> - the original warm panels. In VR both are drawn on top of everything (shield, nearby walls),
@@ -37,23 +39,30 @@ namespace TFVR.Client
             public const float HurtEdge = 140f;  // px width of the red damage glow at the visor edges
         }
 
-        /// <summary>VR comfort: the HUD normally floats VrDistance ahead. When a wall or player is closer than that, it
-        /// slides in front of them (never nearer than MinDistance), keeping the same apparent size, so your eyes never
-        /// see it "inside" something. It comes in fast and drifts back out slowly.</summary>
-        public static class DepthTuning
+        /// <summary>VR placement, all in one place.</summary>
+        public static class VrTuning
         {
-            public const float VrDistance = 1.0f;   // m, normal HUD distance
-            public const float MinDistance = 0.45f; // m, closest it will come
-            public const float Margin = 0.12f;      // m, kept in front of the obstacle
-            public const float ProbeRadius = 0.25f; // m, width of the "is something in front of me" check
-            public const float InSpeed = 14f;       // how fast it moves closer (higher = faster)
-            public const float OutSpeed = 3f;       // how fast it returns
+            /// <summary>m ahead of the eyes. Far enough that both eyes look straight ahead (parallel), the way they do
+            /// at infinity; the HUD is drawn over everything, so nothing can come in front of it.</summary>
+            public const float Distance = 20f;
+            /// <summary>m per HUD pixel per m of distance: the 1600 x 900 HUD spans about 75 x 46 degrees.</summary>
+            public const float ScalePerMeter = 0.00095f;
+            public const float Drop = 0.02f;          // the whole display sits this far below eye level (per m)
+            public const float SideMargin = 40f;      // px from the left/right edge of the HUD
+            public const float TopMargin = 40f, BottomMargin = 40f;
+            /// <summary>Left-side elements are shown to the left eye only and right-side ones to the right eye only.
+            /// Elements within CenterBand (fraction of the width) of the middle show to both eyes.</summary>
+            public const bool OneEyePerSide = true;
+            public const float CenterBand = 0.16f;
+            /// <summary>Width of the side columns that hold messages (centre text, hints, respawn) in VR, keeping the
+            /// middle of your view clear.</summary>
+            public const float MessageColumn = 520f;
         }
 
         private const float W = 1600, H = 900;
-        private const float VrDistance = DepthTuning.VrDistance;
-        private const float VrScale = 0.00068f; // m per HUD pixel at VrDistance
-        private float depth = VrDistance;
+        private float SideMargin => xr ? VrTuning.SideMargin : 40f;
+        private float BottomMargin => xr ? VrTuning.BottomMargin : 40f;
+        private float TopMargin => xr ? VrTuning.TopMargin : 12f;
         private Canvas canvas;
         private Text health, healthLabel, ammo, weaponName, timer, objective, center, chat, respawn, scoreboardText, hint, shield;
         private RectTransform feedRoot;
@@ -66,7 +75,7 @@ namespace TFVR.Client
         private readonly List<(string text, float until, bool mine)> feedLines = new List<(string, float, bool)>();
         private readonly List<(string text, float until)> chatLines = new List<(string, float)>();
         private bool xr, helmet, crosshairOn;
-        private static Material onTopMaterial;
+        private static readonly Material[] eyeMaterials = new Material[3]; // VR: both eyes, left only, right only
 
         public bool Helmet => helmet;
 
@@ -80,13 +89,14 @@ namespace TFVR.Client
             if (rig.IsXR)
             {
                 go.transform.SetParent(rig.Head, false);
-                go.transform.localPosition = new Vector3(0, -0.02f, VrDistance);
+                go.transform.localPosition = new Vector3(0, -VrTuning.Drop * VrTuning.Distance, VrTuning.Distance);
                 hud.canvas = go.AddComponent<Canvas>();
                 hud.canvas.renderMode = RenderMode.WorldSpace;
                 var rt = (RectTransform)go.transform;
                 rt.sizeDelta = new Vector2(W, H);
-                rt.localScale = Vector3.one * VrScale;
+                rt.localScale = Vector3.one * (VrTuning.ScalePerMeter * VrTuning.Distance);
                 hud.canvas.sortingOrder = 10;
+                Shader.SetGlobalFloat("_TFVR_HudStereo", VrTuning.OneEyePerSide ? 1f : 0f);
             }
             else
             {
@@ -126,19 +136,41 @@ namespace TFVR.Client
             RenderFeed();
             chat.text = string.Join("\n", chatLines.Select(c => c.text));
             crosshair.gameObject.SetActive(!xr && crosshairOn);
+            if (xr) hitMarker.gameObject.SetActive(false); // VR aims with the hand, not the view centre: keep it clear
         }
 
-        /// <summary>VR: draw the HUD over everything, so the shield, your hands or a wall right in front of you can't
-        /// hide it (a world-space canvas normally obeys depth like any other object).</summary>
+        /// <summary>VR: draw the HUD over everything, so the shield, your hands or a wall can't hide it, and give each
+        /// element the material for its side (left side: left eye only, right side: right eye only, middle: both).</summary>
         private void DrawOnTop()
         {
-            if (onTopMaterial == null)
+            foreach (var g in canvas.GetComponentsInChildren<Graphic>(true)) g.material = EyeMaterial(SideOf(g.rectTransform));
+        }
+
+        /// <summary>0 = middle (both eyes), 1 = left, 2 = right, from where the element sits on the HUD.</summary>
+        private int SideOf(RectTransform rt)
+        {
+            var c = canvas.transform.InverseTransformPoint(rt.TransformPoint(rt.rect.center));
+            var band = W * VrTuning.CenterBand * 0.5f;
+            return c.x < -band ? 1 : c.x > band ? 2 : 0;
+        }
+
+        private static Material EyeMaterial(int side)
+        {
+            if (!VrTuning.OneEyePerSide) side = 0;
+            if (eyeMaterials[side] != null) return eyeMaterials[side];
+            var shader = Resources.Load<Shader>("TFVR/HudEye");
+            Material m;
+            if (shader != null && shader.isSupported) m = new Material(shader);
+            else
             {
-                onTopMaterial = new Material(Canvas.GetDefaultCanvasMaterial()) { name = "HUD (always on top)" };
-                onTopMaterial.SetInt("unity_GUIZTestMode", (int)CompareFunction.Always);
-                onTopMaterial.renderQueue = (int)RenderQueue.Overlay;
+                // Fallback: the stock UI shader drawn on top (both eyes).
+                m = new Material(Canvas.GetDefaultCanvasMaterial());
+                m.SetInt("unity_GUIZTestMode", (int)CompareFunction.Always);
             }
-            foreach (var g in canvas.GetComponentsInChildren<Graphic>(true)) g.material = onTopMaterial;
+            m.name = side == 0 ? "HUD (both eyes)" : side == 1 ? "HUD (left eye)" : "HUD (right eye)";
+            m.SetFloat("_EyeMask", side);
+            m.renderQueue = (int)RenderQueue.Overlay;
+            return eyeMaterials[side] = m;
         }
 
         /// <summary>Kill feed colours: every line sits in its own box; lines about you (your kills, assists and deaths)
@@ -170,7 +202,7 @@ namespace TFVR.Client
                 box.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
                 var label = UIFactory.Label(box.transform, mine ? text.Replace(FeedLook.DimTag, FeedLook.MineDimTag) : text, 24, TextAnchor.MiddleRight, mine ? FeedLook.MineText : textColor);
                 label.horizontalOverflow = HorizontalWrapMode.Overflow;
-                if (xr && onTopMaterial != null) { box.material = onTopMaterial; label.material = onTopMaterial; }
+                if (xr) { box.material = label.material = EyeMaterial(SideOf(feedRoot)); }
             }
         }
 
@@ -200,7 +232,7 @@ namespace TFVR.Client
             hurtStrength = 0.28f;
 
             var hpBg = UIFactory.Panel(root, new Color(0, 0, 0, 0.45f), "Health Bg");
-            UIFactory.Anchor(hpBg.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(xr ? 220 : 40, xr ? 150 : 40), new Vector2(300, 110));
+            UIFactory.Anchor(hpBg.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(SideMargin, BottomMargin), new Vector2(300, 110));
             healthBar = UIFactory.Panel(hpBg.transform, new Color(0.45f, 0.85f, 0.45f, 0.9f), "Health Bar");
             healthBar.rectTransform.anchorMin = new Vector2(0, 0);
             healthBar.rectTransform.anchorMax = new Vector2(1, 0);
@@ -211,14 +243,14 @@ namespace TFVR.Client
             healthLabel = UIFactory.Label(hpBg.transform, "HEALTH", 22, TextAnchor.UpperRight, UIFactory.TextDim, FontStyle.Bold);
             UIFactory.Stretch(healthLabel.rectTransform, 0, 10, 14, 0);
 
-            ammo = L("6 / 32", 56, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(xr ? -220 : -40, xr ? 175 : 65), new Vector2(420, 80));
+            ammo = L("6 / 32", 56, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(-SideMargin, BottomMargin + 25), new Vector2(420, 80));
             ammo.rectTransform.pivot = new Vector2(1, 0);
-            weaponName = L("Scattergun", 26, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(xr ? -220 : -40, xr ? 150 : 40), new Vector2(420, 34), FontStyle.Normal);
+            weaponName = L("Scattergun", 26, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(-SideMargin, BottomMargin), new Vector2(420, 34), FontStyle.Normal);
             weaponName.rectTransform.pivot = new Vector2(1, 0);
 
-            timer = L("", 40, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, xr ? -120 : -16), new Vector2(700, 50));
+            timer = L("", 40, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -TopMargin - 4), new Vector2(700, 50));
             timer.rectTransform.pivot = new Vector2(0.5f, 1);
-            objective = L("", 28, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, xr ? -168 : -64), new Vector2(1100, 80), FontStyle.Normal);
+            objective = L("", 28, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -TopMargin - 52), new Vector2(1100, 80), FontStyle.Normal);
             objective.rectTransform.pivot = new Vector2(0.5f, 1);
             objective.supportRichText = true;
 
@@ -251,11 +283,11 @@ namespace TFVR.Client
 
             // Faint visor corners framing the whole display.
             var visor = UIFactory.Rect("Visor Frame", root);
-            UIFactory.Stretch(visor, xr ? 150 : 14, xr ? 90 : 10, xr ? 150 : 14, xr ? 100 : 10);
+            UIFactory.Stretch(visor, xr ? 8 : 14, xr ? 8 : 10, xr ? 8 : 14, xr ? 8 : 10);
             Brackets(visor, 70, 3, HelmetTuning.VisorFrame);
 
             // ---- vitals (bottom left)
-            var hp = Cluster("Vitals", new Vector2(0, 0), new Vector2(0, 0), new Vector2(xr ? 220 : 40, xr ? 150 : 40), new Vector2(330, 124), -HelmetTuning.SideYaw, HelmetTuning.TopPitch);
+            var hp = Cluster("Vitals", new Vector2(0, 0), new Vector2(0, 0), new Vector2(SideMargin, BottomMargin), new Vector2(330, 124), -HelmetTuning.SideYaw, HelmetTuning.TopPitch);
             healthLabel = UIFactory.Label(hp, "VITALS", 20, TextAnchor.UpperLeft, HelmetTuning.GlowDim, FontStyle.Bold);
             UIFactory.Stretch(healthLabel.rectTransform, 18, 10, 0, 0);
             health = UIFactory.Label(hp, "125", 70, TextAnchor.MiddleLeft, HelmetTuning.Glow, FontStyle.Bold);
@@ -279,7 +311,7 @@ namespace TFVR.Client
             }
 
             // ---- weapon (bottom right)
-            var wp = Cluster("Weapon", new Vector2(1, 0), new Vector2(1, 0), new Vector2(xr ? -220 : -40, xr ? 150 : 40), new Vector2(380, 124), HelmetTuning.SideYaw, HelmetTuning.TopPitch);
+            var wp = Cluster("Weapon", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-SideMargin, BottomMargin), new Vector2(380, 124), HelmetTuning.SideYaw, HelmetTuning.TopPitch);
             weaponName = L(wp, "Scattergun", 22, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(-18, -10), new Vector2(344, 30), FontStyle.Bold);
             weaponName.rectTransform.pivot = new Vector2(1, 1);
             weaponName.color = HelmetTuning.GlowDim;
@@ -287,14 +319,14 @@ namespace TFVR.Client
             ammo.rectTransform.pivot = new Vector2(1, 0);
 
             // ---- match (top centre)
-            var top = Cluster("Match", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, xr ? -112 : -12), new Vector2(560, 64), 0f, -HelmetTuning.TopPitch);
+            var top = Cluster("Match", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -TopMargin), new Vector2(560, 64), 0f, -HelmetTuning.TopPitch);
             timer = L(top, "", 40, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(540, 56));
             for (var side = -1; side <= 1; side += 2)
             {
                 var tick = UIFactory.Panel(top, HelmetTuning.Frame, "Tick");
                 UIFactory.Anchor(tick.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(side * 230, 0), new Vector2(40, 2));
             }
-            objective = L("", 26, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, xr ? -184 : -84), new Vector2(1100, 80), FontStyle.Normal);
+            objective = L("", 26, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -TopMargin - 72), new Vector2(1100, 80), FontStyle.Normal);
             objective.rectTransform.pivot = new Vector2(0.5f, 1);
             objective.supportRichText = true;
             if (xr) objective.rectTransform.localRotation = Quaternion.Euler(-HelmetTuning.TopPitch, 0, 0);
@@ -333,23 +365,38 @@ namespace TFVR.Client
         private void BuildCommon(Color scoreboardColor)
         {
             var root = canvas.transform;
-            center = L("", 46, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 170), new Vector2(1300, 140));
-            hint = L("", 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, -170), new Vector2(1200, 60), FontStyle.Normal);
-            respawn = L("", 40, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(1200, 160));
+            if (xr)
+            {
+                // VR: keep the middle of your view clear. Big announcements go in the right-hand column (right eye),
+                // hints and the respawn timer in the left-hand column (left eye).
+                var col = VrTuning.MessageColumn;
+                center = L("", 40, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-SideMargin, 30), new Vector2(col, 170));
+                center.rectTransform.pivot = new Vector2(1, 0.5f);
+                hint = L("", 28, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(SideMargin, 110), new Vector2(col, 90), FontStyle.Normal);
+                hint.rectTransform.pivot = new Vector2(0, 0.5f);
+                respawn = L("", 36, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(SideMargin, -10), new Vector2(col, 150));
+                respawn.rectTransform.pivot = new Vector2(0, 0.5f);
+            }
+            else
+            {
+                center = L("", 46, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 170), new Vector2(1300, 140));
+                hint = L("", 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, -170), new Vector2(1200, 60), FontStyle.Normal);
+                respawn = L("", 40, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(1200, 160));
+            }
 
             feedRoot = UIFactory.Rect("Kill Feed", root);
-            UIFactory.Anchor(feedRoot, new Vector2(1, 1), new Vector2(1, 1), new Vector2(xr ? -230 : -30, xr ? -130 : -20), new Vector2(760, 300));
+            UIFactory.Anchor(feedRoot, new Vector2(1, 1), new Vector2(1, 1), new Vector2(xr ? -SideMargin : -30, xr ? -TopMargin : -20), new Vector2(xr ? 480 : 760, 300));
             var stack = feedRoot.gameObject.AddComponent<VerticalLayoutGroup>();
             stack.spacing = 4;
             stack.childAlignment = TextAnchor.UpperRight;
             stack.childControlWidth = false;
             stack.childControlHeight = true;
             stack.childForceExpandWidth = stack.childForceExpandHeight = false;
-            chat = L("", 24, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(xr ? 220 : 40, (xr ? 280 : 170) + (helmet ? 14 : 0)), new Vector2(760, 240), FontStyle.Normal);
+            chat = L("", 24, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(SideMargin, BottomMargin + 130 + (helmet ? 14 : 0)), new Vector2(xr ? 600 : 760, 240), FontStyle.Normal);
             chat.rectTransform.pivot = new Vector2(0, 0);
 
             // Mender barrier readout, just above the weapon cluster (bottom right).
-            shield = L("", 26, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(xr ? -220 : -40, (xr ? 285 : 175) + (helmet ? 6 : 0)), new Vector2(460, 36));
+            shield = L("", 26, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(-SideMargin, BottomMargin + 135 + (helmet ? 6 : 0)), new Vector2(460, 36));
             shield.rectTransform.pivot = new Vector2(1, 0);
 
             crosshair = UIFactory.Panel(root, helmet ? new Color(HelmetTuning.Glow.r, HelmetTuning.Glow.g, HelmetTuning.Glow.b, 0.9f) : new Color(1, 1, 1, 0.85f), "Crosshair");
@@ -387,7 +434,8 @@ namespace TFVR.Client
             health.color = low ? new Color(1f, 0.45f, 0.4f) : UIFactory.TextColor;
         }
 
-        /// <summary>Mender barrier status: hp percent, raised/lowered, broken (recharging), and the brief retreat resistance.</summary>
+        /// <summary>Barrier shield status: energy percent, open/closed, cooldown after it empties, and the brief
+        /// retreat resistance.</summary>
         public void SetShield(bool visible, float fraction, bool up, bool broken, bool resist)
         {
             if (shield == null) return;
@@ -395,11 +443,24 @@ namespace TFVR.Client
             var pct = Mathf.RoundToInt(Mathf.Clamp01(fraction) * 100f);
             var warn = helmet ? HelmetTuning.Warn : new Color(1f, 0.45f, 0.4f);
             string state;
-            if (broken) state = "BROKEN - recharging";
-            else if (up) state = "UP";
-            else state = "ready (alt-fire)";
-            shield.text = $"BARRIER {pct}%  {state}" + (resist ? "  <b>RESIST</b>" : "");
+            if (broken) state = "COOLDOWN";
+            else if (up) state = "OPEN";
+            else state = "ready (Special)";
+            shield.text = $"SHIELD {pct}%  {state}" + (resist ? "  <b>RESIST</b>" : "");
             shield.color = broken ? warn : up ? (helmet ? HelmetTuning.Overheal : new Color(0.45f, 0.8f, 1f)) : textColor;
+        }
+
+        /// <summary>Kritz: the Mender's charge (when <paramref name="isHealer"/>), or "CRITS" on anyone crit boosted.
+        /// Shares the line above the ammo with the shield (only one of the two is ever shown).</summary>
+        public void SetKritz(bool visible, bool isHealer, float charge, bool active)
+        {
+            if (shield == null) return;
+            if (!visible) { shield.text = ""; return; }
+            var crit = new Color(0.45f, 1f, 0.3f);
+            if (active) { shield.text = "<b>CRITS ACTIVE</b>"; shield.color = Color.Lerp(crit, Color.white, 0.5f + 0.5f * Mathf.Sin(Time.time * 10f)); return; }
+            var pct = Mathf.FloorToInt(Mathf.Clamp01(charge) * 100f);
+            shield.text = pct >= 100 ? "KRITZ READY (Special)" : $"KRITZ {pct}%";
+            shield.color = pct >= 100 ? crit : textColor;
         }
 
         public void SetWeapon(WeaponDef def, int clip, int reserve, bool reloading)
@@ -542,24 +603,6 @@ namespace TFVR.Client
             }
             if (feedLines.RemoveAll(f => f.until < now) > 0) RenderFeed();
             if (chatLines.Count > 0 && chatLines[0].until < now) { chatLines.RemoveAt(0); chat.text = string.Join("\n", chatLines.Select(c => c.text)); }
-        }
-
-        private void LateUpdate()
-        {
-            if (!xr || !canvas.enabled) return;
-            var head = transform.parent;
-            if (head == null) return;
-            var target = VrDistance;
-            // Walls and other solid map geometry only: skip UI (5) and Ignore Raycast (2), which holds your own body
-            // capsule and other players' hit capsules.
-            const int solidWorld = ~((1 << 5) | (1 << 2));
-            if (Physics.SphereCast(head.position, DepthTuning.ProbeRadius, head.forward, out var hit, VrDistance, solidWorld, QueryTriggerInteraction.Ignore))
-                target = Mathf.Clamp(Vector3.Dot(hit.point - head.position, head.forward) - DepthTuning.Margin, DepthTuning.MinDistance, VrDistance);
-            var speed = target < depth ? DepthTuning.InSpeed : DepthTuning.OutSpeed;
-            depth = Mathf.Lerp(depth, target, 1f - Mathf.Exp(-speed * Time.deltaTime));
-            var k = depth / VrDistance;
-            transform.localPosition = new Vector3(0, -0.02f * k, depth);
-            transform.localScale = Vector3.one * (VrScale * k);
         }
 
         public void SetCrosshair(bool on)

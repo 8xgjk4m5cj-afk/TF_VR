@@ -346,12 +346,15 @@ namespace TFVR.Server
                 }
             }
             var healthBonus = 0;
+            p.ShieldSpec = null;
+            p.ShieldWeapon = -1;
             for (var slot = 0; slot < p.Weapons.Length; slot++)
             {
                 var ws = p.Weapons[slot];
                 ws.WeaponIndex = Defs.LoadoutWeaponIndex(p.ClassIndex, slot, slot < p.Loadout.Length ? p.Loadout[slot] : -1);
                 ws.Def = Defs.Weapon(ws.WeaponIndex);
                 healthBonus += ws.Def?.MaxHealthBonus ?? 0;
+                if (p.ShieldSpec == null && ws.Def?.Shield != null) { p.ShieldSpec = ws.Def.Shield; p.ShieldWeapon = ws.WeaponIndex; }
                 ws.Fill();
                 ws.NextFire = 0;
                 ws.SpinUp = 0;
@@ -359,9 +362,12 @@ namespace TFVR.Server
             }
             p.MaxHealth = Math.Max(1, cls.Health + healthBonus);
             p.Health = p.MaxHealth;
-            p.ShieldHp = cls.ShieldHealth;
+            p.ShieldHp = p.ShieldSpec?.Energy ?? 0f;
             p.ShieldUp = p.ShieldBroken = false;
-            p.ShieldResistUntil = -1;
+            p.ShieldCooldownUntil = p.ShieldRegenAt = p.ShieldResistUntil = -1;
+            p.ShieldAim.Valid = false;
+            p.KritzCharge = 0f;
+            p.CritBoostUntil = -1;
             p.ActiveSlot = 0;
             p.SpawnedAt = Now;
             p.RespawnAt = -1;

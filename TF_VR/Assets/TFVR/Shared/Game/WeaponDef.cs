@@ -36,6 +36,11 @@ namespace TFVR.Shared.Game
         public float SpinUp;              // seconds before an automatic weapon starts firing
         /// <summary>VR aim reticle: a crosshair placed where the aim ray meets the world.</summary>
         public bool Crosshair;
+        /// <summary>Reticle look: "dot", or "ring" (an open circle the size of the pellet spread, for shotguns).</summary>
+        public string CrosshairStyle = "dot";
+        /// <summary>Chance per shot (or swing) of a random critical hit (x<see cref="GameConstants.CritMultiplier"/>
+        /// damage, no distance falloff). -1 = the default for its kind: 2% guns, 15% melee, none for beams.</summary>
+        public float CritChance = -1f;
 
         // ---------------------------------------------------------------- ammo & reload
         public int ClipSize = 6;
@@ -71,6 +76,16 @@ namespace TFVR.Shared.Game
         public float BeamChain;
         /// <summary>Beam: the healer can run as fast as a faster patient while the beam is attached.</summary>
         public bool BeamMatchSpeed;
+        /// <summary>Beam: instead of aiming, it locks on to the most injured teammate (lowest health fraction) in range.</summary>
+        public bool BeamAutoTarget;
+        /// <summary>Beam: seconds of healing to fill the kritz charge (0 = no charge). When full, the Special button
+        /// (off-hand trigger) gives you and your patient guaranteed crits for KritzDuration seconds.</summary>
+        public float KritzBuildTime;
+        public float KritzDuration = 8f;
+
+        // ---------------------------------------------------------------- barrier shield (ShieldSpec.cs)
+        /// <summary>A barrier shield this weapon gives while it is in your loadout (null = none).</summary>
+        public ShieldSpec Shield;
 
         // ---------------------------------------------------------------- how it changes the holder
         public float FiringMoveScale = 1; // movement speed multiplier while firing
@@ -89,6 +104,8 @@ namespace TFVR.Shared.Game
         /// <summary>Hitscan weapons with Range 0 (or less) have unlimited range; damage falloff still applies.</summary>
         public float EffectiveRange => Kind == WeaponKind.Hitscan && Range <= 0 ? 10000f : Range;
         public float Dps => Kind == WeaponKind.Beam ? 0f : Damage * Pellets / Math.Max(0.01f, FireInterval);
+        /// <summary>Random crit chance with the -1 default resolved.</summary>
+        public float RandomCritChance => CritChance >= 0 ? CritChance : Kind == WeaponKind.Melee ? 0.15f : Kind == WeaponKind.Beam ? 0f : 0.02f;
 
         public float FalloffMultiplier(float distance)
         {
@@ -129,7 +146,11 @@ namespace TFVR.Shared.Game
             if (AirKnockbackHorizontal != 1 || AirKnockbackVertical != 1) notes.Add($"vs airborne: knockback x{F(AirKnockbackHorizontal)} sideways, x{F(AirKnockbackVertical)} up");
             if (SelfDamageNeedsEnemyHit) notes.Add("no self-damage unless the blast also hits an enemy");
             else if (SplashRadius > 0) notes.Add($"self-damage x{F(SelfDamageScale)}");
-            if (Crosshair) notes.Add("VR crosshair");
+            if (Crosshair) notes.Add(CrosshairStyle == "ring" ? "VR spread-ring crosshair" : "VR crosshair");
+            if (CritChance >= 0) notes.Add(CritChance > 0 ? $"{F(CritChance * 100)}% random crits" : "no random crits");
+            if (BeamAutoTarget) notes.Add("auto-heals the most injured teammate in range");
+            if (KritzBuildTime > 0) notes.Add($"kritz: {F(KritzBuildTime)} s of healing charges {F(KritzDuration)} s of crits (Special)");
+            if (Shield != null) notes.Add(Shield.Describe());
             if (BeamChain > 0) notes.Add("pulls the healer along when the patient is blasted");
             if (BeamMatchSpeed) notes.Add("healer matches a faster patient's speed");
             if (LifeSteal > 0) notes.Add($"heals you {F(LifeSteal * 100)}% of damage dealt");
@@ -165,7 +186,10 @@ namespace TFVR.Shared.Game
             .Set("selfDamageNeedsEnemyHit", SelfDamageNeedsEnemyHit).Set("airKnockbackHorizontal", AirKnockbackHorizontal)
             .Set("airKnockbackVertical", AirKnockbackVertical).Set("crosshair", Crosshair)
             .Set("beamChain", BeamChain).Set("beamMatchSpeed", BeamMatchSpeed)
-            .Set("lifeSteal", LifeSteal).Set("maxHealthBonus", MaxHealthBonus).Set("activeDamageTaken", ActiveDamageTaken);
+            .Set("lifeSteal", LifeSteal).Set("maxHealthBonus", MaxHealthBonus).Set("activeDamageTaken", ActiveDamageTaken)
+            .Set("crosshairStyle", CrosshairStyle).Set("critChance", CritChance).Set("beamAutoTarget", BeamAutoTarget)
+            .Set("kritzBuildTime", KritzBuildTime).Set("kritzDuration", KritzDuration)
+            .Set("shield", Shield != null ? Shield.ToJson() : JsonValue.Null);
 
         /// <summary>Reads a weapon; any field left out keeps the value from <paramref name="d"/> (the built-in weapon with the same id).</summary>
         public static WeaponDef FromJson(JsonValue j, WeaponDef d = null)
@@ -203,6 +227,13 @@ namespace TFVR.Shared.Game
                 LifeSteal = MathUtil.Clamp(j["lifeSteal"].AsFloat(d.LifeSteal), 0f, 2f),
                 MaxHealthBonus = MathUtil.Clamp(j["maxHealthBonus"].AsInt(d.MaxHealthBonus), -500, 500),
                 ActiveDamageTaken = MathUtil.Clamp(j["activeDamageTaken"].AsFloat(d.ActiveDamageTaken), 0.1f, 3f),
+                CrosshairStyle = j["crosshairStyle"].AsString(d.CrosshairStyle).Trim().ToLowerInvariant(),
+                CritChance = MathUtil.Clamp(j["critChance"].AsFloat(d.CritChance), -1f, 1f),
+                BeamAutoTarget = j["beamAutoTarget"].AsBool(d.BeamAutoTarget),
+                KritzBuildTime = Math.Max(0, j["kritzBuildTime"].AsFloat(d.KritzBuildTime)),
+                KritzDuration = Math.Max(0, j["kritzDuration"].AsFloat(d.KritzDuration)),
+                // "shield": null removes it; an object overrides only the fields it lists.
+                Shield = !j.Has("shield") ? d.Shield?.Clone() : j["shield"].IsObject ? ShieldSpec.FromJson(j["shield"], d.Shield) : null,
             };
         }
     }

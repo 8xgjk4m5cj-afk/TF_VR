@@ -115,7 +115,8 @@ namespace TFVR.Client
             var horizontal = new Vector3(Velocity.x, 0, Velocity.z);
             if (Grounded)
             {
-                horizontal = Vector3.MoveTowards(horizontal, wish, GroundAccel * dt);
+                // ClassDef.InstantAccel and up: the stick sets your speed directly, no momentum.
+                horizontal = GroundAccel >= ClassDef.InstantAccel ? wish : Vector3.MoveTowards(horizontal, wish, GroundAccel * dt);
             }
             else
             {
@@ -143,6 +144,11 @@ namespace TFVR.Client
                         }
                     }
                     if (!braking) brakeTime = 0f;
+                }
+                else if (ClassAirAccel >= ClassDef.InstantAccel)
+                {
+                    // Instant air control (Runner): a pushed stick sets your air speed outright; neutral keeps momentum.
+                    if (wish.sqrMagnitude > 0.0001f) horizontal = wish;
                 }
                 else
                 {

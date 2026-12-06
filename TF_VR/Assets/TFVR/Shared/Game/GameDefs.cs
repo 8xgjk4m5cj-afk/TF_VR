@@ -197,6 +197,7 @@ namespace TFVR.Shared.Game
     public static class GameConstants
     {
         public const float Gravity = 15f;           // m/s^2 (a little floaty-snappy, arcade feel)
+        public const float CritMultiplier = 3f;     // critical hits: x3 damage and no distance falloff
         public const float PlayerRadius = 0.3f;
         public const float HeadRadius = 0.16f;
         public const float StandHeight = 1.75f;

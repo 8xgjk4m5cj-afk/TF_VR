@@ -47,8 +47,10 @@ namespace TFVR.Client
         private bool localTeammate;
         private float gripPitch;
         private float bodyScale = 1f;     // ClassDef.Scale: body and head grow, hands stay at their real positions
-        private GameObject shield;
-        private int shieldTeam = -1;
+        private ShieldView shield;
+        private int shieldTeam = -1, shieldWeapon = -1;
+        private Light critLight;          // kritz / crit boost: the weapon hand glows in team colour
+        private GameObject critHalo;
 
         public static RemotePlayerView Create(byte id, MaterialLibrary mats, GameDefs defs, Effects fx)
         {
@@ -125,7 +127,7 @@ namespace TFVR.Client
 
         private void ApplyColors()
         {
-            if (shield != null && shieldTeam != (int)Team) UpdateClassLook();
+            if (shield != null && shieldTeam != (int)Team) { shield.Destroy(); shield = null; }
             var c = MaterialLibrary.TeamColor(Team);
             foreach (var r in teamRenderers) r.material.color = c;
             var cls = defs.Class(ClassIndex);
@@ -177,13 +179,42 @@ namespace TFVR.Client
             bodyRoot.localScale = Vector3.one * bodyScale;
             Head.localScale = Vector3.one * bodyScale;
             HitCapsule.radius = GameConstants.PlayerRadius * bodyScale;
-            var wantShield = c != null && c.ShieldArc > 0;
-            if (shield != null && (!wantShield || shieldTeam != (int)Team)) { Destroy(shield); shield = null; }
-            if (wantShield && shield == null)
+        }
+
+        /// <summary>Builds (or rebuilds) the shield of the weapon that gives it, in our team colour.</summary>
+        private void EnsureShield(int weaponIndex)
+        {
+            if (shield != null && shieldWeapon == weaponIndex && shieldTeam == (int)Team) return;
+            shield?.Destroy();
+            shield = null;
+            shieldWeapon = weaponIndex;
+            shieldTeam = (int)Team;
+            var spec = defs.Weapon(weaponIndex)?.Shield;
+            if (spec != null) shield = new ShieldView(spec, MaterialLibrary.TeamColor(Team), mats, own: false, transform);
+        }
+
+        /// <summary>Crit boosted (kritz): a pulsing team-coloured glow around the weapon hand.</summary>
+        private void UpdateCritGlow(bool on)
+        {
+            if (on && critLight == null)
             {
-                shield = WeaponModels.BuildShieldWall(c, MaterialLibrary.TeamColor(Team), mats, own: false, transform);
-                shieldTeam = (int)Team;
+                var c = Color.Lerp(MaterialLibrary.TeamColor(Team), Color.white, 0.2f);
+                critLight = new GameObject("Crit Glow").AddComponent<Light>();
+                critLight.transform.SetParent(RightHandT, false);
+                critLight.type = LightType.Point;
+                critLight.range = 2.2f;
+                critLight.color = c;
+                critLight.shadows = LightShadows.None;
+                critHalo = MapWorld.Primitive(PrimitiveType.Sphere, RightHandT, RightHandT.position, Vector3.one * 0.38f, mats.Unlit(new Color(c.r, c.g, c.b, 0.3f)));
+                critHalo.layer = 2;
             }
+            if (critLight == null) return;
+            if (critLight.gameObject.activeSelf != on) { critLight.gameObject.SetActive(on); critHalo.SetActive(on); }
+            if (!on) return;
+            var pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 9f);
+            critLight.intensity = 2.5f + 2f * pulse;
+            critHalo.transform.localPosition = new Vector3(0, 0, 0.25f);
+            critHalo.transform.localScale = Vector3.one * (0.32f + 0.1f * pulse);
         }
 
         /// <summary>Interpolates to the given server time and updates visuals.</summary>
@@ -245,16 +276,17 @@ namespace TFVR.Client
             if (weapon != null && !weaponKeepsGripHold) weapon.Root.transform.rotation = p.AimRot.ToUnity();
             HitCapsule.center = new Vector3(p.HeadPos.x, headY * 0.5f * bodyScale, p.HeadPos.z);
             HitCapsule.height = (headY + 0.2f) * bodyScale;
-            if (shield != null && shield.activeSelf != latest.ShieldUp) shield.SetActive(latest.ShieldUp);
-            if (shield != null && latest.ShieldUp)
+            if (latest.ShieldUp && latest.ShieldWeapon != Protocol.StockWeapon) EnsureShield(latest.ShieldWeapon);
+            if (shield != null)
             {
-                // The wall swings around the body, steered by the hand without the gun (the one farther from the aim
-                // origin), exactly like the server places it.
+                shield.Visible = latest.ShieldUp;
+                // The shield swings around the body, steered by the hand without the gun (the one farther from the
+                // aim origin), with the same smoothing the server uses.
                 var leftIsOff = Vector3.Distance(p.LeftPos.ToUnity(), p.AimPos.ToUnity()) > Vector3.Distance(p.RightPos.ToUnity(), p.AimPos.ToUnity());
                 var off = leftIsOff ? leftHand : RightHandT;
-                if (ShieldWall.For(defs.Class(ClassIndex), p.Position, p.Position + p.HeadPos * bodyScale, off.forward.ToVec3(), out var wall))
-                    WeaponModels.PlaceShieldWall(shield, wall);
+                shield.Update(feet, feet + p.HeadPos.ToUnity() * bodyScale, off.forward, Time.deltaTime);
             }
+            UpdateCritGlow(latest.CritBoosted);
 
             var cam = Camera.main;
             nameTag.transform.position = Head.position + Vector3.up * 0.3f;
@@ -295,6 +327,7 @@ namespace TFVR.Client
         {
             Id = s.Id, Team = s.Team, Alive = s.Alive, HasFlag = s.HasFlag, Firing = s.Firing, Grounded = s.Grounded,
             ClassId = s.ClassId, ActiveSlot = s.ActiveSlot, WeaponIndex = s.WeaponIndex, ShieldUp = s.ShieldUp,
+            ShieldWeapon = s.ShieldWeapon, CritBoosted = s.CritBoosted,
             Health = s.Health, BeamTargetId = s.BeamTargetId, Pose = pose,
         };
 

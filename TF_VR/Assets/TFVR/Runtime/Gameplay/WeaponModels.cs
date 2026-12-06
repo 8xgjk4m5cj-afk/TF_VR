@@ -122,46 +122,6 @@ namespace TFVR.Client
             return b;
         }
 
-        /// <summary>Look of the barrier wall, in one place.</summary>
-        public static class ShieldLook
-        {
-            public const float FillAlpha = 0.16f;      // the see-through face, as others see it
-            public const float FrameAlpha = 0.8f;      // the bright border
-            public const float OwnFillAlpha = 0.07f;   // your own wall is fainter so it doesn't get in your way
-            public const float OwnFrameAlpha = 0.45f;
-            public const float FrameThickness = 0.035f;
-        }
-
-        /// <summary>Barrier wall (ClassDef.ShieldArc, see ShieldWall): a flat translucent panel with a bright border.
-        /// Its size changes with distance, so place (and size) it every frame with <see cref="PlaceShieldWall"/>.</summary>
-        public static GameObject BuildShieldWall(ClassDef c, Color teamColor, MaterialLibrary mats, bool own, Transform parent = null)
-        {
-            var root = new GameObject("Barrier Wall");
-            if (parent != null) root.transform.SetParent(parent, false);
-            var fill = new Color(teamColor.r, teamColor.g, teamColor.b, own ? ShieldLook.OwnFillAlpha : ShieldLook.FillAlpha);
-            var edge = new Color(Mathf.Lerp(teamColor.r, 1f, 0.35f), Mathf.Lerp(teamColor.g, 1f, 0.35f), Mathf.Lerp(teamColor.b, 1f, 0.35f), own ? ShieldLook.OwnFrameAlpha : ShieldLook.FrameAlpha);
-            // Children in a fixed order: fill, top, bottom, left, right (PlaceShieldWall relies on it).
-            Part(root, PrimitiveType.Cube, Vector3.zero, Vector3.one, mats.Unlit(fill));
-            for (var i = 0; i < 4; i++) Part(root, PrimitiveType.Cube, Vector3.zero, Vector3.one, mats.Unlit(edge));
-            foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            return root;
-        }
-
-        public static void PlaceShieldWall(GameObject wallObject, ShieldWall wall)
-        {
-            var root = wallObject.transform;
-            root.SetPositionAndRotation(wall.Center.ToUnity(), Quaternion.LookRotation(wall.Normal.ToUnity(), Vector3.up));
-            var w = wall.Width;
-            var h = wall.Height;
-            var t = ShieldLook.FrameThickness;
-            void Set(int i, Vector3 pos, Vector3 size) { var c = root.GetChild(i); c.localPosition = pos; c.localScale = size; }
-            Set(0, Vector3.zero, new Vector3(w, h, 0.01f));
-            Set(1, new Vector3(0, h * 0.5f, 0), new Vector3(w + t, t, t));
-            Set(2, new Vector3(0, -h * 0.5f, 0), new Vector3(w + t, t, t));
-            Set(3, new Vector3(-w * 0.5f, 0, 0), new Vector3(t, h, t));
-            Set(4, new Vector3(w * 0.5f, 0, 0), new Vector3(t, h, t));
-        }
-
         /// <summary>The round/magazine held in the hand during a hands-on reload, by weapon model.</summary>
         public static GameObject BuildAmmoItem(string model, Color teamColor, MaterialLibrary mats, Transform parent)
         {

@@ -121,7 +121,8 @@ namespace TFVR.Client
                 {
                     var e = ExplosionMsg.Read(r);
                     var pos = e.Position.ToUnity();
-                    App.Fx.Explosion(pos, e.Radius);
+                    if (e.Crit) App.Fx.CritExplosion(pos, e.Radius, MaterialLibrary.TeamColor(TeamOf(e.OwnerId)));
+                    else App.Fx.Explosion(pos, e.Radius);
                     App.Sounds.Play("explosion", pos, 1f);
                     var d = Vector3.Distance(pos, App.Rig.Head.position);
                     if (d < e.Radius * 2.5f) App.Haptic(Mathf.Lerp(0.9f, 0.2f, d / (e.Radius * 2.5f)), 0.2f, both: true);
@@ -298,19 +299,29 @@ namespace TFVR.Client
         private void OnDamage(DamageMsg d)
         {
             var pos = d.Position.ToUnity();
+            var critHit = (d.Flags & DamageFlags.Crit) != 0;
             if (d.VictimId == LocalId && d.AttackerId != LocalId || d.VictimId == LocalId && (d.Flags & DamageFlags.Self) != 0)
             {
                 App.Hud.Hurt();
-                App.Sounds.Play2D("hurt", 0.7f);
-                App.Haptic(0.6f, 0.12f, both: true);
+                App.Sounds.Play2D(critHit ? "crit" : "hurt", 0.7f);
+                App.Haptic(critHit ? 1f : 0.6f, critHit ? 0.25f : 0.12f, both: true);
             }
             if (d.AttackerId == LocalId && d.VictimId != LocalId)
             {
-                var crit = (d.Flags & DamageFlags.Headshot) != 0;
+                var headshot = (d.Flags & DamageFlags.Headshot) != 0;
                 App.Hud.HitMarker();
-                // Distinct "ding" so hits are unmistakable; headshots ring higher. A kill gets its own sound in OnDeath.
-                if (d.VictimHealth > 0) App.Sounds.Play2D(crit ? "hitmarker_crit" : "hitmarker", 0.85f);
-                App.Fx.DamageNumber(pos, d.Amount, false, crit);
+                // Distinct "ding" so hits are unmistakable; headshots ring higher, crits ring a chord. A kill gets its
+                // own sound in OnDeath.
+                if (critHit) App.Sounds.Play2D("crit", 0.9f);
+                else if (d.VictimHealth > 0) App.Sounds.Play2D(headshot ? "hitmarker_crit" : "hitmarker", 0.85f);
+                App.Fx.DamageNumber(pos, d.Amount, false, headshot || critHit);
+                if (critHit)
+                {
+                    // Crits are meant to be loud: big green text, a starburst and a hard buzz in the hand.
+                    App.Fx.CritText(pos);
+                    App.Fx.CritBurst(pos, MaterialLibrary.TeamColor(LocalTeam));
+                    App.Haptic(1f, 0.15f);
+                }
             }
         }
 
@@ -344,11 +355,18 @@ namespace TFVR.Client
 
         private void OnFireFx(FireFxMsg f)
         {
+            if (f.ShooterId == LocalId) { if (f.Crit) Weapons?.ServerCritFx(f.Ends); return; }
             if (!Avatars.TryGetValue(f.ShooterId, out var av)) return;
             var def = Defs.Weapon(f.WeaponIndex);
             var from = av.Muzzle != null ? av.Muzzle.position : f.Origin.ToUnity();
             App.Fx.MuzzleFlash(from, av.Muzzle != null ? av.Muzzle.forward : Vector3.forward);
             App.Sounds.Play(SoundBank.ShotFor(def?.Model ?? "pistol"), from, 0.9f);
+            if (f.Crit)
+            {
+                App.Sounds.Play("critshot", from, 0.9f);
+                foreach (var end in f.Ends) App.Fx.CritTracer(from, end.ToUnity(), MaterialLibrary.TeamColor(av.Team));
+                return;
+            }
             var color = Color.Lerp(MaterialLibrary.TeamColor(av.Team), new Color(1f, 0.9f, 0.6f), 0.6f);
             foreach (var end in f.Ends) App.Fx.Tracer(from, end.ToUnity(), color);
         }
@@ -488,6 +506,26 @@ namespace TFVR.Client
                 trail.startColor = new Color(1f, 0.8f, 0.5f, 0.8f);
                 trail.endColor = new Color(0.5f, 0.5f, 0.5f, 0f);
             }
+            if (p.Crit)
+            {
+                // Crit projectile: a glowing team-coloured halo, light and a bright trail.
+                var c = Color.Lerp(color, Color.white, 0.25f);
+                var halo = MapWorld.Primitive(PrimitiveType.Sphere, go.transform, go.transform.position, Vector3.one * 0.35f, App.Mats.Unlit(new Color(c.r, c.g, c.b, 0.45f)));
+                halo.transform.localPosition = Vector3.zero;
+                halo.transform.localScale = new Vector3(0.35f / Mathf.Max(0.01f, go.transform.localScale.x), 0.35f / Mathf.Max(0.01f, go.transform.localScale.y), 0.35f / Mathf.Max(0.01f, go.transform.localScale.z));
+                var light = go.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = c;
+                light.range = 3f;
+                light.intensity = 3f;
+                light.shadows = LightShadows.None;
+                if (!go.TryGetComponent<TrailRenderer>(out var trail)) trail = go.AddComponent<TrailRenderer>();
+                trail.sharedMaterial = App.Mats.Additive;
+                trail.time = 0.5f;
+                trail.widthMultiplier = 0.16f;
+                trail.startColor = new Color(c.r, c.g, c.b, 0.95f);
+                trail.endColor = new Color(c.r, c.g, c.b, 0f);
+            }
             return go;
         }
 
@@ -551,8 +589,13 @@ namespace TFVR.Client
             App.Hud.SetHealth(Local.Health, Local.MaxHealth > 0 ? Local.MaxHealth : cls?.Health ?? 100, Alive && serverAlive);
             if (Alive && Weapons != null) App.Hud.SetWeapon(Weapons.Current, Local.Clip[Weapons.Slot], Local.Reserve[Weapons.Slot], (Local.ReloadingMask & (1 << Weapons.Slot)) != 0);
             else App.Hud.SetWeapon(null, 0, 0, false);
-            var hasWall = Alive && cls != null && cls.ShieldArc > 0;
-            App.Hud.SetShield(hasWall, Local.ShieldFraction, Local.ShieldUp, Local.ShieldBroken, Local.ShieldResist);
+            // Special line above the ammo: barrier shield energy, kritz charge, or "crits active" on a kritzed patient.
+            var hasShield = Alive && Weapons?.ShieldWeapon != null;
+            var kritz = Alive ? Weapons?.KritzWeapon : null;
+            App.Hud.SetShield(hasShield, Local.ShieldFraction, Local.ShieldUp, Local.ShieldBroken, Local.ShieldResist);
+            if (!hasShield) App.Hud.SetKritz(Alive && (kritz != null || Local.CritBoosted), kritz != null, Local.KritzCharge, Local.CritBoosted);
+            if (Alive && Local.CritBoosted && !wasCritBoosted) App.Sounds.Play2D("kritz", 0.8f);
+            wasCritBoosted = Alive && Local.CritBoosted;
             if (!Alive && Teams.IsPlaying(LocalTeam))
             {
                 var left = Local.RespawnIn > 0 ? Local.RespawnIn : Mathf.Max(0, RespawnAt - Time.time);
@@ -568,6 +611,10 @@ namespace TFVR.Client
                 SendState();
             }
         }
+
+        private bool wasCritBoosted;
+
+        private Team TeamOf(byte playerId) => Players.TryGetValue(playerId, out var info) ? info.Team : Team.Unassigned;
 
         private void SendState()
         {

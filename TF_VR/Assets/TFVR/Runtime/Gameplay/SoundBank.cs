@@ -53,6 +53,10 @@ namespace TFVR.Client
             // Hit feedback: a bright bell "ding" (higher for headshots) and a two-note kill confirm.
             clips["hitmarker"] = Bell(new[] { 1568f }, 0.22f, 0.5f);
             clips["hitmarker_crit"] = Bell(new[] { 2093f }, 0.26f, 0.55f);
+            // Critical hits: a bright three-note chime for the attacker, a sharp zap on crit shots, and a rising chord when kritz pops.
+            clips["crit"] = Bell(new[] { 1319f, 1976f, 2637f }, 0.4f, 0.65f);
+            clips["critshot"] = Tone(new[] { 1760f, 880f }, 0.06f, 0.35f);
+            clips["kritz"] = Tone(new[] { 523f, 659f, 784f, 1047f }, 0.09f, 0.5f);
             clips["killding"] = Bell(new[] { 1568f, 2349f }, 0.16f, 0.55f);
             // Hands-on reload: a shell/rocket clunking in, and a magazine seating.
             clips["load"] = Noise(0.09f, 45f, 0.8f, 0.7f, 220f);

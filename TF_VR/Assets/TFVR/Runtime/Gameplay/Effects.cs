@@ -149,6 +149,80 @@ namespace TFVR.Client
             smoke.Emit(12);
         }
 
+        // ------------------------------------------------------------------ critical hits (meant to be loud)
+
+        /// <summary>Look of crits, in one place.</summary>
+        public static class CritLook
+        {
+            public static readonly Color Text = new Color(0.45f, 1f, 0.3f);   // classic bright green "CRITICAL HIT!!!"
+            public const float TracerWidth = 0.035f, TracerTime = 0.3f;
+            public const int BurstRays = 10;
+            public const float BurstLength = 0.9f;
+        }
+
+        /// <summary>Glowing team-coloured tracer with a white-hot core.</summary>
+        public void CritTracer(Vector3 from, Vector3 to, Color team)
+        {
+            var glow = Color.Lerp(team, Color.white, 0.25f);
+            glow.a = 1f;
+            Tracer(from, to, glow, CritLook.TracerWidth, CritLook.TracerTime);
+            Tracer(from, to, new Color(1f, 1f, 1f, 0.95f), CritLook.TracerWidth * 0.35f, CritLook.TracerTime * 0.7f);
+        }
+
+        /// <summary>Starburst of light rays, a flash and a shower of sparks where a crit lands.</summary>
+        public void CritBurst(Vector3 at, Color team)
+        {
+            var c = Color.Lerp(team, Color.white, 0.4f);
+            for (var i = 0; i < CritLook.BurstRays; i++)
+            {
+                var dir = Random.onUnitSphere;
+                Tracer(at, at + dir * CritLook.BurstLength * Random.Range(0.6f, 1.2f), c, 0.025f, 0.22f);
+            }
+            var s = GetSphere();
+            s.transform.position = at;
+            s.transform.localScale = Vector3.one * 0.1f;
+            s.GetComponent<Renderer>().sharedMaterial = mats.Unlit(new Color(c.r, c.g, c.b, 0.8f));
+            active.Add(new Fx { Start = Time.time, Duration = 0.18f, Sphere = s, MaxScale = 0.7f });
+            sparks.transform.position = at;
+            sparks.Emit(24);
+        }
+
+        /// <summary>Big green "CRITICAL HIT!!!" that pops above the victim.</summary>
+        public void CritText(Vector3 at)
+        {
+            var t = GetText();
+            t.text = "<b>CRITICAL\nHIT!!!</b>";
+            t.richText = true;
+            t.color = CritLook.Text;
+            var cam = Camera.main;
+            var pos = at + Vector3.up * 0.8f;
+            var dist = 3f;
+            if (cam != null)
+            {
+                var toCam = cam.transform.position - pos;
+                dist = toCam.magnitude;
+                pos += toCam.normalized * Mathf.Min(0.6f, dist * 0.3f);
+            }
+            t.characterSize = 0.06f * Mathf.Clamp(dist / 4f, 0.8f, 6f);
+            t.transform.position = pos;
+            active.Add(new Fx { Start = Time.time, Duration = 1.3f, Text = t, Velocity = Vector3.up * (0.5f + dist * 0.04f), BaseSize = t.characterSize });
+        }
+
+        /// <summary>A crit explosion: the normal blast plus a team-coloured shock sphere and extra sparks.</summary>
+        public void CritExplosion(Vector3 at, float radius, Color team)
+        {
+            Explosion(at, radius);
+            var s = GetSphere();
+            s.transform.position = at;
+            s.transform.localScale = Vector3.one * 0.2f;
+            var c = Color.Lerp(team, Color.white, 0.3f);
+            s.GetComponent<Renderer>().sharedMaterial = mats.Unlit(new Color(c.r, c.g, c.b, 0.55f));
+            active.Add(new Fx { Start = Time.time, Duration = 0.45f, Sphere = s, MaxScale = radius * 2.2f });
+            sparks.transform.position = at;
+            sparks.Emit(40);
+            for (var i = 0; i < CritLook.BurstRays; i++) Tracer(at, at + Random.onUnitSphere * radius * 1.6f, c, 0.04f, 0.3f);
+        }
+
         public void Impact(Vector3 at, Vector3 normal)
         {
             sparks.transform.position = at + normal * 0.02f;

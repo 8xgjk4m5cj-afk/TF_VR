@@ -13,12 +13,12 @@ Units: meters, seconds, hit points. Player speed for reference: walking 2.8-6 m/
 
 | Class | Health | Speed (m/s) | Jumps | Jump / air jump height (m) | Regen (hp/s) | Stock weapons | Notes |
 |---|---|---|---|---|---|---|---|
-| Runner | 125 | 9 | 2 | 2.2 / 4.4 | 0 | Scattergun, Pistol, Bat | accel 120 m/s^2 (0.08 s to full speed); air accel 40 m/s^2 up to run speed (0.23 s) |
-| Rocketeer | 200 | 3.4 | 1 | 1.1 | 0 | Rocket Launcher, Shotgun, Shovel | accel 80 m/s^2 (0.04 s to full speed) |
-| Bulwark | 300 | 2.8 | 1 | 0.9 | 0 | Minigun, Shotgun, Fists | body size x1.5; accel 80 m/s^2 (0.04 s to full speed) |
-| Mender | 150 | 4 | 1 | 1.1 | 3 | Heal Beam, Syringe Gun, Bonesaw | accel 80 m/s^2 (0.05 s to full speed); barrier wall (alt-fire to raise; stays up until it breaks): 60 degrees wide, 0.8-2.5 m out (0.92-2.89 m wide), 500 hp, wears down 10 hp/s (lasts 50 s untouched), stops 100% of bullets and 100% of blasts; when it breaks you take 50% less damage for 3 s, then it recharges 8-30 hp/s (about 30.04 s) before it can be raised again |
-| Bomber | 175 | 3.6 | 1 | 1.1 | 0 | Grenade Launcher, Sticky Launcher, Mallet | accel 80 m/s^2 (0.05 s to full speed) |
-| Marksman | 125 | 3.8 | 1 | 1.1 | 0 | Charge Rifle, SMG, Machete | accel 80 m/s^2 (0.05 s to full speed) |
+| Runner | 125 | 9 | 2 | 2.2 / 4.4 | 0 | Scattergun, Pistol, Bat | instant ground control (the stick sets your speed); instant air control on ordinary jumps (the stick sets your speed, up to run speed) |
+| Rocketeer | 200 | 3.4 | 1 | 1.1 | 0 | Rocket Launcher, Shotgun, Shovel | instant ground control (the stick sets your speed) |
+| Bulwark | 300 | 2.8 | 1 | 0.9 | 0 | Minigun, Shotgun, Fists | body size x1.5; instant ground control (the stick sets your speed) |
+| Mender | 150 | 4 | 1 | 1.1 | 3 | Heal Beam, Syringe Gun, Bonesaw | instant ground control (the stick sets your speed) |
+| Bomber | 175 | 3.6 | 1 | 1.1 | 0 | Grenade Launcher, Sticky Launcher, Mallet | instant ground control (the stick sets your speed) |
+| Marksman | 125 | 3.8 | 1 | 1.1 | 0 | Charge Rifle, SMG, Machete | instant ground control (the stick sets your speed) |
 
 ## Weapons
 
@@ -29,8 +29,8 @@ Damage is per bullet/pellet/projectile at close range. DPS = damage x pellets / 
 
 | Slot | Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Primary (stock) | Scattergun | hitscan | 6 | 10 | 0.15 | 400 | 6 / 32 | 1.4 s, one at a time | unlimited | 10-40, x0.4 | *Six quick shells. Devastating up close.* |
-| Primary | Twin Burst | hitscan | 6 | 14 | 0.3 | 280 | 2 / 32 | 1.2 s, magazine | unlimited | 8-30, x0.35 | *Two huge blasts, then a fast full reload. Ambush, then run.* |
+| Primary (stock) | Scattergun | hitscan | 6 | 10 | 0.15 | 400 | 6 / 32 | 1.4 s, one at a time | unlimited | 10-40, x0.4 | *Six quick shells. Devastating up close.*; VR spread-ring crosshair |
+| Primary | Twin Burst | hitscan | 6 | 14 | 0.3 | 280 | 2 / 32 | 1.2 s, magazine | unlimited | 8-30, x0.35 | *Two huge blasts, then a fast full reload. Ambush, then run.*; VR spread-ring crosshair |
 | Secondary (stock) | Pistol | hitscan | 15 | 1 | 0.17 | 88.24 | 12 / 36 | 1.25 s, magazine | unlimited | 12-40, x0.5 | *Fast, accurate backup.* |
 | Secondary | Tack Driver | hitscan | 26 | 1 | 0.4 | 65 | 6 / 24 | 1.5 s, magazine | unlimited | 20-50, x0.6 | *Slow, heavy, pinpoint revolver. Rewards headshots.*; headshot x1.5 |
 | Melee (stock) | Bat | melee | 35 | 1 | 0.5 | 70 | - | - | 1.6 m | - | *Quick swings. Run faster while it's out.*; move x1.5 while held |
@@ -62,8 +62,8 @@ Damage is per bullet/pellet/projectile at close range. DPS = damage x pellets / 
 
 | Slot | Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Primary (stock) | Heal Beam | beam | 10 | 1 | 0.1 | - | - | - | 12 m | - | *Steady heals and big overheal. You're pulled along with your patient.*; heals 30 hp/s (up to x3), overheal x1.5; pulls the healer along when the patient is blasted; healer matches a faster patient's speed |
-| Primary | Triage Beam | beam | 10 | 1 | 0.1 | - | - | - | 12 m | - | *Heals 50% faster but barely overheals. Keeps a push alive, can't stack buffs.*; heals 45 hp/s (up to x3), overheal x1.15; pulls the healer along when the patient is blasted; healer matches a faster patient's speed |
+| Primary (stock) | Heal Beam | beam | 10 | 1 | 0.1 | - | - | - | 12 m | - | *Steady heals and big overheal. Healing charges KRITZ: Special (off-hand trigger) gives you and your patient crits.*; heals 30 hp/s (up to x3), overheal x1.5; kritz: 40 s of healing charges 8 s of crits (Special); pulls the healer along when the patient is blasted; healer matches a faster patient's speed |
+| Primary | Triage Beam | beam | 10 | 1 | 0.1 | - | - | - | 12 m | - | *Locks on to the most injured teammate, doubles your walk speed while out, and carries a barrier shield (Special / off-hand trigger).*; move x2 while held; heals 45 hp/s (up to x3), overheal x1.15; auto-heals the most injured teammate in range; barrier shield (Special / off-hand trigger): 60 degrees, curved, 0.8-3.75 m out (0.8-3.75 m wide), 3.2 m tall; 10000 energy, drains 400/s while open, open 25 s untouched and 1 per damage stopped; refills 250-750/s 1.5 s after closing; empty = 6 s cooldown and 50% less damage for 3 s; pulls the healer along when the patient is blasted; healer matches a faster patient's speed |
 | Secondary (stock) | Syringe Gun | projectile | 10 | 1 | 0.11 | 95.24 | 40 / 150 | 1.6 s, magazine | 80 m | - | *Stream of arcing needles.* |
 | Secondary | Leech Darts | projectile | 22 | 1 | 0.35 | 62.86 | 10 / 60 | 1.6 s, magazine | 80 m | - | *Slower, harder darts that heal you for half the damage they deal.*; heals you 50% of damage dealt |
 | Melee (stock) | Bonesaw | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.6 m | - | *Heavy swing.*; move x1.5 while held |
