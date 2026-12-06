@@ -34,10 +34,14 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
 ## Class roles (the owner's vision, 2026-12-05)
 Internal names: Runner = scout, Rocketeer = soldier, Bulwark = heavy, Mender = medic, Bomber = demo,
 Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to design his buildings.
-- Heavy: meat shield (1.5x body) that forces enemies out of his path. His shield (2026-12-05, playtest pending) is a
-  flat translucent **barrier wall** 2.5 m out, 20 degrees wide, swinging around his body and steered by the off hand
-  (`Shared/Game/ShieldWall.cs`, the same geometry on client and server). It resists blasts and bullets and stops
-  projectiles; it does not block movement. The owner worries he may be too strong.
+- Heavy: meat shield (1.5x body) that forces enemies out of his path. No shield any more (it moved to the Mender).
+- Mender barrier (2026-12-05, playtest pending), his stand-in for an uber charge: a flat translucent wall, 60 degrees
+  wide, steered by the off hand around his body (`Shared/Game/ShieldWall.cs`, same geometry on client and server).
+  Pointing the hand level puts it 2.5 m out; pointing up or down pulls it in to 0.8 m. Alt-fire raises it, and
+  **once up it stays up until it breaks** (the owner wants it used until broken, not toggled; it also wears down
+  slowly, `ShieldDrain`). It has its own HP instead of a timer; when it breaks the Mender alone gets brief damage
+  resistance to retreat, then it recharges (slow when empty, faster as it fills) and can be raised again when full. Server logic: `UpdateShield`/`DamageShield` in `ServerCore/GameServer.Combat.cs`;
+  numbers are the `Shield*` fields in `Roster/Mender.cs`.
 - Demo: lays walls of damage behind the heavy, or lands high-damage direct hits.
 - Scout: flanks, dodges, surgically removes enemies.
 - Soldier: "goes apeshit". Free rocket jumps: no self-damage unless the blast also hits an enemy.
@@ -60,8 +64,11 @@ Open questions: demo health vs soldier, medic rework, sniper rework, engineer. A
   Put `docs/STATS.md` next to `TF_VR.exe` in the zip.
 - On the Mac there is no .NET SDK. Compile `Shared` + `ServerCore` + `Server/TFVR.Server` with Unity's bundled
   `NetCoreRuntime/dotnet` + `DotNetSdkRoslyn/csc.dll` for quick server tests.
-- Gameplay numbers (class speed, jumps, health, weapons) live in `TF_VR/Assets/TFVR/Shared/Game/GameDefs.cs`
-  (built-in defaults). `tfvr/cfg/gamedefs.json` holds per-server **overrides only** (format 2). Older full-copy
+- Gameplay numbers (class speed, jumps, health, weapons) live in `TF_VR/Assets/TFVR/Shared/Game/Roster/<Class>.cs`,
+  one file per class holding its stats and every weapon it can equip (stock + alternates). The field meanings are in
+  `WeaponDef.cs` / `ClassDef.cs`; `GameDefs.cs` is the container. Loadouts (2026-12-05, playtest pending): players
+  pick one weapon per slot on the class screen ("Loadout"); a weapon belongs to a class/slot through
+  `WeaponDef.ClassId`/`Slot`; the server validates picks at spawn (`GameDefs.LoadoutWeaponIndex`). `tfvr/cfg/gamedefs.json` holds per-server **overrides only** (format 2). Older full-copy
   files are moved to `gamedefs.old.json` automatically, because they used to freeze servers on stale numbers.
 - Graphics presets (GPU load / fan noise) live in `Runtime/Core/GraphicsQuality.cs`, chosen in Settings.
 - Shared/ and ServerCore/ are compiled by both Unity and the .NET server: keep them netstandard2.1 / C# 9, no UnityEngine.

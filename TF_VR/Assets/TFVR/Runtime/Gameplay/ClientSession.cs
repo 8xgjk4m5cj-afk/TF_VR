@@ -275,6 +275,7 @@ namespace TFVR.Client
         {
             teleportId = s.TeleportId;
             LocalClass = s.ClassId;
+            for (var slot = 0; slot < 3; slot++) spawnLoadout[slot] = s.Weapons[slot];
             Alive = true;
             var cls = Defs.Class(s.ClassId);
             var rig = App.Rig;
@@ -548,8 +549,10 @@ namespace TFVR.Client
             var serverAlive = Local.Alive;
             if (Alive && Weapons != null) Weapons.Update(dt, !App.Menu.Visible);
             App.Hud.SetHealth(Local.Health, Local.MaxHealth > 0 ? Local.MaxHealth : cls?.Health ?? 100, Alive && serverAlive);
-            if (Alive && Weapons != null) App.Hud.SetWeapon(Defs.SlotWeapon(LocalClass, Weapons.Slot), Local.Clip[Weapons.Slot], Local.Reserve[Weapons.Slot], (Local.ReloadingMask & (1 << Weapons.Slot)) != 0);
+            if (Alive && Weapons != null) App.Hud.SetWeapon(Weapons.Current, Local.Clip[Weapons.Slot], Local.Reserve[Weapons.Slot], (Local.ReloadingMask & (1 << Weapons.Slot)) != 0);
             else App.Hud.SetWeapon(null, 0, 0, false);
+            var hasWall = Alive && cls != null && cls.ShieldArc > 0;
+            App.Hud.SetShield(hasWall, Local.ShieldFraction, Local.ShieldUp, Local.ShieldBroken, Local.ShieldResist);
             if (!Alive && Teams.IsPlaying(LocalTeam))
             {
                 var left = Local.RespawnIn > 0 ? Local.RespawnIn : Mathf.Max(0, RespawnAt - Time.time);
@@ -607,12 +610,39 @@ namespace TFVR.Client
             App.ShowClassSelect();
         }
 
-        public void JoinClass(int classIndex)
+        /// <summary>Pick a class; your saved loadout for it (Settings > loadouts) goes along.</summary>
+        public void JoinClass(int classIndex, bool closeMenus = true)
         {
-            Net.Send(C2S.JoinClass, w => w.WriteByte((byte)classIndex));
+            var picks = LoadoutChoices(classIndex);
+            Net.Send(C2S.JoinClass, w =>
+            {
+                w.WriteByte((byte)classIndex);
+                for (var slot = 0; slot < 3; slot++) w.WriteByte(picks[slot] >= 0 ? (byte)picks[slot] : Protocol.StockWeapon);
+            });
             if (LocalClass < 0) LocalClass = classIndex;
-            App.CloseMenus();
+            if (closeMenus) App.CloseMenus();
         }
+
+        /// <summary>The weapon index you picked for each slot of a class (-1 = stock), from your saved settings.</summary>
+        public int[] LoadoutChoices(int classIndex)
+        {
+            var picks = new[] { -1, -1, -1 };
+            var c = Defs.Class(classIndex);
+            if (c == null) return picks;
+            for (var slot = 0; slot < 3; slot++)
+            {
+                var id = App.Settings.LoadoutPick(c.Id, slot);
+                var idx = id != null ? Defs.WeaponIndexOf(id) : -1;
+                if (idx >= 0 && Defs.SlotOptions(classIndex, slot).Contains(idx)) picks[slot] = idx;
+            }
+            return picks;
+        }
+
+        /// <summary>The weapon index you carry in a slot this life (as the server confirmed it at spawn).</summary>
+        public int LoadoutWeapon(int slot) => slot >= 0 && slot < 3 && spawnLoadout[slot] != Protocol.StockWeapon
+            ? spawnLoadout[slot] : Defs.SlotWeaponIndex(LocalClass, slot);
+
+        private readonly byte[] spawnLoadout = { Protocol.StockWeapon, Protocol.StockWeapon, Protocol.StockWeapon };
 
         public void SendChat(string text, bool teamOnly)
         {

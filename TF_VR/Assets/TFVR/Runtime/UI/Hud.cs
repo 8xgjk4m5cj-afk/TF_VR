@@ -55,7 +55,7 @@ namespace TFVR.Client
         private const float VrScale = 0.00068f; // m per HUD pixel at VrDistance
         private float depth = VrDistance;
         private Canvas canvas;
-        private Text health, healthLabel, ammo, weaponName, timer, objective, center, chat, respawn, scoreboardText, hint;
+        private Text health, healthLabel, ammo, weaponName, timer, objective, center, chat, respawn, scoreboardText, hint, shield;
         private RectTransform feedRoot;
         private Image healthBar, hitMarker, crosshair, scoreboardBg;
         private Image[] healthSegments;
@@ -348,6 +348,10 @@ namespace TFVR.Client
             chat = L("", 24, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(xr ? 220 : 40, (xr ? 280 : 170) + (helmet ? 14 : 0)), new Vector2(760, 240), FontStyle.Normal);
             chat.rectTransform.pivot = new Vector2(0, 0);
 
+            // Mender barrier readout, just above the weapon cluster (bottom right).
+            shield = L("", 26, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(xr ? -220 : -40, (xr ? 285 : 175) + (helmet ? 6 : 0)), new Vector2(460, 36));
+            shield.rectTransform.pivot = new Vector2(1, 0);
+
             crosshair = UIFactory.Panel(root, helmet ? new Color(HelmetTuning.Glow.r, HelmetTuning.Glow.g, HelmetTuning.Glow.b, 0.9f) : new Color(1, 1, 1, 0.85f), "Crosshair");
             UIFactory.Anchor(crosshair.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(6, 6));
             hitMarker = UIFactory.Panel(root, new Color(1f, 0.95f, 0.6f, 0f), "Hit");
@@ -381,6 +385,21 @@ namespace TFVR.Client
             healthBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(hp / (float)Mathf.Max(1, max)), 0);
             healthBar.color = over ? new Color(0.45f, 0.8f, 1f) : frac < 0.35f ? new Color(0.95f, 0.3f, 0.25f) : new Color(0.45f, 0.85f, 0.45f);
             health.color = low ? new Color(1f, 0.45f, 0.4f) : UIFactory.TextColor;
+        }
+
+        /// <summary>Mender barrier status: hp percent, raised/lowered, broken (recharging), and the brief retreat resistance.</summary>
+        public void SetShield(bool visible, float fraction, bool up, bool broken, bool resist)
+        {
+            if (shield == null) return;
+            if (!visible) { shield.text = ""; return; }
+            var pct = Mathf.RoundToInt(Mathf.Clamp01(fraction) * 100f);
+            var warn = helmet ? HelmetTuning.Warn : new Color(1f, 0.45f, 0.4f);
+            string state;
+            if (broken) state = "BROKEN - recharging";
+            else if (up) state = "UP";
+            else state = "ready (alt-fire)";
+            shield.text = $"BARRIER {pct}%  {state}" + (resist ? "  <b>RESIST</b>" : "");
+            shield.color = broken ? warn : up ? (helmet ? HelmetTuning.Overheal : new Color(0.45f, 0.8f, 1f)) : textColor;
         }
 
         public void SetWeapon(WeaponDef def, int clip, int reserve, bool reloading)

@@ -335,19 +335,33 @@ namespace TFVR.Server
 
             var point = PickSpawnPoint(p.Team);
             p.Alive = true;
-            p.MaxHealth = cls.Health;
-            p.Health = cls.Health;
             p.BodyScale = cls.Scale;
+            if (p.IsBot)
+            {
+                // Bots roll a random loadout each life, so every weapon shows up in play.
+                for (var slot = 0; slot < 3; slot++)
+                {
+                    var options = Defs.SlotOptions(p.ClassIndex, slot);
+                    p.Loadout[slot] = options.Count > 0 ? options[random.Next(options.Count)] : -1;
+                }
+            }
+            var healthBonus = 0;
             for (var slot = 0; slot < p.Weapons.Length; slot++)
             {
                 var ws = p.Weapons[slot];
-                ws.WeaponIndex = Defs.SlotWeaponIndex(p.ClassIndex, slot);
+                ws.WeaponIndex = Defs.LoadoutWeaponIndex(p.ClassIndex, slot, slot < p.Loadout.Length ? p.Loadout[slot] : -1);
                 ws.Def = Defs.Weapon(ws.WeaponIndex);
+                healthBonus += ws.Def?.MaxHealthBonus ?? 0;
                 ws.Fill();
                 ws.NextFire = 0;
                 ws.SpinUp = 0;
                 ws.LastFire = Now - 10f;
             }
+            p.MaxHealth = Math.Max(1, cls.Health + healthBonus);
+            p.Health = p.MaxHealth;
+            p.ShieldHp = cls.ShieldHealth;
+            p.ShieldUp = p.ShieldBroken = false;
+            p.ShieldResistUntil = -1;
             p.ActiveSlot = 0;
             p.SpawnedAt = Now;
             p.RespawnAt = -1;
@@ -364,6 +378,7 @@ namespace TFVR.Server
             p.Bot?.OnSpawn();
 
             var msg = new SpawnMsg { Position = point.Pos, Yaw = point.Yaw, ClassId = (byte)p.ClassIndex, Health = (short)p.Health, TeleportId = p.TeleportId };
+            for (var slot = 0; slot < 3; slot++) msg.Weapons[slot] = p.Weapons[slot].WeaponIndex >= 0 ? (byte)p.Weapons[slot].WeaponIndex : Protocol.StockWeapon;
             var w = Protocol.BeginFrame((byte)S2C.Spawn);
             msg.Write(w);
             p.Send(Protocol.EndFrame(w));

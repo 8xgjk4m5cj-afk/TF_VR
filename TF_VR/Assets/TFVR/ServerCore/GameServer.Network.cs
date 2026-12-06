@@ -54,7 +54,7 @@ namespace TFVR.Server
                 case C2S.RequestMap: HandleRequestMap(p, r.ReadString(), r.ReadString()); break;
                 case C2S.MapReady: HandleMapReady(p, r.ReadString(), r.ReadString()); break;
                 case C2S.JoinTeam: HandleJoinTeam(p, r.ReadByte()); break;
-                case C2S.JoinClass: HandleJoinClass(p, r.ReadByte()); break;
+                case C2S.JoinClass: HandleJoinClass(p, r.ReadByte(), new[] { r.ReadByte(), r.ReadByte(), r.ReadByte() }); break;
                 case C2S.Chat: HandleChat(p, r.ReadString(512), r.ReadBool()); break;
                 case C2S.Fire: if (p.InGame) HandleFire(p, FireMsg.Read(r)); break;
                 case C2S.Melee: if (p.InGame) HandleMelee(p, MeleeMsg.Read(r)); break;
@@ -269,10 +269,20 @@ namespace TFVR.Server
             Events.RaisePlayerChangedTeam(p, team);
         }
 
-        private void HandleJoinClass(ServerPlayer p, byte classId)
+        /// <summary>Class pick plus the weapon wanted in each slot (Protocol.StockWeapon = stock). The loadout is checked
+        /// against the class's options at spawn. Same class with a new loadout: instant in the spawn room / warm-up,
+        /// otherwise it applies at the next respawn.</summary>
+        private void HandleJoinClass(ServerPlayer p, byte classId, byte[] loadout)
         {
             if (classId >= Defs.Classes.Count) return;
             var first = p.ClassIndex < 0;
+            var loadoutChanged = false;
+            for (var slot = 0; slot < 3; slot++)
+            {
+                var want = loadout[slot] == Protocol.StockWeapon ? -1 : loadout[slot];
+                if (p.Loadout[slot] != want) loadoutChanged = true;
+                p.Loadout[slot] = want;
+            }
             p.DesiredClass = classId;
             p.InfoDirty = true;
             if (first || !p.Alive)
@@ -281,14 +291,15 @@ namespace TFVR.Server
                 if (first && Teams.IsPlaying(p.Team)) p.RespawnAt = Now;
                 return;
             }
-            if (p.ClassIndex == classId) return;
-            // In your own spawn room (or during warm-up/setup) a class change is instant.
+            if (p.ClassIndex == classId && !loadoutChanged) return;
+            // In your own spawn room (or during warm-up/setup) a class or loadout change is instant.
             if (Rules.InFreePlay || Rules.State == RoundState.Setup || InOwnSpawnRoom(p))
             {
                 KillSilently(p);
                 p.ClassIndex = classId;
                 Spawn(p);
             }
+            else if (p.ClassIndex == classId) SendMessage(p, MessageKind.Center, "New loadout when you respawn", 3f);
             else SendMessage(p, MessageKind.Center, $"You will respawn as {Defs.Class(classId).Name}", 3f);
         }
 

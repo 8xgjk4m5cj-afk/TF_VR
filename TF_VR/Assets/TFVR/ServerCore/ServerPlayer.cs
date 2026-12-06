@@ -61,6 +61,14 @@ namespace TFVR.Server
         public Team Team = Team.Unassigned;
         public int ClassIndex = -1;
         public int DesiredClass = -1;
+        /// <summary>Chosen weapon index per slot for <see cref="DesiredClass"/> (-1 = stock). Applied at spawn.</summary>
+        public readonly int[] Loadout = { -1, -1, -1 };
+
+        // Barrier wall (ClassDef.ShieldArc): hit points, raised/broken, and the brief resist after it breaks.
+        public float ShieldHp;
+        public bool ShieldUp, ShieldBroken;
+        public float ShieldResistUntil = -1;
+        public bool AltWasDown; // for alt-fire press detection
         public bool Alive;
         public float Health;
         public int MaxHealth = 100;
@@ -128,9 +136,11 @@ namespace TFVR.Server
             position = Pose.Position + (leftIsOff ? Pose.LeftPos : Pose.RightPos);
             forward = (leftIsOff ? Pose.LeftRot : Pose.RightRot).Forward;
         }
-        /// <summary>This player's barrier wall right now (false if their class has none).</summary>
+        /// <summary>This player's barrier wall right now (false if it isn't raised or their class has none).</summary>
         public bool Shield(ClassDef cls, out ShieldWall wall)
         {
+            wall = default;
+            if (!ShieldUp || !Alive) return false;
             OffHand(out _, out var fwd);
             return ShieldWall.For(cls, Pose.Position, HeadWorld, fwd, out wall);
         }

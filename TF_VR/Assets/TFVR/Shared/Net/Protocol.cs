@@ -16,8 +16,10 @@ namespace TFVR.Shared.Net
 {
     public static class Protocol
     {
-        public const ushort Version = 2;
-        public const string GameVersion = "0.2.0";
+        public const ushort Version = 3; // 3: loadouts (spawn weapons, snapshot weapon), barrier wall state
+        public const string GameVersion = "0.3.0";
+        /// <summary>Loadout byte meaning "the class's stock weapon".</summary>
+        public const byte StockWeapon = 255;
         public const int DefaultPort = 27015;
         public const int DefaultMasterPort = 27010;
         public const string GameFolder = "tfvr";
@@ -381,9 +383,21 @@ namespace TFVR.Shared.Net
         public byte ClassId;
         public short Health;
         public byte TeleportId;
+        /// <summary>The weapon index in each slot (the player's loadout as the server accepted it).</summary>
+        public byte[] Weapons = { Protocol.StockWeapon, Protocol.StockWeapon, Protocol.StockWeapon };
 
-        public void Write(NetWriter w) { w.WriteVec3(Position); w.WriteFloat(Yaw); w.WriteByte(ClassId); w.WriteShort(Health); w.WriteByte(TeleportId); }
-        public static SpawnMsg Read(NetReader r) => new SpawnMsg { Position = r.ReadVec3(), Yaw = r.ReadFloat(), ClassId = r.ReadByte(), Health = r.ReadShort(), TeleportId = r.ReadByte() };
+        public void Write(NetWriter w)
+        {
+            w.WriteVec3(Position); w.WriteFloat(Yaw); w.WriteByte(ClassId); w.WriteShort(Health); w.WriteByte(TeleportId);
+            for (var i = 0; i < 3; i++) w.WriteByte(Weapons[i]);
+        }
+
+        public static SpawnMsg Read(NetReader r)
+        {
+            var m = new SpawnMsg { Position = r.ReadVec3(), Yaw = r.ReadFloat(), ClassId = r.ReadByte(), Health = r.ReadShort(), TeleportId = r.ReadByte() };
+            for (var i = 0; i < 3; i++) m.Weapons[i] = r.ReadByte();
+            return m;
+        }
     }
 
     /// <summary>Server correction: move the local player (anti-cheat rubber band, admin teleport).</summary>
@@ -657,6 +671,8 @@ namespace TFVR.Shared.Net
         public bool Grounded;
         public byte ClassId;
         public byte ActiveSlot;
+        public byte WeaponIndex = Protocol.StockWeapon; // the weapon in their hand (loadouts differ per player)
+        public bool ShieldUp;                           // barrier wall raised
         public short Health;
         public byte BeamTargetId;
         public PlayerPose Pose;
@@ -751,12 +767,17 @@ namespace TFVR.Shared.Net
         public byte ReloadingMask;
         public uint LastStateSeq;
         public byte BeamTargetId;
+        /// <summary>Barrier wall: hit points as a fraction of full (0..1), and its state.</summary>
+        public float ShieldFraction;
+        public bool ShieldUp, ShieldBroken, ShieldResist;
 
         public void Write(NetWriter w)
         {
             w.WriteShort(Health); w.WriteShort(MaxHealth); w.WriteBool(Alive); w.WriteFloat(RespawnIn); w.WriteByte(ActiveSlot);
             for (var i = 0; i < 3; i++) { w.WriteShort(Clip[i]); w.WriteShort(Reserve[i]); }
             w.WriteByte(ReloadingMask); w.WriteUInt(LastStateSeq); w.WriteByte(BeamTargetId);
+            w.WriteByte((byte)MathUtil.Clamp((int)Math.Round(ShieldFraction * 255f), 0, 255));
+            w.WriteByte((byte)((ShieldUp ? 1 : 0) | (ShieldBroken ? 2 : 0) | (ShieldResist ? 4 : 0)));
         }
 
         public static LocalStateBlock Read(NetReader r)
@@ -764,6 +785,9 @@ namespace TFVR.Shared.Net
             var l = new LocalStateBlock { Health = r.ReadShort(), MaxHealth = r.ReadShort(), Alive = r.ReadBool(), RespawnIn = r.ReadFloat(), ActiveSlot = r.ReadByte() };
             for (var i = 0; i < 3; i++) { l.Clip[i] = r.ReadShort(); l.Reserve[i] = r.ReadShort(); }
             l.ReloadingMask = r.ReadByte(); l.LastStateSeq = r.ReadUInt(); l.BeamTargetId = r.ReadByte();
+            l.ShieldFraction = r.ReadByte() / 255f;
+            var s = r.ReadByte();
+            l.ShieldUp = (s & 1) != 0; l.ShieldBroken = (s & 2) != 0; l.ShieldResist = (s & 4) != 0;
             return l;
         }
     }
@@ -782,7 +806,7 @@ namespace TFVR.Shared.Net
         public List<SnapshotPlayer> Players = new List<SnapshotPlayer>();
         public List<SnapshotProjectile> Projectiles = new List<SnapshotProjectile>();
 
-        public const int PlayerBytes = 1 + 1 + 1 + 1 + 2 + 1 + 12 + 6 + 3 * (6 + 4);
+        public const int PlayerBytes = 1 + 1 + 1 + 1 + 1 + 2 + 1 + 12 + 6 + 3 * (6 + 4);
         public const int ProjectileBytes = 2 + 1 + 1 + 12 + 6;
 
         public static void WritePlayer(NetWriter w, SnapshotPlayer p)
@@ -793,7 +817,8 @@ namespace TFVR.Shared.Net
             if (p.HasFlag) flags |= 8;
             if (p.Firing) flags |= 16;
             if (p.Grounded) flags |= 32;
-            w.WriteByte(flags); w.WriteByte(p.ClassId); w.WriteByte(p.ActiveSlot); w.WriteShort(p.Health); w.WriteByte(p.BeamTargetId);
+            if (p.ShieldUp) flags |= 64;
+            w.WriteByte(flags); w.WriteByte(p.ClassId); w.WriteByte(p.ActiveSlot); w.WriteByte(p.WeaponIndex); w.WriteShort(p.Health); w.WriteByte(p.BeamTargetId);
             p.Pose.WriteRemote(w);
         }
 
@@ -802,8 +827,8 @@ namespace TFVR.Shared.Net
             var p = new SnapshotPlayer { Id = r.ReadByte() };
             var flags = r.ReadByte();
             p.Alive = (flags & 1) != 0; p.Team = (Team)((flags >> 1) & 3); p.HasFlag = (flags & 8) != 0;
-            p.Firing = (flags & 16) != 0; p.Grounded = (flags & 32) != 0;
-            p.ClassId = r.ReadByte(); p.ActiveSlot = r.ReadByte(); p.Health = r.ReadShort(); p.BeamTargetId = r.ReadByte();
+            p.Firing = (flags & 16) != 0; p.Grounded = (flags & 32) != 0; p.ShieldUp = (flags & 64) != 0;
+            p.ClassId = r.ReadByte(); p.ActiveSlot = r.ReadByte(); p.WeaponIndex = r.ReadByte(); p.Health = r.ReadShort(); p.BeamTargetId = r.ReadByte();
             p.Pose = PlayerPose.ReadRemote(r);
             return p;
         }

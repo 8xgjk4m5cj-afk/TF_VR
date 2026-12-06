@@ -40,7 +40,8 @@ namespace TFVR.Server
                 {
                     Id = p.Id, Team = p.Team, Alive = p.Alive, HasFlag = p.HasFlag, Firing = firing,
                     Grounded = (p.Buttons & StateButtons.Grounded) != 0, ClassId = p.ClassIndex < 0 ? Protocol.NoClass : (byte)p.ClassIndex,
-                    ActiveSlot = p.ActiveSlot, Health = (short)Math.Ceiling(Math.Max(0, p.Health)), BeamTargetId = p.HealTarget?.Id ?? 0, Pose = p.Pose,
+                    ActiveSlot = p.ActiveSlot, WeaponIndex = active != null && active.WeaponIndex >= 0 ? (byte)active.WeaponIndex : Protocol.StockWeapon,
+                    ShieldUp = p.ShieldUp && p.Alive, Health = (short)Math.Ceiling(Math.Max(0, p.Health)), BeamTargetId = p.HealTarget?.Id ?? 0, Pose = p.Pose,
                 });
             }
             snapProjectiles.Clear();
@@ -84,7 +85,10 @@ namespace TFVR.Server
                 Health = (short)Math.Ceiling(Math.Max(0, p.Health)), MaxHealth = (short)p.MaxHealth, Alive = p.Alive,
                 RespawnIn = p.Alive || p.RespawnAt < 0 ? 0 : Math.Max(0, p.RespawnAt - Now), ActiveSlot = p.ActiveSlot,
                 LastStateSeq = p.LastStateSeq, BeamTargetId = p.HealTarget?.Id ?? 0,
+                ShieldUp = p.ShieldUp && p.Alive, ShieldBroken = p.ShieldBroken, ShieldResist = Now < p.ShieldResistUntil,
             };
+            var cls = Defs.Class(p.ClassIndex);
+            if (cls != null && cls.ShieldArc > 0) l.ShieldFraction = MathUtil.Clamp01(p.ShieldHp / cls.ShieldHealth);
             for (var i = 0; i < 3; i++)
             {
                 var ws = p.Weapons[i];

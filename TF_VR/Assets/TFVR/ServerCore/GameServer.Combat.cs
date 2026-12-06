@@ -68,6 +68,7 @@ namespace TFVR.Server
                     p.Health = Math.Min(p.MaxHealth, p.Health + cls.Regen * dt);
                 if (p.Health > p.MaxHealth)
                     p.Health = Math.Max(p.MaxHealth, p.Health - p.MaxHealth * 0.5f / 15f * dt);
+                if (cls != null && cls.ShieldArc > 0) UpdateShield(p, cls, dt);
 
                 for (var i = 0; i < p.Weapons.Length; i++)
                 {
@@ -101,6 +102,67 @@ namespace TFVR.Server
                     FireWeapon(p, active, p.Pose.AimWorld, p.Pose.AimDir, p.RenderTime);
                 }
             }
+        }
+
+        // ------------------------------------------------------------------ barrier wall (ClassDef.ShieldArc)
+
+        /// <summary>Alt-fire raises the wall when it is fully charged. Once up it stays up until it breaks (enemy fire,
+        /// or its slow ShieldDrain), so it is a commitment like an uber, not something to flick on and off.
+        /// Broken, it recharges slowly when empty and faster as it fills, and can be raised again only when full.</summary>
+        private void UpdateShield(ServerPlayer p, ClassDef cls, float dt)
+        {
+            var alt = (p.Buttons & StateButtons.AltFire) != 0;
+            if (alt && !p.AltWasDown)
+            {
+                if (p.ShieldUp) SendMessage(p, MessageKind.Hint, "Barrier holds until it breaks", 1.5f);
+                else if (!p.ShieldBroken && p.ShieldHp > 0) p.ShieldUp = true;
+                else SendMessage(p, MessageKind.Hint, "Barrier is recharging", 1.5f);
+            }
+            p.AltWasDown = alt;
+
+            if (p.ShieldUp)
+            {
+                if (cls.ShieldDrain > 0) DamageShield(p, cls.ShieldDrain * dt);
+                return; // no refill while raised
+            }
+            var max = cls.ShieldHealth;
+            var rate = MathUtil.Lerp(cls.ShieldRegenSlow, cls.ShieldRegenFast, MathUtil.Clamp01(p.ShieldHp / max));
+            p.ShieldHp = Math.Min(max, p.ShieldHp + rate * dt);
+            if (p.ShieldBroken && p.ShieldHp >= max)
+            {
+                p.ShieldBroken = false;
+                SendMessage(p, MessageKind.Hint, "Barrier ready", 1.5f);
+            }
+        }
+
+        /// <summary>Damage soaked up by a raised wall. At 0 it breaks: down, locked until fully refilled, and its owner
+        /// alone gets a short damage resist to retreat.</summary>
+        private void DamageShield(ServerPlayer owner, float amount)
+        {
+            if (owner == null || !owner.ShieldUp || amount <= 0) return;
+            owner.ShieldHp -= amount;
+            if (owner.ShieldHp > 0) return;
+            var cls = Defs.Class(owner.ClassIndex);
+            owner.ShieldHp = 0;
+            owner.ShieldUp = false;
+            owner.ShieldBroken = true;
+            owner.ShieldResistUntil = Now + (cls?.ShieldBreakResistTime ?? 0f);
+            SendMessage(owner, MessageKind.Center, "BARRIER BROKEN - fall back!", 2f);
+        }
+
+        /// <summary>The nearest raised enemy wall (an enemy of <paramref name="shooter"/>) a ray hits before
+        /// <paramref name="maxDist"/>.</summary>
+        private ServerPlayer NearestEnemyWall(ServerPlayer shooter, Vec3 origin, Vec3 dir, float maxDist, float pad, out float t)
+        {
+            ServerPlayer best = null;
+            t = maxDist;
+            foreach (var o in Players)
+            {
+                if (!o.Alive || !o.InGame || !o.ShieldUp || o == shooter) continue;
+                if (shooter != null && o.Team == shooter.Team) continue;
+                if (o.Shield(Defs.Class(o.ClassIndex), out var wall) && wall.Ray(origin, dir, pad, out var tw) && tw < t) { best = o; t = tw; }
+            }
+            return best;
         }
 
         private static bool CanFire(WeaponState ws) => ws.Def != null && !ws.Reloading && (!ws.Def.UsesAmmo || ws.Clip > 0);
@@ -239,13 +301,22 @@ namespace TFVR.Server
                 var maxDist = def.EffectiveRange;
                 if (Map.World.Trace(origin, pd, maxDist, out var wh)) maxDist = wh.Distance;
                 var hit = TraceLagCompensated(p, origin, pd, maxDist, renderTime);
+                var chargeScale = def.ChargeMultiplier > 1 ? MathUtil.Lerp(1f, def.ChargeMultiplier, charge) : 1f;
+                // An enemy barrier wall in the way soaks up the bullet (all of it at ShieldBulletResist 1).
+                var wallOwner = NearestEnemyWall(p, origin, pd, hit.Player != null ? hit.Distance : maxDist, 0f, out var tWall);
+                var passed = 1f;
+                if (wallOwner != null)
+                {
+                    var resist = Defs.Class(wallOwner.ClassIndex)?.ShieldBulletResist ?? 1f;
+                    DamageShield(wallOwner, def.Damage * def.FalloffMultiplier(tWall) * chargeScale * resist);
+                    passed = 1f - resist;
+                    if (passed <= 0.001f) { ends.Add(origin + pd * tWall); continue; }
+                }
                 var end = origin + pd * (hit.Player != null ? hit.Distance : maxDist);
                 ends.Add(end);
                 if (hit.Player == null) continue;
-                var dmg = def.Damage * def.FalloffMultiplier(hit.Distance);
-                if (def.ChargeMultiplier > 1) dmg *= MathUtil.Lerp(1f, def.ChargeMultiplier, charge);
+                var dmg = def.Damage * def.FalloffMultiplier(hit.Distance) * chargeScale * passed;
                 if (hit.Head && def.HeadshotMultiplier > 1) dmg *= def.HeadshotMultiplier;
-                dmg *= 1f - ShieldBulletResist(p, hit.Player, origin, pd, hit.Distance);
                 totals.TryGetValue(hit.Player, out var acc);
                 totals[hit.Player] = (acc.dmg + dmg, acc.head || hit.Head, end);
             }
@@ -316,7 +387,7 @@ namespace TFVR.Server
             var limit = worldHit ? wh.Distance : dist;
 
             // Direct hits on enemies (and the owner is immune to its own projectile for the first 0.25s).
-            ServerPlayer direct = null;
+            ServerPlayer direct = null, shieldOwner = null;
             var directT = limit;
             var shieldT = -1f;
             foreach (var o in Players)
@@ -327,19 +398,20 @@ namespace TFVR.Server
                 // Enemy barrier walls stop rockets, grenades and stickies that fly into their outer face.
                 if (o.Shield(Defs.Class(o.ClassIndex), out var wall) && wall.Ray(pr.Position, dir, def.ProjectileRadius, out var ts) && ts <= directT)
                 {
-                    direct = null; directT = ts; shieldT = ts;
+                    direct = null; directT = ts; shieldT = ts; shieldOwner = o;
                 }
                 if (def.Sticky) continue; // stickies only attach to the world; they never go off on players
                 var hb = o.Hitbox;
                 ServerPlayer.Capsule(hb, out var a, out var b);
                 var t = MathUtil.RayCapsule(pr.Position, dir, a, b, hb.Radius + def.ProjectileRadius);
                 if (t < 0) t = MathUtil.RaySphere(pr.Position, dir, o.HeadWorld, hb.HeadRadius + def.ProjectileRadius);
-                if (t >= 0 && t <= directT) { direct = o; directT = t; shieldT = -1f; }
+                if (t >= 0 && t <= directT) { direct = o; directT = t; shieldT = -1f; shieldOwner = null; }
             }
 
             if (shieldT >= 0)
             {
-                // Hit a shield: blow up right there (splash weapons) or just stop.
+                // Hit a wall: it soaks up the projectile's damage, which blows up right there (splash weapons) or just stops.
+                DamageShield(shieldOwner, def.Damage);
                 var at = pr.Position + dir * shieldT;
                 if (def.SplashRadius > 0) Explode(pr, at, null);
                 else pr.Dead = true;
@@ -420,7 +492,7 @@ namespace TFVR.Server
                 var dmg = def.Damage * falloff * (self ? def.SelfDamageScale : 1f);
                 if (self && def.SelfDamageNeedsEnemyHit && !enemyHit) dmg = 0;
                 // Blast in front of their shield: less damage and less shove.
-                var shieldScale = !self && ShieldBlocks(o, at) ? 1f - (Defs.Class(o.ClassIndex)?.ShieldBlastResist ?? 0f) : 1f;
+                var shieldScale = self ? 1f : 1f - ShieldBlastResist(o, at);
                 dmg *= shieldScale;
 
                 if (def.Knockback > 0)
@@ -457,24 +529,20 @@ namespace TFVR.Server
             foreach (var pr in projectiles) if (pr.Owner == p && pr.Def.Sticky) pr.Dead = true;
         }
 
-        /// <summary>Bullet resist from an enemy shield the bullet passed through on its way to <paramref name="victim"/>
-        /// (the victim's own shield or a teammate's in front of them). Strongest shield wins; they don't stack.</summary>
-        private float ShieldBulletResist(ServerPlayer shooter, ServerPlayer victim, Vec3 origin, Vec3 dir, float dist)
+        /// <summary>Fraction of a blast at <paramref name="at"/> stopped before it reaches <paramref name="victim"/>: the
+        /// strongest raised wall of the victim's team (their own or a teammate's) standing between them. Walls don't stack.</summary>
+        private float ShieldBlastResist(ServerPlayer victim, Vec3 at)
         {
             var best = 0f;
             foreach (var o in Players)
             {
-                if (!o.Alive || !o.InGame || o.Team != victim.Team || o == shooter) continue;
+                if (!o.Alive || !o.InGame || !o.ShieldUp || o.Team != victim.Team) continue;
                 var cls = Defs.Class(o.ClassIndex);
-                if (cls == null || cls.ShieldBulletResist <= best || !o.Shield(cls, out var wall)) continue;
-                if (wall.Ray(origin, dir, 0f, out var t) && t <= dist + 0.05f) best = cls.ShieldBulletResist; // through the outer face
+                if (cls == null || cls.ShieldBlastResist <= best || !o.Shield(cls, out var wall)) continue;
+                if (wall.Blocks(at, victim.Center)) best = cls.ShieldBlastResist;
             }
             return best;
         }
-
-        /// <summary>True if <paramref name="o"/>'s barrier wall stands between them and the explosion at <paramref name="at"/>.</summary>
-        private bool ShieldBlocks(ServerPlayer o, Vec3 at) =>
-            o.Shield(Defs.Class(o.ClassIndex), out var wall) && wall.Blocks(at, o.Center);
 
         public void ApplyImpulse(ServerPlayer p, Vec3 velocity) => ApplyImpulse(p, velocity, true);
 
@@ -592,6 +660,10 @@ namespace TFVR.Server
                 if (attacker.Team == victim.Team && !MpFriendlyFire.Bool) return;
                 if (Now - victim.SpawnedAt < MpSpawnProtect.Float) return;
             }
+            // Holding a weapon that changes damage taken (ActiveDamageTaken), and the brief resist after a barrier breaks.
+            amount *= victim.Active?.Def?.ActiveDamageTaken ?? 1f;
+            if (Now < victim.ShieldResistUntil) amount *= 1f - (Defs.Class(victim.ClassIndex)?.ShieldBreakResist ?? 0f);
+            if (amount <= 0) return;
             var ev = new DamageEvent { Victim = victim, Attacker = attacker, Amount = amount, WeaponIndex = weaponIndex, Flags = flags };
             Events.RaiseDamage(ev);
             if (ev.Cancel || ev.Amount <= 0) return;
@@ -599,7 +671,14 @@ namespace TFVR.Server
 
             victim.Health -= amount;
             victim.LastDamagedAt = Now;
-            if (attacker != null && attacker != victim) victim.RecentDamagers[attacker.Id] = Now;
+            if (attacker != null && attacker != victim)
+            {
+                victim.RecentDamagers[attacker.Id] = Now;
+                // LifeSteal: the attacker's weapon heals them for part of the damage (never past max health).
+                var steal = Defs.Weapon(weaponIndex)?.LifeSteal ?? 0f;
+                if (steal > 0 && attacker.Alive && attacker.Health < attacker.MaxHealth)
+                    attacker.Health = Math.Min(attacker.MaxHealth, attacker.Health + amount * steal);
+            }
 
             var msg = new DamageMsg
             {

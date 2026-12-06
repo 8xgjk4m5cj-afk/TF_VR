@@ -1,0 +1,66 @@
+// Bulwark (heavy): meat shield (1.5x body) that forces enemies out of his path.
+using System.Collections.Generic;
+
+namespace TFVR.Shared.Game
+{
+    public static partial class Roster
+    {
+        private static ClassDef Bulwark() => new ClassDef
+        {
+            Id = "bulwark", Name = "Bulwark", Color = "#7a5c3e",
+            Description = "Huge health, huge body and a minigun. Slows down while firing.",
+            Health = 300, Speed = 2.8f, JumpHeight = 0.9f, Scale = 1.5f,
+            Weapons = { "minigun", "shotgun_bulwark", "fists" },
+        };
+
+        private static IEnumerable<WeaponDef> BulwarkWeapons() => new[]
+        {
+            // ---------------------------------------------------------------- primary
+            new WeaponDef
+            {
+                Id = "minigun", Name = "Minigun", Slot = 0, Kind = WeaponKind.Hitscan, Model = "minigun",
+                Description = "A wall of bullets once it spins up.",
+                Damage = 9, Pellets = 4, Spread = 3f, FireInterval = 0.1f, Automatic = true, Range = 0, FalloffStart = 8, FalloffEnd = 30, FalloffMin = 0.5f,
+                ClipSize = 200, MaxReserve = 0, ReloadTime = 0, SpinUp = 0.85f, FiringMoveScale = 0.45f,
+            },
+            new WeaponDef
+            {
+                Id = "quickspin", Name = "Quickspin", Slot = 0, Kind = WeaponKind.Hitscan, Model = "minigun",
+                Description = "Spins up fast and lets you keep moving, but hits softer.",
+                Damage = 7, Pellets = 4, Spread = 2.6f, FireInterval = 0.1f, Automatic = true, Range = 0, FalloffStart = 8, FalloffEnd = 30, FalloffMin = 0.5f,
+                ClipSize = 200, MaxReserve = 0, ReloadTime = 0, SpinUp = 0.4f, FiringMoveScale = 0.7f,
+            },
+
+            // ---------------------------------------------------------------- secondary
+            new WeaponDef
+            {
+                Id = "shotgun_bulwark", Name = "Shotgun", Slot = 1, Kind = WeaponKind.Hitscan, Model = "shotgun",
+                Description = "Reliable close-range backup.",
+                Damage = 6, Pellets = 10, Spread = 3.2f, FireInterval = 0.15f, Range = 0, FalloffStart = 10, FalloffEnd = 40, FalloffMin = 0.4f,
+                ClipSize = 6, MaxReserve = 32, ReloadTime = 2.0f, ReloadStyle = "single", InsertInterval = 0.3f,
+            },
+            new WeaponDef
+            {
+                Id = "riot_scatter", Name = "Riot Scatter", Slot = 1, Kind = WeaponKind.Hitscan, Model = "shotgun",
+                Description = "Wide, dense spray with a bigger tube. Clears doorways.",
+                Damage = 5, Pellets = 14, Spread = 4.5f, FireInterval = 0.2f, Range = 0, FalloffStart = 6, FalloffEnd = 25, FalloffMin = 0.3f,
+                ClipSize = 8, MaxReserve = 32, ReloadTime = 2.4f, ReloadStyle = "single", InsertInterval = 0.3f,
+            },
+
+            // ---------------------------------------------------------------- melee
+            new WeaponDef
+            {
+                Id = "fists", Name = "Fists", Slot = 2, Kind = WeaponKind.Melee, Model = "melee",
+                Description = "Heavy punches.",
+                Damage = 65, FireInterval = 0.8f, Range = 1.5f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, ActiveMoveScale = 1.5f,
+            },
+            new WeaponDef
+            {
+                Id = "iron_mitts", Name = "Iron Mitts", Slot = 2, Kind = WeaponKind.Melee, Model = "melee",
+                Description = "Weaker punches, but you take 30% less damage while they're up. Push through.",
+                Damage = 45, FireInterval = 0.8f, Range = 1.5f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, ActiveMoveScale = 1.25f,
+                ActiveDamageTaken = 0.7f,
+            },
+        };
+    }
+}

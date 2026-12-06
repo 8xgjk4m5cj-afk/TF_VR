@@ -1,7 +1,7 @@
 # Class and weapon stats
 
 The built-in numbers the game ships with. They're defined in
-`TF_VR/Assets/TFVR/Shared/Game/GameDefs.cs`, and any server can override them without rebuilding the game
+`TF_VR/Assets/TFVR/Shared/Game/Roster/` (one file per class), and any server can override them without rebuilding the game
 by listing just the numbers they change in `cfg/gamedefs.json` (see [SERVER.md](SERVER.md), section 9). The server sends its
 numbers to every player who joins.
 
@@ -9,38 +9,84 @@ To see the numbers a running server actually uses, type `tfvr_stats` in its cons
 Type a console command).
 
 Units: meters, seconds, hit points. Player speed for reference: walking 2.8-6 m/s depending on class.
-
 ## Classes
 
-| Class | Health | Speed (m/s) | Jumps | Jump / air jump height (m) | Regen (hp/s) | Weapons | Notes |
+| Class | Health | Speed (m/s) | Jumps | Jump / air jump height (m) | Regen (hp/s) | Stock weapons | Notes |
 |---|---|---|---|---|---|---|---|
 | Runner | 125 | 9 | 2 | 2.2 / 4.4 | 0 | Scattergun, Pistol, Bat | accel 120 m/s^2 (0.08 s to full speed); air accel 40 m/s^2 up to run speed (0.23 s) |
 | Rocketeer | 200 | 3.4 | 1 | 1.1 | 0 | Rocket Launcher, Shotgun, Shovel | accel 80 m/s^2 (0.04 s to full speed) |
-| Bulwark | 300 | 2.8 | 1 | 0.9 | 0 | Minigun, Shotgun, Fists | body size x1.5; accel 80 m/s^2 (0.04 s to full speed); barrier wall 2.5 m out, 0.88 m wide (20 degrees), 2.4 m tall, steered by the off hand: blasts -40% damage and knockback, bullets through it -50%, stops rockets/grenades |
-| Mender | 150 | 4 | 1 | 1.1 | 3 | Heal Beam, Syringe Gun, Bonesaw | accel 80 m/s^2 (0.05 s to full speed) |
+| Bulwark | 300 | 2.8 | 1 | 0.9 | 0 | Minigun, Shotgun, Fists | body size x1.5; accel 80 m/s^2 (0.04 s to full speed) |
+| Mender | 150 | 4 | 1 | 1.1 | 3 | Heal Beam, Syringe Gun, Bonesaw | accel 80 m/s^2 (0.05 s to full speed); barrier wall (alt-fire to raise; stays up until it breaks): 60 degrees wide, 0.8-2.5 m out (0.92-2.89 m wide), 500 hp, wears down 10 hp/s (lasts 50 s untouched), stops 100% of bullets and 100% of blasts; when it breaks you take 50% less damage for 3 s, then it recharges 8-30 hp/s (about 30.04 s) before it can be raised again |
 | Bomber | 175 | 3.6 | 1 | 1.1 | 0 | Grenade Launcher, Sticky Launcher, Mallet | accel 80 m/s^2 (0.05 s to full speed) |
 | Marksman | 125 | 3.8 | 1 | 1.1 | 0 | Charge Rifle, SMG, Machete | accel 80 m/s^2 (0.05 s to full speed) |
 
 ## Weapons
 
+Grouped by class. Each slot lists the stock weapon first, then the alternatives you can pick on the loadout screen.
 Damage is per bullet/pellet/projectile at close range. DPS = damage x pellets / fire interval (before falloff).
 
-| Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Scattergun | hitscan | 6 | 10 | 0.15 | 400 | 6 / 32 | 1.4 s, one at a time | unlimited | 10-40, x0.4 |  |
-| Pistol | hitscan | 15 | 1 | 0.17 | 88.24 | 12 / 36 | 1.25 s, magazine | unlimited | 12-40, x0.5 |  |
-| Bat | melee | 35 | 1 | 0.5 | 70 | - | - | 1.6 m | - | move x1.5 while held |
-| Rocket Launcher | projectile | 90 | 1 | 0.8 | 112.5 | 4 / 20 | 2.4 s, one at a time | 200 m | - | splash 3 m; knockback 8.5; vs airborne: knockback x2.5 sideways, x2 up; no self-damage unless the blast also hits an enemy; VR crosshair |
-| Shotgun | hitscan | 6 | 10 | 0.15 | 400 | 6 / 32 | 2 s, one at a time | unlimited | 10-40, x0.4 |  |
-| Shovel | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.7 m | - | move x1.5 while held |
-| Minigun | hitscan | 9 | 4 | 0.1 | 360 | 200 / 0 | - | unlimited | 8-30, x0.5 | spin-up 0.85 s; move x0.45 while firing |
-| Fists | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.5 m | - | move x1.5 while held |
-| Heal Beam | beam | 0 | 1 | 0.1 | - | - | - | 12 m | - | heals 30 hp/s (up to x3), overheal x1.5; pulls the healer along when the patient is blasted; healer matches a faster patient's speed |
-| Syringe Gun | projectile | 10 | 1 | 0.11 | 95.24 | 40 / 150 | 1.6 s, magazine | 80 m | - |  |
-| Bonesaw | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.6 m | - | move x1.5 while held |
-| Grenade Launcher | projectile | 100 | 1 | 0.6 | 166.67 | 4 / 16 | 2.4 s, one at a time | 200 m | - | splash 2.8 m; direct hit x1.2; fuse 2.3 s; knockback 7; self-damage x0.6 |
-| Sticky Launcher | projectile | 110 | 1 | 0.6 | 183.33 | 8 / 24 | 2.7 s, one at a time | 200 m | - | splash 2.9 m; sticky: max 8, arms in 0.8 s, grip detonates; knockback 9; self-damage x0.5 |
-| Mallet | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.7 m | - | move x1.5 while held |
-| Charge Rifle | hitscan | 50 | 1 | 1.5 | 33.33 | 25 / 0 | - | unlimited | - | headshot x3; charge x3 over 3.3 s |
-| SMG | hitscan | 8 | 1 | 0.11 | 76.19 | 25 / 75 | 1.1 s, magazine | unlimited | 10-35, x0.5 |  |
-| Machete | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.6 m | - | move x1.5 while held |
+### Runner
+
+| Slot | Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Primary (stock) | Scattergun | hitscan | 6 | 10 | 0.15 | 400 | 6 / 32 | 1.4 s, one at a time | unlimited | 10-40, x0.4 | *Six quick shells. Devastating up close.* |
+| Primary | Twin Burst | hitscan | 6 | 14 | 0.3 | 280 | 2 / 32 | 1.2 s, magazine | unlimited | 8-30, x0.35 | *Two huge blasts, then a fast full reload. Ambush, then run.* |
+| Secondary (stock) | Pistol | hitscan | 15 | 1 | 0.17 | 88.24 | 12 / 36 | 1.25 s, magazine | unlimited | 12-40, x0.5 | *Fast, accurate backup.* |
+| Secondary | Tack Driver | hitscan | 26 | 1 | 0.4 | 65 | 6 / 24 | 1.5 s, magazine | unlimited | 20-50, x0.6 | *Slow, heavy, pinpoint revolver. Rewards headshots.*; headshot x1.5 |
+| Melee (stock) | Bat | melee | 35 | 1 | 0.5 | 70 | - | - | 1.6 m | - | *Quick swings. Run faster while it's out.*; move x1.5 while held |
+| Melee | Skip Stick | melee | 25 | 1 | 0.45 | 55.56 | - | - | 1.5 m | - | *Even faster sprinting while held, but a flimsier body.*; move x1.8 while held; -15 max health |
+
+### Rocketeer
+
+| Slot | Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Primary (stock) | Rocket Launcher | projectile | 90 | 1 | 0.8 | 112.5 | 4 / 20 | 2.4 s, one at a time | 200 m | - | *Big splash, big jumps.*; splash 3 m; knockback 8.5; vs airborne: knockback x2.5 sideways, x2 up; no self-damage unless the blast also hits an enemy; VR crosshair |
+| Primary | Pinpoint Launcher | projectile | 110 | 1 | 0.8 | 137.5 | 4 / 20 | 2.4 s, one at a time | 200 m | - | *Fast rockets that hit hard but barely splash. Aim for bodies, not feet.*; splash 1.3 m; direct hit x1.2; knockback 9; vs airborne: knockback x2.5 sideways, x2 up; no self-damage unless the blast also hits an enemy; VR crosshair |
+| Secondary (stock) | Shotgun | hitscan | 6 | 10 | 0.15 | 400 | 6 / 32 | 2 s, one at a time | unlimited | 10-40, x0.4 | *Reliable close-range backup.* |
+| Secondary | Slug Gun | hitscan | 50 | 1 | 0.6 | 83.33 | 4 / 24 | 2 s, one at a time | unlimited | 20-50, x0.6 | *One solid slug instead of pellets: reaches much farther.* |
+| Melee (stock) | Shovel | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.7 m | - | *Heavy swing.*; move x1.5 while held |
+| Melee | Trench Spade | melee | 50 | 1 | 0.7 | 71.43 | - | - | 1.7 m | - | *Lighter hits that patch you up: half the damage you deal heals you.*; move x1.3 while held; heals you 50% of damage dealt |
+
+### Bulwark
+
+| Slot | Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Primary (stock) | Minigun | hitscan | 9 | 4 | 0.1 | 360 | 200 / 0 | - | unlimited | 8-30, x0.5 | *A wall of bullets once it spins up.*; spin-up 0.85 s; move x0.45 while firing |
+| Primary | Quickspin | hitscan | 7 | 4 | 0.1 | 280 | 200 / 0 | - | unlimited | 8-30, x0.5 | *Spins up fast and lets you keep moving, but hits softer.*; spin-up 0.4 s; move x0.7 while firing |
+| Secondary (stock) | Shotgun | hitscan | 6 | 10 | 0.15 | 400 | 6 / 32 | 2 s, one at a time | unlimited | 10-40, x0.4 | *Reliable close-range backup.* |
+| Secondary | Riot Scatter | hitscan | 5 | 14 | 0.2 | 350 | 8 / 32 | 2.4 s, one at a time | unlimited | 6-25, x0.3 | *Wide, dense spray with a bigger tube. Clears doorways.* |
+| Melee (stock) | Fists | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.5 m | - | *Heavy punches.*; move x1.5 while held |
+| Melee | Iron Mitts | melee | 45 | 1 | 0.8 | 56.25 | - | - | 1.5 m | - | *Weaker punches, but you take 30% less damage while they're up. Push through.*; move x1.25 while held; -30% damage taken while held |
+
+### Mender
+
+| Slot | Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Primary (stock) | Heal Beam | beam | 10 | 1 | 0.1 | - | - | - | 12 m | - | *Steady heals and big overheal. You're pulled along with your patient.*; heals 30 hp/s (up to x3), overheal x1.5; pulls the healer along when the patient is blasted; healer matches a faster patient's speed |
+| Primary | Triage Beam | beam | 10 | 1 | 0.1 | - | - | - | 12 m | - | *Heals 50% faster but barely overheals. Keeps a push alive, can't stack buffs.*; heals 45 hp/s (up to x3), overheal x1.15; pulls the healer along when the patient is blasted; healer matches a faster patient's speed |
+| Secondary (stock) | Syringe Gun | projectile | 10 | 1 | 0.11 | 95.24 | 40 / 150 | 1.6 s, magazine | 80 m | - | *Stream of arcing needles.* |
+| Secondary | Leech Darts | projectile | 22 | 1 | 0.35 | 62.86 | 10 / 60 | 1.6 s, magazine | 80 m | - | *Slower, harder darts that heal you for half the damage they deal.*; heals you 50% of damage dealt |
+| Melee (stock) | Bonesaw | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.6 m | - | *Heavy swing.*; move x1.5 while held |
+| Melee | Vital Scalpel | melee | 35 | 1 | 0.5 | 70 | - | - | 1.5 m | - | *Quick cuts; every point of damage heals you.*; move x1.4 while held; heals you 100% of damage dealt |
+
+### Bomber
+
+| Slot | Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Primary (stock) | Grenade Launcher | projectile | 100 | 1 | 0.6 | 166.67 | 4 / 16 | 2.4 s, one at a time | 200 m | - | *Bouncing grenades on a fuse; direct hits hit harder.*; splash 2.8 m; direct hit x1.2; fuse 2.3 s; knockback 7; self-damage x0.6 |
+| Primary | Impact Mortar | projectile | 90 | 1 | 0.6 | 150 | 4 / 16 | 2.4 s, one at a time | 200 m | - | *No bounce, no fuse: shells burst the moment they touch anything.*; splash 2.5 m; explodes on contact; knockback 7; self-damage x0.6 |
+| Secondary (stock) | Sticky Launcher | projectile | 110 | 1 | 0.6 | 183.33 | 8 / 24 | 2.7 s, one at a time | 200 m | - | *Lay up to eight traps; grip detonates them.*; splash 2.9 m; sticky: max 8, arms in 0.8 s, grip detonates; explodes on contact; knockback 9; self-damage x0.5 |
+| Secondary | Siege Mines | projectile | 150 | 1 | 0.9 | 166.67 | 3 / 15 | 2.7 s, one at a time | 200 m | - | *Only three mines, slow to arm, but each one is a room-clearer.*; splash 3.5 m; sticky: max 3, arms in 1.4 s, grip detonates; explodes on contact; knockback 10; self-damage x0.5 |
+| Melee (stock) | Mallet | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.7 m | - | *Heavy swing.*; move x1.5 while held |
+| Melee | Longcleaver | melee | 75 | 1 | 0.9 | 83.33 | - | - | 2.2 m | - | *Long reach and big hits, but you start with less health.*; move x1.3 while held; -25 max health |
+
+### Marksman
+
+| Slot | Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Primary (stock) | Charge Rifle | hitscan | 50 | 1 | 1.5 | 33.33 | 25 / 0 | - | unlimited | - | *Wait between shots to charge up to triple damage.*; headshot x3; charge x3 over 3.3 s |
+| Primary | Snap Rifle | hitscan | 45 | 1 | 0.85 | 52.94 | 25 / 0 | - | unlimited | - | *No charge, fast follow-ups. Quickscope: flick and click for the head.*; headshot x2.5 |
+| Secondary (stock) | SMG | hitscan | 8 | 1 | 0.11 | 76.19 | 25 / 75 | 1.1 s, magazine | unlimited | 10-35, x0.5 | *Spray for when they get close.* |
+| Secondary | Sidearm Magnum | hitscan | 30 | 1 | 0.45 | 66.67 | 8 / 32 | 1.4 s, magazine | unlimited | 20-50, x0.6 | *Accurate hand cannon; headshots count.*; headshot x1.5 |
+| Melee (stock) | Machete | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.6 m | - | *Heavy swing.*; move x1.5 while held |
+| Melee | Survival Knife | melee | 40 | 1 | 0.45 | 88.89 | - | - | 1.4 m | - | *Fast stabs and fast feet for getting back to your perch.*; move x1.7 while held |

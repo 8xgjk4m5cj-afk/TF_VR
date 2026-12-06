@@ -17,6 +17,8 @@ namespace TFVR.Client
         public Team Team;
         public int ClassIndex = -1;
         public int Slot = -1;
+        /// <summary>The weapon in their hand (players pick different loadouts, so the slot alone isn't enough).</summary>
+        public int WeaponIndex = -1;
         public bool Alive;
         public bool HasFlag;
         public SnapshotPlayer Latest;
@@ -138,22 +140,26 @@ namespace TFVR.Client
             if (buffer.Count > 0 && serverTime <= buffer[buffer.Count - 1].Time) return;
             buffer.Add(new Sample { Time = serverTime, P = p });
             if (buffer.Count > 40) buffer.RemoveAt(0);
-            if (p.ClassId != ClassIndex || p.ActiveSlot != Slot) SetLoadout(p.ClassId == Protocol.NoClass ? -1 : p.ClassId, p.ActiveSlot);
+            var weaponIndex = p.WeaponIndex == Protocol.StockWeapon ? -1 : p.WeaponIndex;
+            if (p.ClassId != ClassIndex || p.ActiveSlot != Slot || weaponIndex != WeaponIndex)
+                SetLoadout(p.ClassId == Protocol.NoClass ? -1 : p.ClassId, p.ActiveSlot, weaponIndex);
             if (p.Team != Team) { Team = p.Team; ApplyColors(); }
         }
 
         public void ResetBuffer() => buffer.Clear();
 
-        private void SetLoadout(int cls, int slot)
+        private void SetLoadout(int cls, int slot, int weaponIndex)
         {
             var classChanged = ClassIndex != cls;
             ClassIndex = cls;
             Slot = slot;
+            if (weaponIndex < 0) weaponIndex = defs.SlotWeaponIndex(cls, slot);
+            WeaponIndex = weaponIndex;
             if (classChanged) UpdateClassLook();
             if (weapon != null) Destroy(weapon.Root);
             weapon = null;
             if (loop != null) { Destroy(loop.gameObject); loop = null; }
-            var def = defs.SlotWeapon(cls, slot);
+            var def = defs.Weapon(weaponIndex);
             if (def != null)
             {
                 weapon = WeaponModels.Build(def.Model, MaterialLibrary.TeamColor(Team), mats, RightHandT);
@@ -239,7 +245,8 @@ namespace TFVR.Client
             if (weapon != null && !weaponKeepsGripHold) weapon.Root.transform.rotation = p.AimRot.ToUnity();
             HitCapsule.center = new Vector3(p.HeadPos.x, headY * 0.5f * bodyScale, p.HeadPos.z);
             HitCapsule.height = (headY + 0.2f) * bodyScale;
-            if (shield != null)
+            if (shield != null && shield.activeSelf != latest.ShieldUp) shield.SetActive(latest.ShieldUp);
+            if (shield != null && latest.ShieldUp)
             {
                 // The wall swings around the body, steered by the hand without the gun (the one farther from the aim
                 // origin), exactly like the server places it.
@@ -268,7 +275,7 @@ namespace TFVR.Client
                 spin = Mathf.MoveTowards(spin, latest.Firing ? 1500f : 0f, Time.deltaTime * 1500f);
                 weapon.Spinner.Rotate(0, 0, spin * Time.deltaTime, Space.Self);
             }
-            var def = defs.SlotWeapon(ClassIndex, Slot);
+            var def = defs.Weapon(WeaponIndex);
             var beaming = def != null && def.Kind == WeaponKind.Beam && latest.BeamTargetId != 0 && others.TryGetValue(latest.BeamTargetId, out var target) && target.gameObject.activeSelf;
             beam.enabled = beaming;
             if (beaming && weapon != null)
@@ -287,7 +294,8 @@ namespace TFVR.Client
         private static SnapshotPlayer Clone(SnapshotPlayer s, PlayerPose pose) => new SnapshotPlayer
         {
             Id = s.Id, Team = s.Team, Alive = s.Alive, HasFlag = s.HasFlag, Firing = s.Firing, Grounded = s.Grounded,
-            ClassId = s.ClassId, ActiveSlot = s.ActiveSlot, Health = s.Health, BeamTargetId = s.BeamTargetId, Pose = pose,
+            ClassId = s.ClassId, ActiveSlot = s.ActiveSlot, WeaponIndex = s.WeaponIndex, ShieldUp = s.ShieldUp,
+            Health = s.Health, BeamTargetId = s.BeamTargetId, Pose = pose,
         };
 
         public string DisplayName => displayName;

@@ -449,9 +449,11 @@ namespace TFVR.Client
             {
                 var idx = i;
                 var c = defs.Classes[i];
-                var weapons = string.Join(", ", c.Weapons.Select(w => defs.Weapon(defs.WeaponIndexOf(w))?.Name ?? w));
-                var label = $"<b><size=40>{c.Name}</size></b>\n<size=24>{c.Health} HP · speed {c.Speed:0.#}{(c.Jumps > 1 ? " · double jump" : "")}</size>\n<size=22>{weapons}</size>\n<size=21><color=#3a2e22>{c.Description}</color></size>";
-                var b = UIFactory.Button(grid, label, () => s?.JoinClass(idx), s != null && s.LocalClass == idx ? ButtonStyle.Primary : ButtonStyle.Secondary, 26, 290);
+                var weapons = string.Join(", ", Enumerable.Range(0, 3).Select(slot => defs.Weapon(LoadoutPage.ChosenWeapon(defs, idx, slot))?.Name).Where(n => n != null));
+                var label = $"<b><size=38>{c.Name}</size></b>\n<size=23>{c.Health} HP · speed {c.Speed:0.#}{(c.Jumps > 1 ? " · double jump" : "")}</size>\n<size=21>{weapons}</size>\n<size=20><color=#3a2e22>{c.Description}</color></size>";
+                var cell = UIFactory.VStack(grid, 6, new RectOffset(0, 0, 0, 0));
+                var b = UIFactory.Button(cell, label, () => s?.JoinClass(idx), s != null && s.LocalClass == idx ? ButtonStyle.Primary : ButtonStyle.Secondary, 26, 232);
+                UIFactory.Size(UIFactory.Button(cell, "Loadout", () => App.Menu.Show(new LoadoutPage(idx)), ButtonStyle.Secondary, 24, 52), 490, 52);
                 var img = b.GetComponent<Image>();
                 var accent = MaterialLibrary.Hex(c.Color);
                 var colors = b.colors;
@@ -467,6 +469,63 @@ namespace TFVR.Client
             UIFactory.Size(row, null, 84);
             UIFactory.Size(UIFactory.Button(row, "Change team", () => App.ShowTeamSelect(), ButtonStyle.Secondary), 300, 84);
             if (s != null && s.Alive) UIFactory.Size(UIFactory.Button(row, "Resume", () => App.CloseMenus(), ButtonStyle.Secondary), 240, 84);
+        }
+    }
+
+    /// <summary>Pick one weapon per slot for a class. Picks are saved in settings and used the next time you spawn.</summary>
+    public sealed class LoadoutPage : MenuPage
+    {
+        private readonly int classIndex;
+        public LoadoutPage(int classIndex) { this.classIndex = classIndex; }
+
+        private static GameDefs Defs => App.Session?.Defs ?? GameDefs.CreateDefault();
+        public override string Title => $"{Defs.Class(classIndex)?.Name ?? "Class"} Loadout";
+        public override string Subtitle => "Pick a weapon for each slot. Changes apply when you next spawn.";
+
+        /// <summary>The weapon index your saved picks give a class in a slot (stock when nothing valid is saved).</summary>
+        public static int ChosenWeapon(GameDefs defs, int classIndex, int slot)
+        {
+            var c = defs.Class(classIndex);
+            var id = c != null ? App.Settings.LoadoutPick(c.Id, slot) : null;
+            return defs.LoadoutWeaponIndex(classIndex, slot, id != null ? defs.WeaponIndexOf(id) : -1);
+        }
+
+        public override void Build(RectTransform root)
+        {
+            var defs = Defs;
+            var c = defs.Class(classIndex);
+            var col = UIFactory.VStack(root, 12, new RectOffset(0, 0, 0, 0));
+            UIFactory.Stretch(col);
+            if (c == null) return;
+            for (var slot = 0; slot < 3; slot++)
+            {
+                var sl = slot;
+                var chosen = ChosenWeapon(defs, classIndex, slot);
+                var row = UIFactory.HStack(col, 14, new RectOffset(0, 0, 0, 0));
+                UIFactory.Size(row, null, 170);
+                var name = UIFactory.Label(row, GameDefs.SlotNames[slot], 30, TextAnchor.MiddleLeft, UIFactory.TextColor, FontStyle.Bold);
+                UIFactory.Size(name, 170, 170);
+                foreach (var wi in defs.SlotOptions(classIndex, slot))
+                {
+                    var w = defs.Weapon(wi);
+                    var stock = wi == defs.SlotWeaponIndex(classIndex, slot);
+                    var pick = wi;
+                    UIFactory.Size(UIFactory.Button(row, w.Name + (stock ? "\n<size=20>(stock)</size>" : ""), () =>
+                    {
+                        App.Settings.SetLoadoutPick(c.Id, sl, stock ? "" : defs.Weapon(pick).Id);
+                        App.SaveSettings();
+                        App.Menu.Rebuild();
+                    }, wi == chosen ? ButtonStyle.Primary : ButtonStyle.Secondary, 26, 76), 260, 76);
+                }
+                var cw = defs.Weapon(chosen);
+                var info = UIFactory.Label(row, cw == null ? "" : $"<b>{cw.Name}</b>  {cw.Description}\n<size=19>{cw.Summary()}</size>", 21, TextAnchor.MiddleLeft, UIFactory.TextDim);
+                UIFactory.Size(info, null, 170, 1);
+            }
+            var buttons = UIFactory.HStack(col, 20, new RectOffset(0, 0, 0, 0));
+            UIFactory.Size(buttons, null, 84);
+            var s = App.Session;
+            if (s != null) UIFactory.Size(UIFactory.Button(buttons, $"Play as {c.Name}", () => s.JoinClass(classIndex), ButtonStyle.Primary), 360, 84);
+            UIFactory.Size(UIFactory.Button(buttons, "Back", () => App.Menu.Back(), ButtonStyle.Secondary), 240, 84);
         }
     }
 

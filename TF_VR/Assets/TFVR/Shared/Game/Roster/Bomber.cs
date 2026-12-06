@@ -1,0 +1,70 @@
+// Bomber (demo): lays walls of damage behind the heavy, or lands high-damage direct hits.
+using System.Collections.Generic;
+
+namespace TFVR.Shared.Game
+{
+    public static partial class Roster
+    {
+        private static ClassDef Bomber() => new ClassDef
+        {
+            Id = "bomber", Name = "Bomber", Color = "#3f6c9e",
+            Description = "Bouncing grenades, plus sticky bombs you detonate with grip.",
+            Health = 175, Speed = 3.6f,
+            Weapons = { "grenade_launcher", "sticky_launcher", "mallet" },
+        };
+
+        private static IEnumerable<WeaponDef> BomberWeapons() => new[]
+        {
+            // ---------------------------------------------------------------- primary
+            new WeaponDef
+            {
+                Id = "grenade_launcher", Name = "Grenade Launcher", Slot = 0, Kind = WeaponKind.Projectile, Model = "grenade",
+                Description = "Bouncing grenades on a fuse; direct hits hit harder.",
+                Damage = 100, FireInterval = 0.6f, Range = 200, ProjectileSpeed = 22.5f, ProjectileGravity = 1f, ProjectileRadius = 0.11f,
+                SplashRadius = 2.8f, SelfDamageScale = 0.6f, Knockback = 7f, Fuse = 2.3f, Bounce = true, DirectHitMultiplier = 1.2f,
+                ClipSize = 4, MaxReserve = 16, ReloadTime = 2.4f, ReloadStyle = "single", InsertInterval = 0.45f,
+            },
+            new WeaponDef
+            {
+                Id = "impact_mortar", Name = "Impact Mortar", Slot = 0, Kind = WeaponKind.Projectile, Model = "grenade",
+                Description = "No bounce, no fuse: shells burst the moment they touch anything.",
+                Damage = 90, FireInterval = 0.6f, Range = 200, ProjectileSpeed = 26f, ProjectileGravity = 1f, ProjectileRadius = 0.11f,
+                SplashRadius = 2.5f, SelfDamageScale = 0.6f, Knockback = 7f,
+                ClipSize = 4, MaxReserve = 16, ReloadTime = 2.4f, ReloadStyle = "single", InsertInterval = 0.45f,
+            },
+
+            // ---------------------------------------------------------------- secondary
+            new WeaponDef
+            {
+                Id = "sticky_launcher", Name = "Sticky Launcher", Slot = 1, Kind = WeaponKind.Projectile, Model = "sticky",
+                Description = "Lay up to eight traps; grip detonates them.",
+                Damage = 110, FireInterval = 0.6f, Range = 200, ProjectileSpeed = 19.2f, ProjectileGravity = 1f, ProjectileRadius = 0.1f,
+                SplashRadius = 2.9f, SelfDamageScale = 0.5f, Knockback = 9f, Sticky = true, MaxActive = 8, ArmTime = 0.8f,
+                ClipSize = 8, MaxReserve = 24, ReloadTime = 2.7f, ReloadStyle = "single", InsertInterval = 0.4f,
+            },
+            new WeaponDef
+            {
+                Id = "siege_mines", Name = "Siege Mines", Slot = 1, Kind = WeaponKind.Projectile, Model = "sticky",
+                Description = "Only three mines, slow to arm, but each one is a room-clearer.",
+                Damage = 150, FireInterval = 0.9f, Range = 200, ProjectileSpeed = 15f, ProjectileGravity = 1f, ProjectileRadius = 0.12f,
+                SplashRadius = 3.5f, SelfDamageScale = 0.5f, Knockback = 10f, Sticky = true, MaxActive = 3, ArmTime = 1.4f,
+                ClipSize = 3, MaxReserve = 15, ReloadTime = 2.7f, ReloadStyle = "single", InsertInterval = 0.5f,
+            },
+
+            // ---------------------------------------------------------------- melee
+            new WeaponDef
+            {
+                Id = "mallet", Name = "Mallet", Slot = 2, Kind = WeaponKind.Melee, Model = "melee",
+                Description = "Heavy swing.",
+                Damage = 65, FireInterval = 0.8f, Range = 1.7f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, ActiveMoveScale = 1.5f,
+            },
+            new WeaponDef
+            {
+                Id = "longcleaver", Name = "Longcleaver", Slot = 2, Kind = WeaponKind.Melee, Model = "melee",
+                Description = "Long reach and big hits, but you start with less health.",
+                Damage = 75, FireInterval = 0.9f, Range = 2.2f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, ActiveMoveScale = 1.3f,
+                MaxHealthBonus = -25,
+            },
+        };
+    }
+}

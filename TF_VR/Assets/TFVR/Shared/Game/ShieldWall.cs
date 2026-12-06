@@ -1,6 +1,7 @@
-// The Bulwark's barrier: a flat, translucent wall standing ClassDef.ShieldDistance in front of the body. It swings
-// around a vertical axis through the body and faces wherever the off hand points (only the horizontal direction
-// counts). Client visuals and server hit tests both use this one definition, so what you see is what blocks.
+// The barrier wall (the Mender's, see ClassDef "barrier wall"): a flat, translucent wall in front of the body. It
+// swings around a vertical axis through the body toward wherever the off hand points; pointing level pushes it out,
+// pointing up or down pulls it in. Client visuals and server hit tests both use this one definition, so what you
+// see is what blocks.
 using System;
 
 namespace TFVR.Shared.Game
@@ -11,6 +12,7 @@ namespace TFVR.Shared.Game
         public Vec3 Normal;     // horizontal, pointing away from the body (the outer face)
         public Vec3 Right;      // horizontal, along the wall
         public float HalfWidth; // m
+        public float Distance;  // m from the body axis
         public float Bottom, Top; // world heights (m)
 
         public float Width => HalfWidth * 2f;
@@ -24,7 +26,12 @@ namespace TFVR.Shared.Game
             wall = default;
             if (c == null || c.ShieldArc <= 0 || c.ShieldDistance <= 0) return false;
             var flat = new Vec3(pointing.x, 0, pointing.z);
-            if (flat.LengthSq < 1e-4f)
+            var flatLen = flat.Length;
+            // Pitch of the off hand: level = 0, straight up or down = 90 degrees. Level pushes the wall out to
+            // ShieldDistance; tilting toward up/down pulls it in, down to ShieldMinDistance.
+            var pitch = (float)(Math.Atan2(Math.Abs(pointing.y), Math.Max(1e-5f, flatLen)) * 180.0 / Math.PI);
+            var distance = MathUtil.Lerp(Math.Min(c.ShieldMinDistance, c.ShieldDistance), c.ShieldDistance, 1f - MathUtil.Clamp01(pitch / 90f));
+            if (flatLen < 1e-2f)
             {
                 // Pointing straight up or down: use the lean direction (head offset from the feet), else +Z.
                 flat = new Vec3(head.x - feet.x, 0, head.z - feet.z);
@@ -34,10 +41,11 @@ namespace TFVR.Shared.Game
             var pivot = new Vec3(head.x, feet.y, head.z); // the body's vertical axis (follows room-scale walking)
             wall.Normal = n;
             wall.Right = new Vec3(n.z, 0, -n.x);
-            wall.HalfWidth = c.ShieldDistance * (float)Math.Tan(c.ShieldArc * 0.5 * Math.PI / 180.0);
+            wall.Distance = distance;
+            wall.HalfWidth = distance * (float)Math.Tan(c.ShieldArc * 0.5 * Math.PI / 180.0);
             wall.Bottom = feet.y - 0.1f;
             wall.Top = feet.y + c.ShieldHeight;
-            wall.Center = pivot + n * c.ShieldDistance + new Vec3(0, (wall.Bottom + wall.Top) * 0.5f - feet.y, 0);
+            wall.Center = pivot + n * distance + new Vec3(0, (wall.Bottom + wall.Top) * 0.5f - feet.y, 0);
             return true;
         }
 

@@ -48,7 +48,8 @@ namespace TFVR.Client
         }
 
         private GameDefs Defs => session.Defs;
-        public WeaponDef Current => Defs.SlotWeapon(classIndex, Slot);
+        public WeaponDef Current => WeaponIn(Slot);
+        private WeaponDef WeaponIn(int slot) => Defs.Weapon(session.LoadoutWeapon(slot));
 
         public StateButtons HeldButtons =>
             (firingHeld ? StateButtons.Fire : StateButtons.None) | (altHeld ? StateButtons.AltFire : StateButtons.None);
@@ -109,7 +110,7 @@ namespace TFVR.Client
 
         private void Switch(int slot)
         {
-            if (slot == Slot || Defs.SlotWeapon(classIndex, slot) == null) return;
+            if (slot == Slot || WeaponIn(slot) == null) return;
             Slot = slot;
             spinUp = 0;
             Equip();
@@ -120,7 +121,8 @@ namespace TFVR.Client
         {
             var input = app.Rig.Input;
             var def = Current;
-            if (shield != null && shield.activeSelf != session.Alive) shield.SetActive(session.Alive);
+            var wallUp = session.Alive && session.Local.ShieldUp;
+            if (shield != null && shield.activeSelf != wallUp) shield.SetActive(wallUp);
             if (shield != null && shield.activeSelf) PlaceShield();
             if (def == null || model == null) { firingHeld = altHeld = false; handReload.Update(null, Slot, null, false); reticle.Update(false, default, default, 0); return; }
 
@@ -167,7 +169,7 @@ namespace TFVR.Client
             for (var i = 1; i <= 3; i++)
             {
                 var s = ((Slot + dir * i) % 3 + 3) % 3;
-                if (Defs.SlotWeapon(classIndex, s) != null) return s;
+                if (WeaponIn(s) != null) return s;
             }
             return Slot;
         }
@@ -234,7 +236,7 @@ namespace TFVR.Client
             if (id == 0 || !session.Avatars.TryGetValue(id, out var t) || !t.gameObject.activeSelf) return 1f;
             var tc = Defs.Class(t.ClassIndex);
             var mine = Mathf.Max(0.1f, app.Rig.Motor.Speed);
-            var theirs = (tc?.Speed ?? 0f) * (Defs.SlotWeapon(t.ClassIndex, t.Slot)?.ActiveMoveScale ?? 1f);
+            var theirs = (tc?.Speed ?? 0f) * (Defs.Weapon(t.WeaponIndex)?.ActiveMoveScale ?? 1f);
             return Mathf.Max(1f, theirs / mine);
         }
 

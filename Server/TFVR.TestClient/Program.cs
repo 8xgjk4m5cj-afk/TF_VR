@@ -325,7 +325,7 @@ internal sealed class TestClient
                     Send(C2S.MapReady, w => { w.WriteString(c.MapName); w.WriteString(hash); });
                     Send(C2S.JoinTeam, w => w.WriteByte(4));
                     classIndex = index % defs.Classes.Count;
-                    Send(C2S.JoinClass, w => w.WriteByte((byte)classIndex));
+                    Send(C2S.JoinClass, w => { w.WriteByte((byte)classIndex); for (var s = 0; s < 3; s++) w.WriteByte(Protocol.StockWeapon); });
                     Log($"map {c.MapName} loaded ({bytes.Length} bytes, {map.Brushes.Count} brushes), joining as {defs.Classes[classIndex].Name}");
                     mapBuffer = new MemoryStream();
                 }
