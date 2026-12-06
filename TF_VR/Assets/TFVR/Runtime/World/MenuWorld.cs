@@ -62,6 +62,7 @@ namespace TFVR.Client
             }
 
             w.rain = DigitalRain.Create(t, mats);
+            BuildMarker.Create(t, mats);
 
             w.env = new MapEnvironment
             {
@@ -105,6 +106,67 @@ namespace TFVR.Client
             tex.SetPixels32(px);
             tex.Apply(true, true);
             return tex;
+        }
+    }
+
+    /// <summary>
+    /// TEMPORARY (owner, 2026-12-05): a spinning gold cube on the boot platform with the time this build was made
+    /// floating above it, so the owner can see at a glance that they're running the newest build. The time is read
+    /// from the game code's file, so it updates on every build by itself. Delete this class and its Create call in
+    /// MenuWorld.Create to remove it.
+    /// </summary>
+    public sealed class BuildMarker : MonoBehaviour
+    {
+        private Transform cube, label;
+
+        public static void Create(Transform parent, MaterialLibrary mats)
+        {
+            var go = new GameObject("Build Marker (temporary)");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(2.2f, 0f, 2.2f);
+            var m = go.AddComponent<BuildMarker>();
+
+            var gold = new Color(1f, 0.78f, 0.15f);
+            MapWorld.Primitive(PrimitiveType.Cylinder, go.transform, go.transform.position + Vector3.up * 0.5f, new Vector3(0.08f, 0.5f, 0.08f), mats.Unlit(new Color(0.3f, 0.25f, 0.1f)));
+            m.cube = MapWorld.Primitive(PrimitiveType.Cube, go.transform, go.transform.position + Vector3.up * 1.25f, Vector3.one * 0.35f, mats.Unlit(gold)).transform;
+
+            var text = new GameObject("Build Time");
+            text.transform.SetParent(go.transform, false);
+            text.transform.localPosition = Vector3.up * 1.75f;
+            var tm = text.AddComponent<TextMesh>();
+            tm.font = UIFactory.Font;
+            text.GetComponent<MeshRenderer>().sharedMaterial = UIFactory.Font.material;
+            tm.anchor = TextAnchor.LowerCenter;
+            tm.alignment = TextAlignment.Center;
+            tm.fontSize = 64;
+            tm.characterSize = 0.012f;
+            tm.color = gold;
+            tm.text = "BUILD\n" + BuildTime();
+            m.label = text.transform;
+        }
+
+        private static string BuildTime()
+        {
+            try
+            {
+                var path = typeof(BuildMarker).Assembly.Location;
+                if (!string.IsNullOrEmpty(path) && System.IO.File.Exists(path))
+                    return System.IO.File.GetLastWriteTime(path).ToString("MMM d  h:mm tt");
+            }
+            catch (System.Exception) { }
+            return "unknown";
+        }
+
+        private void Update()
+        {
+            if (cube != null) cube.rotation = Quaternion.Euler(25f, Time.time * 60f, 15f);
+            var cam = Camera.main;
+            if (label != null && cam != null)
+            {
+                var away = label.position - cam.transform.position;
+                away.y = 0f;
+                if (away.sqrMagnitude > 0.0001f) label.rotation = Quaternion.LookRotation(away);
+            }
         }
     }
 
