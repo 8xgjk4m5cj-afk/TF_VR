@@ -346,7 +346,19 @@ namespace TFVR.Client
             {
                 // Plays the kill ding, or for kills in quick succession DOUBLE KILL, TRIPLE KILL ...
                 var victimPos = Avatars.TryGetValue(d.VictimId, out var victim) ? victim.transform.position : App.Rig.Head.position + App.Rig.Head.forward * 5f;
-                multiKill.OnKill(victimPos);
+                // Scoped-rifle kills from our latest shot earn style callouts (HEADSHOT, NO SCOPE, QUICKSCOPE ...).
+                var style = default(MultiKill.StyleKill);
+                var killWeapon = Defs.Weapon(d.WeaponIndex);
+                if (killWeapon != null && killWeapon.ScopeZoom > 0 && Weapons != null && Time.time - Weapons.LastRifleShot.Time < 1.5f)
+                {
+                    var shot = Weapons.LastRifleShot;
+                    style = new MultiKill.StyleKill
+                    {
+                        Rifle = true, Headshot = (d.Flags & DamageFlags.Headshot) != 0, NoScope = !shot.Scoped, Quick = shot.Quick,
+                        Midair = shot.Midair, Distance = Vector3.Distance(App.Rig.Head.position, victimPos + Vector3.up),
+                    };
+                }
+                multiKill.OnKill(victimPos, style);
             }
             if (d.VictimId == LocalId)
             {
@@ -375,6 +387,13 @@ namespace TFVR.Client
                 return;
             }
             var color = Color.Lerp(MaterialLibrary.TeamColor(av.Team), new Color(1f, 0.9f, 0.6f), 0.6f);
+            if (def != null && def.ScopeZoom > 0)
+            {
+                // Sniper: a heavy team-tinted vapour trail that hangs in the air, so everyone sees where it came from.
+                var trail = Color.Lerp(MaterialLibrary.TeamColor(av.Team), Effects.RifleTrail, 0.55f);
+                foreach (var end in f.Ends) App.Fx.Tracer(from, end.ToUnity(), trail, Effects.RifleTrailWidth, Effects.RifleTrailTime);
+                return;
+            }
             foreach (var end in f.Ends) App.Fx.Tracer(from, end.ToUnity(), color);
         }
 
@@ -600,7 +619,8 @@ namespace TFVR.Client
             // Special line above the ammo: barrier shield energy, kritz charge, or "crits active" on a kritzed patient.
             var hasShield = Alive && Weapons?.ShieldWeapon != null;
             var kritz = Alive ? Weapons?.KritzWeapon : null;
-            App.Hud.SetShield(hasShield, Local.ShieldFraction, Local.ShieldUp, Local.ShieldBroken, Local.ShieldResist);
+            App.Hud.SetShield(hasShield, Local.ShieldFraction, Local.ShieldUp, Local.ShieldBroken, Local.ShieldResist,
+                Weapons?.Current != null && Weapons.Current.ShieldOnFire ? "trigger" : "Special");
             if (!hasShield) App.Hud.SetKritz(Alive && (kritz != null || Local.CritBoosted), kritz != null, Local.KritzCharge, Local.CritBoosted);
             if (Alive && Local.CritBoosted && !wasCritBoosted) App.Sounds.Play2D("kritz", 0.8f);
             wasCritBoosted = Alive && Local.CritBoosted;

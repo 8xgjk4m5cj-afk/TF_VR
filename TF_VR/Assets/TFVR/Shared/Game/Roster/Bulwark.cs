@@ -36,14 +36,14 @@ namespace TFVR.Shared.Game
             {
                 Id = "shotgun_bulwark", Name = "Shotgun", Slot = 1, Kind = WeaponKind.Hitscan, Model = "shotgun",
                 Description = "Reliable close-range backup.",
-                Damage = 6, Pellets = 10, Spread = 3.2f, FireInterval = 0.15f, Range = 0, FalloffStart = 10, FalloffEnd = 40, FalloffMin = 0.4f,
+                Damage = 6, Pellets = 10, Spread = 3.8f, FireInterval = 0.15f, Range = 0, FalloffStart = 10, FalloffEnd = 40, FalloffMin = 0.4f,
                 ClipSize = 6, MaxReserve = 32, ReloadTime = 2.0f, ReloadStyle = "single", InsertInterval = 0.3f,
             },
             new WeaponDef
             {
                 Id = "riot_scatter", Name = "Riot Scatter", Slot = 1, Kind = WeaponKind.Hitscan, Model = "shotgun",
                 Description = "Wide, dense spray with a bigger tube. Clears doorways.",
-                Damage = 5, Pellets = 14, Spread = 4.5f, FireInterval = 0.2f, Range = 0, FalloffStart = 6, FalloffEnd = 25, FalloffMin = 0.3f,
+                Damage = 5, Pellets = 14, Spread = 5.3f, FireInterval = 0.2f, Range = 0, FalloffStart = 6, FalloffEnd = 25, FalloffMin = 0.3f,
                 ClipSize = 8, MaxReserve = 32, ReloadTime = 2.4f, ReloadStyle = "single", InsertInterval = 0.3f,
             },
 

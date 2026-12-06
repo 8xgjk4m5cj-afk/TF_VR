@@ -40,7 +40,7 @@ namespace TFVR.Shared.Game
             {
                 Id = "shotgun", Name = "Shotgun", Slot = 1, Kind = WeaponKind.Hitscan, Model = "shotgun",
                 Description = "Reliable close-range backup.",
-                Damage = 6, Pellets = 10, Spread = 3.2f, FireInterval = 0.15f, Range = 0, FalloffStart = 10, FalloffEnd = 40, FalloffMin = 0.4f,
+                Damage = 6, Pellets = 10, Spread = 3.8f, FireInterval = 0.15f, Range = 0, FalloffStart = 10, FalloffEnd = 40, FalloffMin = 0.4f,
                 ClipSize = 6, MaxReserve = 32, ReloadTime = 2.0f, ReloadStyle = "single", InsertInterval = 0.3f,
             },
             new WeaponDef

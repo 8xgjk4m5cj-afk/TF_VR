@@ -73,6 +73,7 @@ namespace TFVR.Server
         public float ShieldCooldownUntil = -1, ShieldRegenAt = -1, ShieldResistUntil = -1;
         public ShieldAim ShieldAim;
         public bool SpecialWasDown;        // for Special-button press detection
+        public bool FireWasDown;           // for Fire-button press detection (WeaponDef.ShieldOnFire)
 
         // Kritz (WeaponDef.KritzBuildTime): charge 0..1 built by healing, and guaranteed crits until CritBoostUntil.
         public float KritzCharge;

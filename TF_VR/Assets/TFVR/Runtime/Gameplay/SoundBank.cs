@@ -32,7 +32,12 @@ namespace TFVR.Client
         {
             clips["shot_light"] = Noise(0.12f, 38f, 0.55f, 0.35f);
             clips["shot_heavy"] = Noise(0.3f, 14f, 0.9f, 0.6f, 120f);
-            clips["shot_rifle"] = Noise(0.45f, 10f, 0.9f, 0.45f, 90f);
+            clips["shot_rifle"] = Noise(0.9f, 5.5f, 1f, 0.6f, 65f); // long, booming crack with a rolling tail
+            // Sniper rifles: the bolt racking after each shot, a soft ping at full charge, and the style-kill chime
+            // (HEADSHOT / NO SCOPE / QUICKSCOPE / COLLATERAL ..., see MultiKill).
+            clips["bolt"] = Noise(0.08f, 55f, 0.85f, 0.85f, 320f);
+            clips["charged"] = Tone(new[] { 988f, 1480f }, 0.05f, 0.25f);
+            clips["style"] = Bell(new[] { 1047f, 1568f, 2093f, 3136f }, 0.55f, 0.6f);
             clips["launch"] = Sweep(0.45f, 900f, 180f, 0.5f, true);
             clips["explosion"] = Noise(1.1f, 4f, 1f, 0.95f, 55f);
             clips["swing"] = Sweep(0.18f, 500f, 1400f, 0.3f, true);

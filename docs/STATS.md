@@ -13,7 +13,7 @@ Units: meters, seconds, hit points. Player speed for reference: walking 2.8-6 m/
 
 | Class | Health | Speed (m/s) | Jumps | Jump / air jump height (m) | Regen (hp/s) | Stock weapons | Notes |
 |---|---|---|---|---|---|---|---|
-| Runner | 125 | 9 | 2 | 2.2 / 4.4 | 0 | Scattergun, Pistol, Bat | instant ground control (the stick sets your speed); instant air control on ordinary jumps (the stick sets your speed, up to run speed) |
+| Runner | 125 | 9 | 2 | 2.2 / 2.2 | 0 | Scattergun, Pistol, Bat | instant ground control (the stick sets your speed); instant air control on ordinary jumps (the stick sets your speed, up to run speed) |
 | Rocketeer | 200 | 3.4 | 1 | 1.1 | 0 | Rocket Launcher, Shotgun, Shovel | instant ground control (the stick sets your speed) |
 | Bulwark | 300 | 2.8 | 1 | 0.9 | 0 | Minigun, Shotgun, Fists | body size x1.5; instant ground control (the stick sets your speed) |
 | Mender | 150 | 4 | 1 | 1.1 | 3 | Heal Beam, Syringe Gun, Bonesaw | instant ground control (the stick sets your speed) |
@@ -63,7 +63,7 @@ Damage is per bullet/pellet/projectile at close range. DPS = damage x pellets / 
 | Slot | Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Primary (stock) | Heal Beam | beam | 10 | 1 | 0.1 | - | - | - | 12 m | - | *Steady heals and big overheal. Healing charges KRITZ: Special (off-hand trigger) gives you and your patient crits.*; heals 30 hp/s (up to x3), overheal x1.5; kritz: 40 s of healing charges 8 s of crits (Special); pulls the healer along when the patient is blasted; healer matches a faster patient's speed |
-| Primary | Triage Beam | beam | 10 | 1 | 0.1 | - | - | - | 12 m | - | *Locks on to the most injured teammate, doubles your walk speed while out, and carries a barrier shield (Special / off-hand trigger).*; move x2 while held; heals 45 hp/s (up to x3), overheal x1.15; auto-heals the most injured teammate in range; barrier shield (Special / off-hand trigger): 60 degrees, curved, 0.8-3.75 m out (0.8-3.75 m wide), 3.2 m tall; 10000 energy, drains 400/s while open, open 25 s untouched and 1 per damage stopped; refills 250-750/s 1.5 s after closing; empty = 6 s cooldown and 50% less damage for 3 s; pulls the healer along when the patient is blasted; healer matches a faster patient's speed |
+| Primary | Triage Beam | beam | 10 | 1 | 0.1 | - | - | - | 12 m | - | *Always on: heals the most injured teammate in range by itself. Doubles your walk speed while out. Your trigger raises and lowers a barrier shield.*; move x2 while held; heals 45 hp/s (up to x3), overheal x1.15; beam always on while held; trigger opens/closes the shield while held; auto-heals the most injured teammate in range; barrier shield (Special / off-hand trigger): 60 degrees, curved, 0.8-3.75 m out (0.8-3.75 m wide), 3.2 m tall; 10000 energy, drains 400/s while open, open 25 s untouched and 1 per damage stopped; refills 250-750/s 1.5 s after closing; empty = 6 s cooldown and 50% less damage for 3 s; pulls the healer along when the patient is blasted; healer matches a faster patient's speed |
 | Secondary (stock) | Syringe Gun | projectile | 10 | 1 | 0.11 | 95.24 | 40 / 150 | 1.6 s, magazine | 80 m | - | *Stream of arcing needles.* |
 | Secondary | Leech Darts | projectile | 22 | 1 | 0.35 | 62.86 | 10 / 60 | 1.6 s, magazine | 80 m | - | *Slower, harder darts that heal you for half the damage they deal.*; heals you 50% of damage dealt |
 | Melee (stock) | Bonesaw | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.6 m | - | *Heavy swing.*; move x1.5 while held |
@@ -73,10 +73,10 @@ Damage is per bullet/pellet/projectile at close range. DPS = damage x pellets / 
 
 | Slot | Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Primary (stock) | Grenade Launcher | projectile | 100 | 1 | 0.6 | 166.67 | 4 / 16 | 2.4 s, one at a time | 200 m | - | *Bouncing grenades on a fuse; direct hits hit harder.*; splash 2.8 m; direct hit x1.2; fuse 2.3 s; knockback 7; self-damage x0.6 |
-| Primary | Impact Mortar | projectile | 90 | 1 | 0.6 | 150 | 4 / 16 | 2.4 s, one at a time | 200 m | - | *No bounce, no fuse: shells burst the moment they touch anything.*; splash 2.5 m; explodes on contact; knockback 7; self-damage x0.6 |
-| Secondary (stock) | Sticky Launcher | projectile | 110 | 1 | 0.6 | 183.33 | 8 / 24 | 2.7 s, one at a time | 200 m | - | *Lay up to eight traps; grip detonates them.*; splash 2.9 m; sticky: max 8, arms in 0.8 s, grip detonates; explodes on contact; knockback 9; self-damage x0.5 |
-| Secondary | Siege Mines | projectile | 150 | 1 | 0.9 | 166.67 | 3 / 15 | 2.7 s, one at a time | 200 m | - | *Only three mines, slow to arm, but each one is a room-clearer.*; splash 3.5 m; sticky: max 3, arms in 1.4 s, grip detonates; explodes on contact; knockback 10; self-damage x0.5 |
+| Primary (stock) | Grenade Launcher | projectile | 100 | 1 | 0.6 | 166.67 | 4 / 16 | 2.4 s, one at a time | 200 m | - | *Bouncing grenades on a fuse; direct hits hit harder.*; splash 2.8 m; direct hit x1.2; fuse 2.3 s; knockback 7; vs airborne: knockback x2.5 sideways, x2 up; blast jumps x1.25 fling; self-damage x0.6 |
+| Primary | Impact Mortar | projectile | 90 | 1 | 0.6 | 150 | 4 / 16 | 2.4 s, one at a time | 200 m | - | *No bounce, no fuse: shells burst the moment they touch anything.*; splash 2.5 m; explodes on contact; knockback 7; vs airborne: knockback x2.5 sideways, x2 up; blast jumps x1.25 fling; self-damage x0.6 |
+| Secondary (stock) | Sticky Launcher | projectile | 110 | 1 | 0.6 | 183.33 | 8 / 24 | 2.7 s, one at a time | 200 m | - | *Lay up to eight traps; grip detonates them.*; splash 2.9 m; sticky: max 8, arms in 0.8 s, grip detonates; explodes on contact; knockback 9; vs airborne: knockback x2.5 sideways, x2 up; blast jumps x1.2 fling; self-damage x0.5 |
+| Secondary | Siege Mines | projectile | 150 | 1 | 0.9 | 166.67 | 3 / 15 | 2.7 s, one at a time | 200 m | - | *Only three mines, slow to arm, but each one is a room-clearer.*; splash 3.5 m; sticky: max 3, arms in 1.4 s, grip detonates; explodes on contact; knockback 10; vs airborne: knockback x2.5 sideways, x2 up; blast jumps x1.1 fling; self-damage x0.5 |
 | Melee (stock) | Mallet | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.7 m | - | *Heavy swing.*; move x1.5 while held |
 | Melee | Longcleaver | melee | 75 | 1 | 0.9 | 83.33 | - | - | 2.2 m | - | *Long reach and big hits, but you start with less health.*; move x1.3 while held; -25 max health |
 
@@ -84,8 +84,8 @@ Damage is per bullet/pellet/projectile at close range. DPS = damage x pellets / 
 
 | Slot | Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Primary (stock) | Charge Rifle | hitscan | 50 | 1 | 1.5 | 33.33 | 25 / 0 | - | unlimited | - | *Wait between shots to charge up to triple damage.*; headshot x3; charge x3 over 3.3 s |
-| Primary | Snap Rifle | hitscan | 45 | 1 | 0.85 | 52.94 | 25 / 0 | - | unlimited | - | *No charge, fast follow-ups. Quickscope: flick and click for the head.*; headshot x2.5 |
+| Primary (stock) | Charge Rifle | hitscan | 50 | 1 | 1.5 | 33.33 | 25 / 0 | - | unlimited | - | *6x scope. Wait between shots to charge up to triple damage; a charged bullet punches through two bodies and knocks people flying.*; headshot x3; charge x3 over 3.3 s; 6x scope; bullets pierce 2 bodies (collaterals); shoves targets up to 11 m/s |
+| Primary | Snap Rifle | hitscan | 45 | 1 | 0.85 | 52.94 | 25 / 0 | - | unlimited | - | *3x scope, no charge, fast follow-ups. Quickscope: raise, flick and click for the head.*; headshot x2.5; 3x scope; bullets pierce 1 body (collaterals); shoves targets up to 6 m/s |
 | Secondary (stock) | SMG | hitscan | 8 | 1 | 0.11 | 76.19 | 25 / 75 | 1.1 s, magazine | unlimited | 10-35, x0.5 | *Spray for when they get close.* |
 | Secondary | Sidearm Magnum | hitscan | 30 | 1 | 0.45 | 66.67 | 8 / 32 | 1.4 s, magazine | unlimited | 20-50, x0.6 | *Accurate hand cannon; headshots count.*; headshot x1.5 |
 | Melee (stock) | Machete | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.6 m | - | *Heavy swing.*; move x1.5 while held |

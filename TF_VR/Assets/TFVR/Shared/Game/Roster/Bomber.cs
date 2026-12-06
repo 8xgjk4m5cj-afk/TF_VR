@@ -22,6 +22,7 @@ namespace TFVR.Shared.Game
                 Description = "Bouncing grenades on a fuse; direct hits hit harder.",
                 Damage = 100, FireInterval = 0.6f, Range = 200, ProjectileSpeed = 22.5f, ProjectileGravity = 1f, ProjectileRadius = 0.11f,
                 SplashRadius = 2.8f, SelfDamageScale = 0.6f, Knockback = 7f, Fuse = 2.3f, Bounce = true, DirectHitMultiplier = 1.2f,
+                SelfKnockback = 1.25f, AirKnockbackHorizontal = 2.5f, AirKnockbackVertical = 2f, // grenade jumps fling like rocket jumps
                 ClipSize = 4, MaxReserve = 16, ReloadTime = 2.4f, ReloadStyle = "single", InsertInterval = 0.45f,
             },
             new WeaponDef
@@ -30,6 +31,7 @@ namespace TFVR.Shared.Game
                 Description = "No bounce, no fuse: shells burst the moment they touch anything.",
                 Damage = 90, FireInterval = 0.6f, Range = 200, ProjectileSpeed = 26f, ProjectileGravity = 1f, ProjectileRadius = 0.11f,
                 SplashRadius = 2.5f, SelfDamageScale = 0.6f, Knockback = 7f,
+                SelfKnockback = 1.25f, AirKnockbackHorizontal = 2.5f, AirKnockbackVertical = 2f,
                 ClipSize = 4, MaxReserve = 16, ReloadTime = 2.4f, ReloadStyle = "single", InsertInterval = 0.45f,
             },
 
@@ -40,6 +42,7 @@ namespace TFVR.Shared.Game
                 Description = "Lay up to eight traps; grip detonates them.",
                 Damage = 110, FireInterval = 0.6f, Range = 200, ProjectileSpeed = 19.2f, ProjectileGravity = 1f, ProjectileRadius = 0.1f,
                 SplashRadius = 2.9f, SelfDamageScale = 0.5f, Knockback = 9f, Sticky = true, MaxActive = 8, ArmTime = 0.8f,
+                SelfKnockback = 1.2f, AirKnockbackHorizontal = 2.5f, AirKnockbackVertical = 2f, // sticky jumps: a bit bigger than a rocket jump
                 ClipSize = 8, MaxReserve = 24, ReloadTime = 2.7f, ReloadStyle = "single", InsertInterval = 0.4f,
             },
             new WeaponDef
@@ -48,6 +51,7 @@ namespace TFVR.Shared.Game
                 Description = "Only three mines, slow to arm, but each one is a room-clearer.",
                 Damage = 150, FireInterval = 0.9f, Range = 200, ProjectileSpeed = 15f, ProjectileGravity = 1f, ProjectileRadius = 0.12f,
                 SplashRadius = 3.5f, SelfDamageScale = 0.5f, Knockback = 10f, Sticky = true, MaxActive = 3, ArmTime = 1.4f,
+                SelfKnockback = 1.1f, AirKnockbackHorizontal = 2.5f, AirKnockbackVertical = 2f,
                 ClipSize = 3, MaxReserve = 15, ReloadTime = 2.7f, ReloadStyle = "single", InsertInterval = 0.5f,
             },
 

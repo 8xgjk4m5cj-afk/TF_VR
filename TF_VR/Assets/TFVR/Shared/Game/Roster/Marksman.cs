@@ -1,4 +1,5 @@
-// Marksman (sniper): CoD-style quickscoping / pure gunplay. Not fully designed yet.
+// Marksman (sniper): CoD-style quickscoping / pure gunplay. Rifles reworked 2026-12-05 (scope, pierce, shove, style
+// callouts); the class itself (health, speed, secondary) is still open.
 using System.Collections.Generic;
 
 namespace TFVR.Shared.Game
@@ -16,20 +17,26 @@ namespace TFVR.Shared.Game
         private static IEnumerable<WeaponDef> MarksmanWeapons() => new[]
         {
             // ---------------------------------------------------------------- primary
+            // Owner 2026-12-05: "as realistic, as fun, as crazy as possible". Both rifles have a real magnifying scope
+            // (bring it to your eye), a bolt that racks after every shot, bullets that punch through bodies
+            // (collaterals) and shove whoever they hit, and style callouts on kills (HEADSHOT, NO SCOPE, QUICKSCOPE,
+            // COLLATERAL, MIDAIR, distance). Scope look/feel: RifleScope.Tuning; callouts: MultiKill.Tuning.
             new WeaponDef
             {
                 Id = "rifle", Name = "Charge Rifle", Slot = 0, Kind = WeaponKind.Hitscan, Model = "rifle",
-                Description = "Wait between shots to charge up to triple damage.",
+                Description = "6x scope. Wait between shots to charge up to triple damage; a charged bullet punches through two bodies and knocks people flying.",
                 Damage = 50, FireInterval = 1.5f, Range = 0, FalloffStart = 1000, FalloffEnd = 1000,
                 HeadshotMultiplier = 3, ChargeTime = 3.3f, ChargeMultiplier = 3f,
+                ScopeZoom = 6f, Pierce = 2, HitKnockback = 11f,
                 ClipSize = 25, MaxReserve = 0, ReloadTime = 0,
             },
             new WeaponDef
             {
                 Id = "snap_rifle", Name = "Snap Rifle", Slot = 0, Kind = WeaponKind.Hitscan, Model = "rifle",
-                Description = "No charge, fast follow-ups. Quickscope: flick and click for the head.",
+                Description = "3x scope, no charge, fast follow-ups. Quickscope: raise, flick and click for the head.",
                 Damage = 45, FireInterval = 0.85f, Range = 0, FalloffStart = 1000, FalloffEnd = 1000,
-                HeadshotMultiplier = 2.5f, ClipSize = 25, MaxReserve = 0, ReloadTime = 0,
+                HeadshotMultiplier = 2.5f, ScopeZoom = 3f, Pierce = 1, HitKnockback = 6f,
+                ClipSize = 25, MaxReserve = 0, ReloadTime = 0,
             },
 
             // ---------------------------------------------------------------- secondary

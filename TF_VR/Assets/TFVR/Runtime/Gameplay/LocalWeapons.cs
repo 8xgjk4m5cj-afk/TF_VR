@@ -31,6 +31,11 @@ namespace TFVR.Client
         private ShieldView shield;  // barrier shield from a loadout weapon (WeaponDef.Shield), steered by the off hand
         private float bodyScale = 1f;
         private Light critLight;    // crit boosted (kritz): the gun glows
+        private SniperRifle sniper; // scoped rifles (WeaponDef.ScopeZoom): scope, recoil, bolt, style tracking
+
+        /// <summary>The local player's last scoped-rifle shot, for style kill callouts (see MultiKill).</summary>
+        public struct RifleShot { public float Time; public bool Scoped, Quick, Midair; }
+        public RifleShot LastRifleShot { get; private set; } = new RifleShot { Time = -100f };
 
         public LocalWeapons(ClientSession s, GameApp a)
         {
@@ -96,6 +101,8 @@ namespace TFVR.Client
 
         public void Clear()
         {
+            sniper?.Dispose();
+            sniper = null;
             if (model != null) Object.Destroy(model.Root);
             model = null;
             if (loop != null) Object.Destroy(loop.gameObject);
@@ -119,6 +126,7 @@ namespace TFVR.Client
             if (def.Model == "minigun" || def.Model == "beam") loop = app.Sounds.Loop(def.Model == "beam" ? "beam" : "spin", model.Root.transform, 0.45f);
             nextFire = Mathf.Max(nextFire, Time.time + 0.25f);
             lastTip = model.Muzzle.position;
+            if (def.ScopeZoom > 0) sniper = new SniperRifle(app, def, model);
         }
 
         private void Switch(int slot)
@@ -176,6 +184,7 @@ namespace TFVR.Client
             var firingScale = def.FiringMoveScale < 1f && (firingHeld || altHeld) && def.Automatic ? def.FiringMoveScale : 1f;
             app.Rig.Motor.SpeedScale = Mathf.Max(firingScale * def.ActiveMoveScale, MatchSpeedScale(def));
             UpdateCritGlow(session.Local.CritBoosted);
+            sniper?.Update(dt, altHeld);
             handReload.Update(def, Slot, model, session.Alive);
             var (aimFrom, aimDir) = AimRay();
             reticle.Update(def.Crosshair && session.Alive, aimFrom, aimDir, def.EffectiveRange, def.CrosshairStyle == "ring", def.Spread);
@@ -233,6 +242,16 @@ namespace TFVR.Client
             var (origin, dir) = AimRay();
             session.SendFire(new FireMsg { Slot = (byte)Slot, Origin = origin.ToVec3(), Direction = dir.ToVec3(), RenderTime = session.RenderTime });
             ShotFx(def, origin, dir);
+            if (sniper != null)
+            {
+                var scoped = sniper.Scoped;
+                LastRifleShot = new RifleShot
+                {
+                    Time = Time.time, Scoped = scoped, Midair = !app.Rig.Motor.Grounded,
+                    Quick = scoped && Time.time - sniper.ScopedSince <= SniperRifle.Tuning.QuickscopeWindow,
+                };
+                sniper.OnShot();
+            }
         }
 
         private void ShotFx(WeaponDef def, Vector3 origin, Vector3 dir)
@@ -257,6 +276,7 @@ namespace TFVR.Client
                     app.Fx.Impact(hit.point, hit.normal);
                 }
                 if (boosted) app.Fx.CritTracer(muzzle.position, end, team);
+                else if (def.ScopeZoom > 0) app.Fx.Tracer(muzzle.position, end, Effects.RifleTrail, Effects.RifleTrailWidth, Effects.RifleTrailTime);
                 else app.Fx.Tracer(muzzle.position, end, color, def.Pellets > 1 ? 0.008f : 0.012f);
             }
         }
@@ -282,7 +302,7 @@ namespace TFVR.Client
         /// <summary>Heal beam: run as fast as a faster patient (their class speed and held-weapon bonus).</summary>
         private float MatchSpeedScale(WeaponDef def)
         {
-            if (!def.BeamMatchSpeed || !firingHeld) return 1f;
+            if (!def.BeamMatchSpeed || !(firingHeld || def.BeamAlwaysOn)) return 1f;
             var id = session.Local.BeamTargetId;
             if (id == 0 || !session.Avatars.TryGetValue(id, out var t) || !t.gameObject.activeSelf) return 1f;
             var tc = Defs.Class(t.ClassIndex);
@@ -294,14 +314,15 @@ namespace TFVR.Client
         private void UpdateBeam(WeaponDef def)
         {
             var targetId = session.Local.BeamTargetId;
-            var active = firingHeld && targetId != 0 && session.Avatars.TryGetValue(targetId, out var target) && target.gameObject.activeSelf;
+            var active = (firingHeld || def.BeamAlwaysOn) && targetId != 0 && session.Avatars.TryGetValue(targetId, out var target) && target.gameObject.activeSelf;
             beam.enabled = active;
             if (active)
             {
                 session.Avatars.TryGetValue(targetId, out var t);
                 beam.startColor = beam.endColor = Color.Lerp(MaterialLibrary.TeamColor(session.LocalTeam), Color.white, 0.35f);
                 Effects.SetBeam(beam, model.Muzzle.position, model.Muzzle.forward, t.transform.position + Vector3.up * 1.1f);
-                if (Time.time >= nextBeamBuzz) { app.Haptic(0.12f, 0.08f); nextBeamBuzz = Time.time + 0.25f; } // steady gentle hum
+                // Steady gentle hum (fainter and slower for always-on beams, which hum all the time).
+                if (Time.time >= nextBeamBuzz) { app.Haptic(def.BeamAlwaysOn ? 0.06f : 0.12f, 0.06f); nextBeamBuzz = Time.time + (def.BeamAlwaysOn ? 0.5f : 0.25f); }
             }
             if (loop != null)
             {

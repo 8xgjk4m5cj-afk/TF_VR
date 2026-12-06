@@ -34,6 +34,14 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
   everything, every element in the periphery (messages go in side columns, no centre hit marker in VR), and **each
   side shown to one eye only** (left elements left eye, right elements right eye, via the `TFVR/HudEye` shader in
   `Resources/TFVR/`). Keep new HUD elements out of the centre and let `DrawOnTop()` assign their eye.
+  2026-12-05 (playtest pending): the corners were hidden by the Quest 3 lens edges and the kill feed was cut off, so
+  `VrTuning` margins moved in (side 190 px, top 110, bottom 120; about 21 px per degree); the match timer keeps its old
+  spot (owner: "looks fine"). The right column is laid out top to bottom: kill feed (max 5 lines in VR), announcements,
+  multi-kill callout, shield/kritz bar, weapon cluster.
+- Bars (2026-12-05, playtest pending): health is one solid bar for every class, colour coded (`Hud.BarLook`): green,
+  yellow below 60%, pulsing red below 35%, blue when overhealed; the number takes the same colour. The Mender's shield
+  energy has its own big bar above the ammo with the same colours (grey during cooldown, brighter while open); kritz
+  charge uses that bar too.
 - Multi-kill callouts (2026-12-05, playtest pending): kills within **1 s** of each other (owner's choice) chain into
   DOUBLE KILL / TRIPLE KILL / RAMPAGE / ANNIHILATION / UNSTOPPABLE, spoken by a deep announcer (WARLORD pack by
   VoiceBosch, CC-BY-SA 4.0, `Resources/TFVR/Callouts/`) over a synthesized stinger, plus HUD callout (VR: right
@@ -56,7 +64,9 @@ Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to d
   gun's special:
   - **Heal Beam** (stock) builds **kritz**: 40 s of healing, then Special gives the Mender and the patient 8 s of
     guaranteed crits.
-  - **Triage Beam** auto-targets the most injured teammate in range, doubles walk speed while out, and carries the
+  - **Triage Beam** is **always on** (2026-12-05: `WeaponDef.BeamAlwaysOn`, heals with no trigger held), auto-targets
+    the most injured teammate in range, doubles walk speed while out, and its **main trigger opens/closes the shield**
+    while it is held (`WeaponDef.ShieldOnFire`; Special still works, and is the button with other weapons out). It carries the
     **barrier shield** (`WeaponDef.Shield`, a `ShieldSpec`): a curved 60-degree wall around the body steered by the
     off hand (0.8 m when pointing up/down, 3.75 m level, 3.2 m tall, raised 0.2 m), trailing the hand with
     turret-like smoothing (`ShieldAim`, same on client and server). Open/close freely; a 10,000 energy bar drains
@@ -66,13 +76,24 @@ Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to d
 - Crits (2026-12-05): x3 damage, no distance falloff (`GameConstants.CritMultiplier`). Random chance per weapon
   (`WeaponDef.CritChance`, default 2% guns / 15% melee), cvar `tf_weapon_criticals 0` turns random crits off; kritz
   crits always work. They must look and sound **flashy** (`Effects.CritLook`).
-- Demo: lays walls of damage behind the heavy, or lands high-damage direct hits.
-- Scout: flanks, dodges, surgically removes enemies.
+- Demo: lays walls of damage behind the heavy, or lands high-damage direct hits. Grenade/sticky jumps fling like
+  rocket jumps (2026-12-05: `WeaponDef.SelfKnockback` 1.1-1.25 plus the soldier's airborne multipliers); demo jumps
+  still cost health (only the soldier's are free).
+- Scout: flanks, dodges, surgically removes enemies. Second jump = first jump (2.2 m, owner 2026-12-05).
+- Shotguns: 2026-12-05 every shotgun's spread widened about 20% (3.2 to 3.8, Riot Scatter 4.5 to 5.3); the scout's
+  Scattergun and Twin Burst and the single-slug Slug Gun unchanged.
 - Soldier: "goes apeshit". Free rocket jumps: no self-damage unless the blast also hits an enemy.
-- Sniper: CoD-style quickscoping / pure gunplay, not designed yet.
+- Sniper: CoD-style quickscoping / pure gunplay. Rifles (2026-12-05, owner: "as realistic, as fun, as crazy as
+  possible", playtest pending): a real magnifying VR scope (`WeaponDef.ScopeZoom`, Charge Rifle 6x, Snap Rifle 3x;
+  picture only when your eye is behind the eyepiece; desktop: hold right mouse), recoil kick and a racking bolt, a
+  charge bar and ping in the scope, bullets that pierce bodies (`Pierce`, collaterals) and shove targets
+  (`HitKnockback`, scaled by charge), heavy lingering vapour trails, and style kill callouts (HEADSHOT, NO SCOPE,
+  QUICKSCOPE, COLLATERAL, MIDAIR, LONG SHOT + distance; `MultiKill.Tuning.Styles`). Scope/feel numbers:
+  `SniperRifle.Tuning`. Voice lines for these can be dropped in as `Callouts/headshot.wav` etc. (none bundled yet).
+  Class stats (health, speed, secondary) still open.
 - Medic: the owner isn't sure the class is fun yet. A big bubble shield was rejected because it isolates him; the
   barrier wall (above) and kritz are the current answer. He also has the beam chain and speed match.
-Open questions: demo health vs soldier, medic rework, sniper rework, engineer. Ask before building these.
+Open questions: demo health vs soldier, medic rework, sniper class stats, engineer. Ask before building these.
 
 ## Working agreements
 - Commit after each round of changes that works, so we can roll back. Ask before pushing.

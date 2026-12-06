@@ -1,5 +1,6 @@
 // Mender (medic): heal beam chain and speed match. The stock Heal Beam builds a kritz charge; the Triage Beam
-// auto-targets, doubles your walk speed and carries the barrier shield (Special / off-hand trigger).
+// is always on and auto-targets, doubles your walk speed and carries the barrier shield (main trigger while the
+// beam is out; Special / off-hand trigger otherwise).
 using System.Collections.Generic;
 
 namespace TFVR.Shared.Game
@@ -28,10 +29,11 @@ namespace TFVR.Shared.Game
             new WeaponDef
             {
                 Id = "triage_beam", Name = "Triage Beam", Slot = 0, Kind = WeaponKind.Beam, Model = "beam",
-                Description = "Locks on to the most injured teammate, doubles your walk speed while out, and carries a barrier shield (Special / off-hand trigger).",
+                Description = "Always on: heals the most injured teammate in range by itself. Doubles your walk speed while out. Your trigger raises and lowers a barrier shield.",
                 FireInterval = 0.1f, Automatic = true, Range = 12, ClipSize = 0, MaxReserve = 0, ReloadTime = 0,
                 HealRate = 45, OverhealMax = 1.15f, BeamChain = 1f, BeamMatchSpeed = true,
                 BeamAutoTarget = true, ActiveMoveScale = 2f,
+                BeamAlwaysOn = true, ShieldOnFire = true, // owner 2026-12-05: no trigger needed to heal; trigger = shield
                 // The barrier shield: every number is explained in ShieldSpec.cs.
                 Shield = new ShieldSpec
                 {

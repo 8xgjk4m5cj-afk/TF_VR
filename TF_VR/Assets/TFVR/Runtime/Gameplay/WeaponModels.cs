@@ -7,11 +7,16 @@ namespace TFVR.Client
     /// <summary>Weapon models assembled from primitives (stand-ins until real art exists). +Z is the barrel direction.</summary>
     public static class WeaponModels
     {
+        /// <summary>Rifle scope axis height above the grip, and how far behind the grip the eyepiece sits (m).</summary>
+        public const float ScopeHeight = 0.085f, ScopeEyeZ = -0.2f;
+
         public sealed class Built
         {
             public GameObject Root;
             public Transform Muzzle;
             public Transform Spinner; // minigun barrels
+            /// <summary>Rifle scope: the eyepiece (rear lens, +Z looks out of the scope) and the bolt handle.</summary>
+            public Transform ScopeEye, Bolt;
             /// <summary>Where hands-on reloads go in (shell port, rocket tube ends, grenade drum, magazine well).
             /// A round touching ANY of these loads; LoadPort is the first one.</summary>
             public readonly System.Collections.Generic.List<Transform> LoadPorts = new System.Collections.Generic.List<Transform>();
@@ -98,12 +103,32 @@ namespace TFVR.Client
                     port(0.07f, -0.02f, 0.1f);
                     break;
                 case "rifle":
-                    Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.02f), new Vector3(0.05f, 0.08f, 0.34f), wood);
-                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.03f, 0.45f), new Vector3(0.025f, 0.28f, 0.025f), dark, 90);
-                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.08f, 0.08f), new Vector3(0.04f, 0.1f, 0.04f), dark, 90);
-                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.08f, 0.08f), new Vector3(0.02f, 0.02f, 0.02f), team);
-                    b.Muzzle = muzzle(0.74f, 0.03f);
+                {
+                    // Bolt-action rifle: stock reaching back toward the shoulder, long barrel with a muzzle brake, and
+                    // a big scope whose eyepiece sits behind the grip, where your eye is when you shoulder it.
+                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.01f, -0.02f), new Vector3(0.05f, 0.08f, 0.42f), wood);
+                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.035f, -0.3f), new Vector3(0.045f, 0.12f, 0.16f), wood); // stock
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.03f, 0.48f), new Vector3(0.026f, 0.3f, 0.026f), dark, 90);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.03f, 0.8f), new Vector3(0.04f, 0.035f, 0.04f), dark, 90); // muzzle brake
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, ScopeHeight, -0.04f), new Vector3(0.042f, 0.13f, 0.042f), dark, 90); // tube
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, ScopeHeight, 0.11f), new Vector3(0.058f, 0.035f, 0.058f), dark, 90); // objective bell
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, ScopeHeight, ScopeEyeZ + 0.02f), new Vector3(0.05f, 0.025f, 0.05f), dark, 90); // eyepiece
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, ScopeHeight + 0.028f, -0.03f), new Vector3(0.022f, 0.012f, 0.022f), team); // turret
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.04f, -0.06f), new Vector3(0.012f, 0.04f, 0.012f), dark); // ring mounts
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.04f, 0.06f), new Vector3(0.012f, 0.04f, 0.012f), dark);
+                    var bolt = new GameObject("Bolt").transform;
+                    bolt.SetParent(root.transform, false);
+                    bolt.localPosition = new Vector3(0.03f, 0.02f, -0.1f);
+                    Part(bolt.gameObject, PrimitiveType.Cylinder, new Vector3(0.025f, 0, 0), new Vector3(0.012f, 0.025f, 0.012f), metal).transform.localRotation = Quaternion.Euler(0, 0, 90);
+                    Part(bolt.gameObject, PrimitiveType.Sphere, new Vector3(0.052f, 0, 0), Vector3.one * 0.022f, metal);
+                    b.Bolt = bolt;
+                    var eye = new GameObject("Scope Eye").transform;
+                    eye.SetParent(root.transform, false);
+                    eye.localPosition = new Vector3(0, ScopeHeight, ScopeEyeZ);
+                    b.ScopeEye = eye;
+                    b.Muzzle = muzzle(0.84f, 0.03f);
                     break;
+                }
                 case "smg":
                 case "pistol":
                     var len = model == "smg" ? 0.2f : 0.14f;

@@ -109,6 +109,10 @@ namespace TFVR.Client
             return tm;
         }
 
+        /// <summary>Sniper rifle shots leave a thick, lingering vapour trail everyone can see (and trace back).</summary>
+        public static readonly Color RifleTrail = new Color(0.95f, 0.97f, 1f, 0.85f);
+        public const float RifleTrailWidth = 0.035f, RifleTrailTime = 0.9f;
+
         public void Tracer(Vector3 from, Vector3 to, Color color, float width = 0.012f, float duration = 0.07f)
         {
             var l = GetLine();

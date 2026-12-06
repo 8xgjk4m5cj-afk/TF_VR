@@ -73,7 +73,12 @@ namespace TFVR.Server
                 var special = (p.Buttons & StateButtons.Special) != 0;
                 var specialPressed = special && !p.SpecialWasDown;
                 p.SpecialWasDown = special;
-                if (p.ShieldSpec != null) UpdateShield(p, specialPressed, dt);
+                // A weapon with ShieldOnFire (Triage Beam) makes the main trigger the shield button while it's held.
+                var fireDown = (p.Buttons & StateButtons.Fire) != 0;
+                var firePressed = fireDown && !p.FireWasDown;
+                p.FireWasDown = fireDown;
+                var shieldPressed = specialPressed || (firePressed && p.Active?.Def != null && p.Active.Def.ShieldOnFire);
+                if (p.ShieldSpec != null) UpdateShield(p, shieldPressed, dt);
                 var kritzBeam = KritzBeam(p);
                 if (kritzBeam != null) UpdateKritz(p, kritzBeam, specialPressed);
 
@@ -94,7 +99,7 @@ namespace TFVR.Server
 
                 if (def.Kind == WeaponKind.Beam)
                 {
-                    if (firing) UpdateBeam(p, def, dt);
+                    if (firing || def.BeamAlwaysOn) UpdateBeam(p, def, dt);
                     else p.HealTarget = null;
                     continue;
                 }
@@ -323,7 +328,15 @@ namespace TFVR.Server
         /// <summary>Closest player hit by a ray at the rewound time (lag compensation).</summary>
         private ShotTarget TraceLagCompensated(ServerPlayer shooter, Vec3 origin, Vec3 dir, float maxDist, float renderTime, bool includeTeammates = false)
         {
-            var best = new ShotTarget { Distance = maxDist };
+            var all = TraceAllLagCompensated(shooter, origin, dir, maxDist, renderTime, includeTeammates);
+            return all.Count > 0 ? all[0] : new ShotTarget { Distance = maxDist };
+        }
+
+        /// <summary>Every player a ray passes through before <paramref name="maxDist"/>, nearest first, at the rewound
+        /// time (lag compensation). Used by piercing bullets (WeaponDef.Pierce).</summary>
+        private List<ShotTarget> TraceAllLagCompensated(ServerPlayer shooter, Vec3 origin, Vec3 dir, float maxDist, float renderTime, bool includeTeammates = false)
+        {
+            var hits = new List<ShotTarget>();
             foreach (var o in Players)
             {
                 if (o == shooter || !o.Alive || !o.InGame) continue;
@@ -335,9 +348,10 @@ namespace TFVR.Server
                 var tBody = MathUtil.RayCapsule(origin, dir, a, b, s.Radius);
                 var headHit = tHead >= 0 && (tBody < 0 || tHead <= tBody + 0.05f);
                 var t = headHit ? tHead : tBody;
-                if (t >= 0 && t < best.Distance) best = new ShotTarget { Player = o, Distance = t, Head = headHit };
+                if (t >= 0 && t < maxDist) hits.Add(new ShotTarget { Player = o, Distance = t, Head = headHit });
             }
-            return best;
+            hits.Sort((x, y) => x.Distance.CompareTo(y.Distance));
+            return hits;
         }
 
         private void FireHitscan(ServerPlayer p, WeaponState ws, WeaponDef def, Vec3 origin, Vec3 dir, float renderTime, float charge)
@@ -345,42 +359,61 @@ namespace TFVR.Server
             var rng = new FastRandom((uint)(TickCount * 2654435761u) ^ ((uint)p.Id << 16) ^ (uint)ws.Clip);
             var crit = RollCrit(p, def, ref rng);
             var ends = new List<Vec3>(def.Pellets);
-            var totals = new Dictionary<ServerPlayer, (float dmg, bool head, Vec3 point)>();
+            var totals = new Dictionary<ServerPlayer, (float dmg, bool head, Vec3 point, Vec3 dir)>();
+            var chargeScale = def.ChargeMultiplier > 1 ? MathUtil.Lerp(1f, def.ChargeMultiplier, charge) : 1f;
             for (var i = 0; i < def.Pellets; i++)
             {
                 var pd = rng.Cone(dir, def.Spread);
                 var maxDist = def.EffectiveRange;
                 if (Map.World.Trace(origin, pd, maxDist, out var wh)) maxDist = wh.Distance;
-                var hit = TraceLagCompensated(p, origin, pd, maxDist, renderTime);
-                var chargeScale = def.ChargeMultiplier > 1 ? MathUtil.Lerp(1f, def.ChargeMultiplier, charge) : 1f;
+                // Bodies along the bullet: the first one, or up to 1 + Pierce of them for piercing rounds.
+                var bodies = TraceAllLagCompensated(p, origin, pd, maxDist, renderTime);
+                var limit = 1 + Math.Max(0, def.Pierce);
+                if (bodies.Count > limit) bodies.RemoveRange(limit, bodies.Count - limit);
                 // An enemy barrier wall in the way soaks up the bullet (all of it at ShieldBulletResist 1).
-                var wallOwner = NearestEnemyWall(p, origin, pd, hit.Player != null ? hit.Distance : maxDist, 0f, out var tWall);
+                var stopAt = bodies.Count >= limit ? bodies[bodies.Count - 1].Distance : maxDist;
+                var wallOwner = NearestEnemyWall(p, origin, pd, stopAt, 0f, out var tWall);
                 var passed = 1f;
+                var endDist = stopAt;
+                foreach (var hit in bodies)
+                {
+                    if (wallOwner != null && tWall <= hit.Distance) break; // handled below, after the wall
+                    AddHit(hit, 1f);
+                }
                 if (wallOwner != null)
                 {
                     var resist = wallOwner.ShieldSpec?.BulletResist ?? 1f;
                     DamageShield(wallOwner, def.Damage * (crit ? GameConstants.CritMultiplier : def.FalloffMultiplier(tWall)) * chargeScale * resist);
                     passed = 1f - resist;
-                    if (passed <= 0.001f) { ends.Add(origin + pd * tWall); continue; }
+                    if (passed <= 0.001f) endDist = tWall;
+                    else foreach (var hit in bodies) if (hit.Distance > tWall) AddHit(hit, passed);
                 }
-                var end = origin + pd * (hit.Player != null ? hit.Distance : maxDist);
-                ends.Add(end);
-                if (hit.Player == null) continue;
-                // Crits: x CritMultiplier and no distance falloff (a crit headshot is still just a crit).
-                var dmg = def.Damage * chargeScale * passed;
-                if (crit) dmg *= GameConstants.CritMultiplier;
-                else
+                ends.Add(origin + pd * endDist);
+
+                void AddHit(ShotTarget hit, float through)
                 {
-                    dmg *= def.FalloffMultiplier(hit.Distance);
-                    if (hit.Head && def.HeadshotMultiplier > 1) dmg *= def.HeadshotMultiplier;
+                    // Crits: x CritMultiplier and no distance falloff (a crit headshot is still just a crit).
+                    var dmg = def.Damage * chargeScale * through;
+                    if (crit) dmg *= GameConstants.CritMultiplier;
+                    else
+                    {
+                        dmg *= def.FalloffMultiplier(hit.Distance);
+                        if (hit.Head && def.HeadshotMultiplier > 1) dmg *= def.HeadshotMultiplier;
+                    }
+                    totals.TryGetValue(hit.Player, out var acc);
+                    totals[hit.Player] = (acc.dmg + dmg, acc.head || hit.Head, origin + pd * hit.Distance, pd);
                 }
-                totals.TryGetValue(hit.Player, out var acc);
-                totals[hit.Player] = (acc.dmg + dmg, acc.head || hit.Head, end);
             }
             foreach (var kv in totals)
             {
                 var flags = kv.Value.head && def.HeadshotMultiplier > 1 ? DamageFlags.Headshot : DamageFlags.None;
                 if (crit) flags |= DamageFlags.Crit;
+                // Impact shove (sniper rifles): along the bullet, with a little lift so it carries people off their feet.
+                if (def.HitKnockback > 0 && kv.Key.Alive)
+                {
+                    var power = def.HitKnockback * MathUtil.Lerp(1f / 3f, 1f, def.ChargeTime > 0 ? charge : 1f) * (kv.Value.head ? 1.3f : 1f);
+                    ApplyImpulse(kv.Key, (kv.Value.dir + new Vec3(0, 0.25f, 0)).Normalized * power);
+                }
                 Damage(kv.Key, p, kv.Value.dmg, ws.WeaponIndex, flags, kv.Value.point);
             }
             SendFireFx(p, ws.WeaponIndex, origin, ends, crit);
@@ -560,7 +593,7 @@ namespace TFVR.Server
                     var away = o.Center - at;
                     var dirKb = (away.LengthSq < 1e-4f ? Vec3.Up : away.Normalized) + new Vec3(0, 0.35f, 0);
                     var strength = def.Knockback * (1f - 0.5f * MathUtil.Clamp01(d / Math.Max(0.01f, def.SplashRadius)));
-                    if (self) strength *= 1.25f; // generous self-knockback makes rocket/grenade jumps fun
+                    if (self) strength *= 1.25f * def.SelfKnockback; // generous self-knockback makes rocket/grenade jumps fun
                     var kb = dirKb.Normalized * strength;
                     if ((o.Buttons & StateButtons.Grounded) == 0) // already airborne: bigger shove (air rocket jumps, juggling)
                         kb = new Vec3(kb.x * def.AirKnockbackHorizontal, kb.y * def.AirKnockbackVertical, kb.z * def.AirKnockbackHorizontal);

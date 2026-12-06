@@ -351,7 +351,7 @@ namespace TFVR.Server
                     var patient = Players.Where(o => o != p && o.Alive && o.Team == p.Team).OrderBy(o => Vec3.Distance(o.Center, p.Feet)).First();
                     var dir = (patient.Center - p.Pose.AimWorld).Normalized;
                     p.Pose.AimRot = Quat.Euler(-(float)Math.Asin(MathUtil.Clamp(dir.y, -1, 1)) * MathUtil.Rad2Deg, Vec3.YawOf(dir), 0);
-                    p.Buttons |= StateButtons.Fire;
+                    if (!def.BeamAlwaysOn) p.Buttons |= StateButtons.Fire; // always-on beams heal by themselves (Fire = shield)
                 }
                 return;
             }

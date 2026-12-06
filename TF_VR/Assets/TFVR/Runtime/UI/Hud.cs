@@ -29,7 +29,7 @@ namespace TFVR.Client
             public static readonly Color GlowDim = new Color(0.62f, 0.93f, 1f, 0.6f);   // labels
             public static readonly Color Frame = new Color(0.62f, 0.93f, 1f, 0.45f);    // brackets / lines
             public static readonly Color VisorFrame = new Color(0.62f, 0.93f, 1f, 0.18f);// faint visor corners
-            public static readonly Color Back = new Color(0.01f, 0.05f, 0.07f, 0.38f);  // cluster backing
+            public static readonly Color Back = new Color(0.01f, 0.05f, 0.07f, 0.55f);  // cluster backing (darker = clearer text)
             public static readonly Color Warn = new Color(1f, 0.42f, 0.35f);            // low health / empty clip
             public static readonly Color Overheal = new Color(0.75f, 0.9f, 1f);
             public static readonly Color SegmentOff = new Color(0.62f, 0.93f, 1f, 0.12f);
@@ -48,8 +48,12 @@ namespace TFVR.Client
             /// <summary>m per HUD pixel per m of distance: the 1600 x 900 HUD spans about 75 x 46 degrees.</summary>
             public const float ScalePerMeter = 0.00095f;
             public const float Drop = 0.02f;          // the whole display sits this far below eye level (per m)
-            public const float SideMargin = 40f;      // px from the left/right edge of the HUD
-            public const float TopMargin = 40f, BottomMargin = 40f;
+            /// <summary>px from the left/right/top/bottom edge of the HUD (about 21 px per degree). Owner 2026-12-05:
+            /// at 40 px the corners (kill feed, vitals, ammo) fell into the blurry, cut-off edges of the Quest 3
+            /// lenses, so everything sits further in. The match timer keeps its old place (the owner liked it).</summary>
+            public const float SideMargin = 190f;
+            public const float TopMargin = 110f, BottomMargin = 120f;
+            public const float TimerTopMargin = 40f;
             /// <summary>Left-side elements are shown to the left eye only and right-side ones to the right eye only.
             /// Elements within CenterBand (fraction of the width) of the middle show to both eyes.</summary>
             public const bool OneEyePerSide = true;
@@ -63,6 +67,29 @@ namespace TFVR.Client
         private float SideMargin => xr ? VrTuning.SideMargin : 40f;
         private float BottomMargin => xr ? VrTuning.BottomMargin : 40f;
         private float TopMargin => xr ? VrTuning.TopMargin : 12f;
+        private float TimerTop => xr ? VrTuning.TimerTopMargin : 12f;
+
+        /// <summary>Health and shield bars share one colour code (owner 2026-12-05: simple and colour coded):
+        /// green when healthy, yellow when hurt, red (pulsing) when low, blue when overhealed.</summary>
+        public static class BarLook
+        {
+            public static readonly Color Good = new Color(0.3f, 0.95f, 0.4f);
+            public static readonly Color Hurt = new Color(1f, 0.85f, 0.2f);
+            public static readonly Color Low = new Color(1f, 0.25f, 0.2f);
+            public static readonly Color Over = new Color(0.4f, 0.8f, 1f);
+            public static readonly Color Broken = new Color(0.45f, 0.45f, 0.48f);
+            public static readonly Color Track = new Color(0f, 0f, 0f, 0.55f);
+            public const float HurtBelow = 0.6f, LowBelow = 0.35f; // fraction of max
+            public const float HealthBarHeight = 18f, ShieldBarHeight = 22f, ShieldBarWidth = 380f;
+
+            public static Color For(float frac, bool over)
+            {
+                if (over) return Over;
+                if (frac >= HurtBelow) return Good;
+                if (frac >= LowBelow) return Hurt;
+                return Color.Lerp(Low, Color.white, 0.25f + 0.25f * Mathf.Sin(Time.time * 10f)); // pulses
+            }
+        }
         private Canvas canvas;
         private Text health, healthLabel, ammo, weaponName, timer, objective, center, chat, respawn, scoreboardText, hint, shield;
         private Text callout, calloutSub;
@@ -88,7 +115,7 @@ namespace TFVR.Client
         }
         private RectTransform feedRoot;
         private Image healthBar, hitMarker, crosshair, scoreboardBg;
-        private Image[] healthSegments;
+        private Image shieldTrack, shieldFill; // shield energy / kritz charge bar (bottom right, above the ammo)
         private readonly List<Image> hurtImages = new List<Image>();
         private float hurtStrength;
         private Color textColor = UIFactory.TextColor;
@@ -103,6 +130,7 @@ namespace TFVR.Client
         public static Hud Create(PlayerRig rig, bool helmet)
         {
             var go = new GameObject("HUD");
+            go.layer = 5; // UI: the rifle scope camera leaves this layer out, so the HUD never shows inside the scope
             DontDestroyOnLoad(go);
             var hud = go.AddComponent<Hud>();
             hud.xr = rig.IsXR;
@@ -148,7 +176,6 @@ namespace TFVR.Client
             foreach (Transform child in canvas.transform) old.Add(child);
             foreach (var t in old) { t.SetParent(null, false); Destroy(t.gameObject); }
             hurtImages.Clear();
-            healthSegments = null;
             healthBar = null;
 
             if (helmet) BuildHelmet(); else BuildClassic();
@@ -221,7 +248,7 @@ namespace TFVR.Client
                 row.childControlWidth = row.childControlHeight = true;
                 row.childForceExpandWidth = row.childForceExpandHeight = false;
                 box.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-                var label = UIFactory.Label(box.transform, mine ? text.Replace(FeedLook.DimTag, FeedLook.MineDimTag) : text, 24, TextAnchor.MiddleRight, mine ? FeedLook.MineText : textColor);
+                var label = UIFactory.Label(box.transform, mine ? text.Replace(FeedLook.DimTag, FeedLook.MineDimTag) : text, xr ? 26 : 24, TextAnchor.MiddleRight, mine ? FeedLook.MineText : textColor);
                 label.horizontalOverflow = HorizontalWrapMode.Overflow;
                 if (xr) { box.material = label.material = EyeMaterial(SideOf(feedRoot)); }
             }
@@ -258,9 +285,9 @@ namespace TFVR.Client
             healthBar.rectTransform.anchorMin = new Vector2(0, 0);
             healthBar.rectTransform.anchorMax = new Vector2(1, 0);
             healthBar.rectTransform.pivot = new Vector2(0, 0);
-            healthBar.rectTransform.sizeDelta = new Vector2(0, 12);
+            healthBar.rectTransform.sizeDelta = new Vector2(0, BarLook.HealthBarHeight);
             health = UIFactory.Label(hpBg.transform, "125", 72, TextAnchor.MiddleLeft, UIFactory.TextColor, FontStyle.Bold);
-            UIFactory.Stretch(health.rectTransform, 20, 0, 0, 12);
+            UIFactory.Stretch(health.rectTransform, 20, 0, 0, BarLook.HealthBarHeight);
             healthLabel = UIFactory.Label(hpBg.transform, "HEALTH", 22, TextAnchor.UpperRight, UIFactory.TextDim, FontStyle.Bold);
             UIFactory.Stretch(healthLabel.rectTransform, 0, 10, 14, 0);
 
@@ -269,9 +296,9 @@ namespace TFVR.Client
             weaponName = L("Scattergun", 26, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(-SideMargin, BottomMargin), new Vector2(420, 34), FontStyle.Normal);
             weaponName.rectTransform.pivot = new Vector2(1, 0);
 
-            timer = L("", 40, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -TopMargin - 4), new Vector2(700, 50));
+            timer = L("", 40, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -TimerTop - 4), new Vector2(700, 50));
             timer.rectTransform.pivot = new Vector2(0.5f, 1);
-            objective = L("", 28, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -TopMargin - 52), new Vector2(1100, 80), FontStyle.Normal);
+            objective = L("", 28, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -TimerTop - 52), new Vector2(1100, 80), FontStyle.Normal);
             objective.rectTransform.pivot = new Vector2(0.5f, 1);
             objective.supportRichText = true;
 
@@ -312,24 +339,20 @@ namespace TFVR.Client
             healthLabel = UIFactory.Label(hp, "VITALS", 20, TextAnchor.UpperLeft, HelmetTuning.GlowDim, FontStyle.Bold);
             UIFactory.Stretch(healthLabel.rectTransform, 18, 10, 0, 0);
             health = UIFactory.Label(hp, "125", 70, TextAnchor.MiddleLeft, HelmetTuning.Glow, FontStyle.Bold);
-            UIFactory.Stretch(health.rectTransform, 18, 18, 0, 24);
+            UIFactory.Stretch(health.rectTransform, 18, 18, 0, 32);
             var hpUnit = UIFactory.Label(hp, "HP", 24, TextAnchor.MiddleRight, HelmetTuning.GlowDim, FontStyle.Bold);
-            UIFactory.Stretch(hpUnit.rectTransform, 0, 18, 18, 24);
-            var bar = UIFactory.Rect("Segments", hp);
-            bar.anchorMin = new Vector2(0, 0); bar.anchorMax = new Vector2(1, 0); bar.pivot = new Vector2(0.5f, 0);
-            bar.offsetMin = new Vector2(18, 14); bar.offsetMax = new Vector2(-18, 26);
-            healthSegments = new Image[HelmetTuning.HealthSegments];
-            for (var i = 0; i < healthSegments.Length; i++)
-            {
-                var seg = UIFactory.Panel(bar, HelmetTuning.Glow, "Seg");
-                var a = i / (float)healthSegments.Length;
-                var b = (i + 1) / (float)healthSegments.Length;
-                seg.rectTransform.anchorMin = new Vector2(a, 0);
-                seg.rectTransform.anchorMax = new Vector2(b, 1);
-                seg.rectTransform.offsetMin = new Vector2(2, 0);
-                seg.rectTransform.offsetMax = new Vector2(-2, 0);
-                healthSegments[i] = seg;
-            }
+            UIFactory.Stretch(hpUnit.rectTransform, 0, 18, 18, 32);
+            // One solid, colour-coded bar (was 12 segments): simpler to read at a glance.
+            var track = UIFactory.Panel(hp, BarLook.Track, "Health Track");
+            track.raycastTarget = false;
+            var trt = track.rectTransform;
+            trt.anchorMin = new Vector2(0, 0); trt.anchorMax = new Vector2(1, 0); trt.pivot = new Vector2(0.5f, 0);
+            trt.offsetMin = new Vector2(18, 12); trt.offsetMax = new Vector2(-18, 12 + BarLook.HealthBarHeight);
+            healthBar = UIFactory.Panel(trt, BarLook.Good, "Health Bar");
+            healthBar.raycastTarget = false;
+            healthBar.rectTransform.anchorMin = new Vector2(0, 0);
+            healthBar.rectTransform.anchorMax = new Vector2(1, 1);
+            healthBar.rectTransform.offsetMin = healthBar.rectTransform.offsetMax = Vector2.zero;
 
             // ---- weapon (bottom right)
             var wp = Cluster("Weapon", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-SideMargin, BottomMargin), new Vector2(380, 124), HelmetTuning.SideYaw, HelmetTuning.TopPitch);
@@ -340,14 +363,14 @@ namespace TFVR.Client
             ammo.rectTransform.pivot = new Vector2(1, 0);
 
             // ---- match (top centre)
-            var top = Cluster("Match", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -TopMargin), new Vector2(560, 64), 0f, -HelmetTuning.TopPitch);
+            var top = Cluster("Match", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -TimerTop), new Vector2(560, 64), 0f, -HelmetTuning.TopPitch);
             timer = L(top, "", 40, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(540, 56));
             for (var side = -1; side <= 1; side += 2)
             {
                 var tick = UIFactory.Panel(top, HelmetTuning.Frame, "Tick");
                 UIFactory.Anchor(tick.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(side * 230, 0), new Vector2(40, 2));
             }
-            objective = L("", 26, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -TopMargin - 72), new Vector2(1100, 80), FontStyle.Normal);
+            objective = L("", 26, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -TimerTop - 72), new Vector2(1100, 80), FontStyle.Normal);
             objective.rectTransform.pivot = new Vector2(0.5f, 1);
             objective.supportRichText = true;
             if (xr) objective.rectTransform.localRotation = Quaternion.Euler(-HelmetTuning.TopPitch, 0, 0);
@@ -390,14 +413,14 @@ namespace TFVR.Client
             {
                 // VR: keep the middle of your view clear. Big announcements go in the right-hand column (right eye),
                 // hints and the respawn timer in the left-hand column (left eye).
+                // Right-hand column, top to bottom: kill feed, announcements, multi-kill callout and its sub-line,
+                // shield/kritz bar, weapon cluster (y below is from the middle of the HUD; 450 px to each edge).
                 var col = VrTuning.MessageColumn;
-                center = L("", 40, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-SideMargin, 30), new Vector2(col, 170));
+                center = L("", 40, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-SideMargin, 77), new Vector2(col, 130));
                 center.rectTransform.pivot = new Vector2(1, 0.5f);
-                // Multi-kill callout: right-hand column, under the announcements (the kill feed fills the top of the
-                // column) and above the weapon cluster.
-                callout = L("", CalloutLook.VrSize, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-SideMargin, -115), new Vector2(col, 100));
+                callout = L("", CalloutLook.VrSize, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-SideMargin, -41), new Vector2(col, 90));
                 callout.rectTransform.pivot = new Vector2(1, 0.5f);
-                calloutSub = L("", 28, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-SideMargin, -190), new Vector2(col, 44));
+                calloutSub = L("", 28, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-SideMargin, -108), new Vector2(col, 40));
                 calloutSub.rectTransform.pivot = new Vector2(1, 0.5f);
                 hint = L("", 28, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(SideMargin, 110), new Vector2(col, 90), FontStyle.Normal);
                 hint.rectTransform.pivot = new Vector2(0, 0.5f);
@@ -430,8 +453,20 @@ namespace TFVR.Client
             chat = L("", 24, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(SideMargin, BottomMargin + 130 + (helmet ? 14 : 0)), new Vector2(xr ? 600 : 760, 240), FontStyle.Normal);
             chat.rectTransform.pivot = new Vector2(0, 0);
 
-            // Mender barrier readout, just above the weapon cluster (bottom right).
-            shield = L("", 26, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(-SideMargin, BottomMargin + 135 + (helmet ? 6 : 0)), new Vector2(460, 36));
+            // Shield energy (or kritz charge): a big colour-coded bar just above the weapon cluster (bottom right),
+            // with its label on top.
+            shieldTrack = UIFactory.Panel(root, BarLook.Track, "Shield Track");
+            shieldTrack.raycastTarget = false;
+            UIFactory.Anchor(shieldTrack.rectTransform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-SideMargin, BottomMargin + 134), new Vector2(BarLook.ShieldBarWidth, BarLook.ShieldBarHeight));
+            if (helmet) Brackets(shieldTrack.rectTransform, 10, 2, HelmetTuning.Frame);
+            shieldFill = UIFactory.Panel(shieldTrack.transform, BarLook.Good, "Shield Fill");
+            shieldFill.raycastTarget = false;
+            shieldFill.rectTransform.anchorMin = new Vector2(0, 0);
+            shieldFill.rectTransform.anchorMax = new Vector2(1, 1);
+            shieldFill.rectTransform.offsetMin = new Vector2(3, 3);
+            shieldFill.rectTransform.offsetMax = new Vector2(-3, -3);
+            shieldTrack.gameObject.SetActive(false);
+            shield = L("", 28, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(-SideMargin, BottomMargin + 134 + BarLook.ShieldBarHeight + 4), new Vector2(460, 36));
             shield.rectTransform.pivot = new Vector2(1, 0);
 
             crosshair = UIFactory.Panel(root, helmet ? new Color(HelmetTuning.Glow.r, HelmetTuning.Glow.g, HelmetTuning.Glow.b, 0.9f) : new Color(1, 1, 1, 0.85f), "Crosshair");
@@ -454,48 +489,64 @@ namespace TFVR.Client
         {
             health.text = alive ? hp.ToString() : "--";
             var frac = max > 0 ? Mathf.Clamp01(hp / (float)max) : 0f;
-            var over = hp > max;
-            var low = frac < 0.35f && alive;
-            if (healthSegments != null)
-            {
-                var lit = alive ? Mathf.CeilToInt(frac * healthSegments.Length) : 0;
-                var on = over ? HelmetTuning.Overheal : low ? HelmetTuning.Warn : HelmetTuning.Glow;
-                for (var i = 0; i < healthSegments.Length; i++) healthSegments[i].color = i < lit ? on : HelmetTuning.SegmentOff;
-                health.color = low ? HelmetTuning.Warn : HelmetTuning.Glow;
-                return;
-            }
-            healthBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(hp / (float)Mathf.Max(1, max)), 0);
-            healthBar.color = over ? new Color(0.45f, 0.8f, 1f) : frac < 0.35f ? new Color(0.95f, 0.3f, 0.25f) : new Color(0.45f, 0.85f, 0.45f);
-            health.color = low ? new Color(1f, 0.45f, 0.4f) : UIFactory.TextColor;
+            var over = hp > max && alive;
+            // Overheal shows as a full blue bar; otherwise the bar's length and colour follow your health.
+            healthBar.rectTransform.anchorMax = new Vector2(alive ? frac : 0f, healthBar.rectTransform.anchorMax.y);
+            healthBar.gameObject.SetActive(alive && frac > 0f);
+            var color = BarLook.For(frac, over);
+            healthBar.color = color;
+            health.color = alive ? color : textColor;
         }
 
-        /// <summary>Barrier shield status: energy percent, open/closed, cooldown after it empties, and the brief
-        /// retreat resistance.</summary>
-        public void SetShield(bool visible, float fraction, bool up, bool broken, bool resist)
+        /// <summary>Shows the bar above the ammo filled to <paramref name="frac"/> in <paramref name="color"/>, or hides it.</summary>
+        private void SetSpecialBar(bool visible, float frac, Color color)
+        {
+            if (shieldTrack == null) return;
+            if (shieldTrack.gameObject.activeSelf != visible) shieldTrack.gameObject.SetActive(visible);
+            if (!visible) return;
+            frac = Mathf.Clamp01(frac);
+            shieldFill.gameObject.SetActive(frac > 0.005f);
+            shieldFill.rectTransform.anchorMax = new Vector2(frac, 1);
+            shieldFill.color = color;
+        }
+
+        /// <summary>Barrier shield status: a colour-coded energy bar (green, yellow, red as it drains; grey while it
+        /// cools down after emptying; brighter and pulsing while open), plus the state and the button that opens it.</summary>
+        public void SetShield(bool visible, float fraction, bool up, bool broken, bool resist, string button = "Special")
         {
             if (shield == null) return;
-            if (!visible) { shield.text = ""; return; }
-            var pct = Mathf.RoundToInt(Mathf.Clamp01(fraction) * 100f);
-            var warn = helmet ? HelmetTuning.Warn : new Color(1f, 0.45f, 0.4f);
+            if (!visible) { shield.text = ""; SetSpecialBar(false, 0, default); return; }
+            var frac = Mathf.Clamp01(fraction);
+            var pct = Mathf.RoundToInt(frac * 100f);
             string state;
             if (broken) state = "COOLDOWN";
             else if (up) state = "OPEN";
-            else state = "ready (Special)";
+            else state = $"ready ({button})";
             shield.text = $"SHIELD {pct}%  {state}" + (resist ? "  <b>RESIST</b>" : "");
-            shield.color = broken ? warn : up ? (helmet ? HelmetTuning.Overheal : new Color(0.45f, 0.8f, 1f)) : textColor;
+            var color = broken ? BarLook.Broken : BarLook.For(frac, false);
+            if (up && !broken) color = Color.Lerp(color, Color.white, 0.2f + 0.2f * Mathf.Sin(Time.time * 6f));
+            SetSpecialBar(true, broken ? 1f : frac, broken ? new Color(color.r, color.g, color.b, 0.35f) : color);
+            shield.color = color;
         }
 
         /// <summary>Kritz: the Mender's charge (when <paramref name="isHealer"/>), or "CRITS" on anyone crit boosted.
-        /// Shares the line above the ammo with the shield (only one of the two is ever shown).</summary>
+        /// Shares the bar and line above the ammo with the shield (only one of the two is ever shown).</summary>
         public void SetKritz(bool visible, bool isHealer, float charge, bool active)
         {
             if (shield == null) return;
-            if (!visible) { shield.text = ""; return; }
+            if (!visible) { shield.text = ""; SetSpecialBar(false, 0, default); return; }
             var crit = new Color(0.45f, 1f, 0.3f);
-            if (active) { shield.text = "<b>CRITS ACTIVE</b>"; shield.color = Color.Lerp(crit, Color.white, 0.5f + 0.5f * Mathf.Sin(Time.time * 10f)); return; }
+            if (active)
+            {
+                shield.text = "<b>CRITS ACTIVE</b>";
+                shield.color = Color.Lerp(crit, Color.white, 0.5f + 0.5f * Mathf.Sin(Time.time * 10f));
+                SetSpecialBar(true, 1f, shield.color);
+                return;
+            }
             var pct = Mathf.FloorToInt(Mathf.Clamp01(charge) * 100f);
             shield.text = pct >= 100 ? "KRITZ READY (Special)" : $"KRITZ {pct}%";
             shield.color = pct >= 100 ? crit : textColor;
+            SetSpecialBar(isHealer, charge, pct >= 100 ? Color.Lerp(crit, Color.white, 0.3f + 0.3f * Mathf.Sin(Time.time * 8f)) : new Color(crit.r, crit.g, crit.b, 0.75f));
         }
 
         public void SetWeapon(WeaponDef def, int clip, int reserve, bool reloading)
@@ -581,7 +632,8 @@ namespace TFVR.Client
         public void KillFeed(string line, bool mine = false)
         {
             feedLines.Add((line, Time.time + (mine ? 9f : 6f), mine));
-            if (feedLines.Count > 6) feedLines.RemoveAt(0);
+            if (feedLines.Count > (xr ? 5 : 6)) feedLines.RemoveAt(0); // VR: 5, so it never runs into the announcements
+
             RenderFeed();
         }
 

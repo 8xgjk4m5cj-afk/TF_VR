@@ -42,6 +42,16 @@ namespace TFVR.Shared.Game
         /// damage, no distance falloff). -1 = the default for its kind: 2% guns, 15% melee, none for beams.</summary>
         public float CritChance = -1f;
 
+        // ---------------------------------------------------------------- sniper rifles
+        /// <summary>Magnifying scope on the gun (x zoom; 0 = none). VR: a real picture-in-picture scope you bring to
+        /// your eye; desktop: hold alt-fire (right mouse) to zoom.</summary>
+        public float ScopeZoom;
+        /// <summary>Hitscan: extra bodies each bullet passes through (collaterals). 0 = stops at the first.</summary>
+        public int Pierce;
+        /// <summary>Hitscan: m/s the bullet shoves whoever it hits along its path, at full charge (a third of it
+        /// uncharged).</summary>
+        public float HitKnockback;
+
         // ---------------------------------------------------------------- ammo & reload
         public int ClipSize = 6;
         public int MaxReserve = 32;       // 0 with ReloadTime 0 = fires straight from the clip, never reloads
@@ -68,6 +78,8 @@ namespace TFVR.Shared.Game
         public bool SelfDamageNeedsEnemyHit;
         /// <summary>Knockback multipliers applied to anyone already airborne when the blast hits them.</summary>
         public float AirKnockbackHorizontal = 1, AirKnockbackVertical = 1;
+        /// <summary>Fling multiplier on your OWN blasts (blast jumps), on top of the built-in 1.25x self-knockback.</summary>
+        public float SelfKnockback = 1;
 
         // ---------------------------------------------------------------- healing beam
         public float HealRate;            // beam: hp per second
@@ -78,6 +90,11 @@ namespace TFVR.Shared.Game
         public bool BeamMatchSpeed;
         /// <summary>Beam: instead of aiming, it locks on to the most injured teammate (lowest health fraction) in range.</summary>
         public bool BeamAutoTarget;
+        /// <summary>Beam: heals whenever it is held, without the trigger (frees the trigger for <see cref="ShieldOnFire"/>).</summary>
+        public bool BeamAlwaysOn;
+        /// <summary>While this weapon is held, the main trigger (Fire) opens/closes the barrier shield. Special still
+        /// works too, and is the shield button while another weapon is out.</summary>
+        public bool ShieldOnFire;
         /// <summary>Beam: seconds of healing to fill the kritz charge (0 = no charge). When full, the Special button
         /// (off-hand trigger) gives you and your patient guaranteed crits for KritzDuration seconds.</summary>
         public float KritzBuildTime;
@@ -144,6 +161,12 @@ namespace TFVR.Shared.Game
             if (HealRate > 0) notes.Add($"heals {F(HealRate)} hp/s (up to x3), overheal x{F(OverhealMax)}");
             if (Knockback > 0) notes.Add($"knockback {F(Knockback)}");
             if (AirKnockbackHorizontal != 1 || AirKnockbackVertical != 1) notes.Add($"vs airborne: knockback x{F(AirKnockbackHorizontal)} sideways, x{F(AirKnockbackVertical)} up");
+            if (SelfKnockback != 1) notes.Add($"blast jumps x{F(SelfKnockback)} fling");
+            if (ScopeZoom > 0) notes.Add($"{F(ScopeZoom)}x scope");
+            if (Pierce > 0) notes.Add($"bullets pierce {Pierce} bod{(Pierce == 1 ? "y" : "ies")} (collaterals)");
+            if (HitKnockback > 0) notes.Add($"shoves targets up to {F(HitKnockback)} m/s");
+            if (BeamAlwaysOn) notes.Add("beam always on while held");
+            if (ShieldOnFire) notes.Add("trigger opens/closes the shield while held");
             if (SelfDamageNeedsEnemyHit) notes.Add("no self-damage unless the blast also hits an enemy");
             else if (SplashRadius > 0) notes.Add($"self-damage x{F(SelfDamageScale)}");
             if (Crosshair) notes.Add(CrosshairStyle == "ring" ? "VR spread-ring crosshair" : "VR crosshair");
@@ -189,6 +212,8 @@ namespace TFVR.Shared.Game
             .Set("lifeSteal", LifeSteal).Set("maxHealthBonus", MaxHealthBonus).Set("activeDamageTaken", ActiveDamageTaken)
             .Set("crosshairStyle", CrosshairStyle).Set("critChance", CritChance).Set("beamAutoTarget", BeamAutoTarget)
             .Set("kritzBuildTime", KritzBuildTime).Set("kritzDuration", KritzDuration)
+            .Set("scopeZoom", ScopeZoom).Set("pierce", Pierce).Set("hitKnockback", HitKnockback).Set("selfKnockback", SelfKnockback)
+            .Set("beamAlwaysOn", BeamAlwaysOn).Set("shieldOnFire", ShieldOnFire)
             .Set("shield", Shield != null ? Shield.ToJson() : JsonValue.Null);
 
         /// <summary>Reads a weapon; any field left out keeps the value from <paramref name="d"/> (the built-in weapon with the same id).</summary>
@@ -232,6 +257,12 @@ namespace TFVR.Shared.Game
                 BeamAutoTarget = j["beamAutoTarget"].AsBool(d.BeamAutoTarget),
                 KritzBuildTime = Math.Max(0, j["kritzBuildTime"].AsFloat(d.KritzBuildTime)),
                 KritzDuration = Math.Max(0, j["kritzDuration"].AsFloat(d.KritzDuration)),
+                ScopeZoom = MathUtil.Clamp(j["scopeZoom"].AsFloat(d.ScopeZoom), 0f, 20f),
+                Pierce = MathUtil.Clamp(j["pierce"].AsInt(d.Pierce), 0, 16),
+                HitKnockback = MathUtil.Clamp(j["hitKnockback"].AsFloat(d.HitKnockback), 0f, 40f),
+                SelfKnockback = MathUtil.Clamp(j["selfKnockback"].AsFloat(d.SelfKnockback), 0f, 5f),
+                BeamAlwaysOn = j["beamAlwaysOn"].AsBool(d.BeamAlwaysOn),
+                ShieldOnFire = j["shieldOnFire"].AsBool(d.ShieldOnFire),
                 // "shield": null removes it; an object overrides only the fields it lists.
                 Shield = !j.Has("shield") ? d.Shield?.Clone() : j["shield"].IsObject ? ShieldSpec.FromJson(j["shield"], d.Shield) : null,
             };
