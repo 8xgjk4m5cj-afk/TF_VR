@@ -284,7 +284,9 @@ namespace TFVR.Server
             // Weapon choice: melee when very close, otherwise primary (or secondary if primary is empty/beam with no patient).
             var primary = p.Weapons[0];
             var slot = 0;
-            var charged = p.BeamCharge >= 1f || p.BeamChargeOn; // keep the beam out to use a full charge in the fight
+            // Keep the beam out to use a full charge in the fight, if there is someone to use it on.
+            var charged = p.BeamChargeOn || p.BeamCharge >= 1f && !p.HasFlag && primary.Def != null &&
+                          Players.Any(o => o != p && o.Alive && o.Team == p.Team && Vec3.Distance(o.Center, p.Feet) < primary.Def.Range);
             if (primary.Def != null && primary.Def.Kind == WeaponKind.Beam)
                 slot = !charged && best != null && Vec3.Distance(p.Feet, best.Feet) < 15f ? 1 : 0;
             else if (primary.Def != null && primary.Def.UsesAmmo && primary.Clip == 0 && primary.Reserve == 0) slot = 1;
@@ -353,8 +355,8 @@ namespace TFVR.Server
                     var dir = (patient.Center - p.Pose.AimWorld).Normalized;
                     p.Pose.AimRot = Quat.Euler(-(float)Math.Asin(MathUtil.Clamp(dir.y, -1, 1)) * MathUtil.Rad2Deg, Vec3.YawOf(dir), 0);
                     if (!def.BeamAlwaysOn) p.Buttons |= StateButtons.Fire; // always-on beams heal by themselves (Fire = shield)
-                    // A full charge is for a fight: use it once an enemy is close.
-                    if (p.BeamCharge >= 1f && p.HealTarget != null && !p.HasFlag && b.Target != null && b.Target.Alive && Vec3.Distance(p.Feet, b.Target.Feet) < 15f)
+                    // A full charge is for a fight: use it once an enemy is close. Not on a flag carrier if it would cost them the flag.
+                    if (p.BeamCharge >= 1f && p.HealTarget != null && !p.HasFlag && !(def.BeamCharge == BeamCharge.Protect && p.HealTarget.HasFlag) && b.Target != null && b.Target.Alive && Vec3.Distance(p.Feet, b.Target.Feet) < 15f)
                         p.Buttons |= StateButtons.Special;
                 }
                 return;

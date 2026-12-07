@@ -1,5 +1,6 @@
 // The medic: the barrier shield, and the two heal beams that work like TF2's medi guns.
 using System.Linq;
+using TFVR.Server;
 using TFVR.Shared;
 using TFVR.Shared.Game;
 using TFVR.Shared.Net;
@@ -252,18 +253,62 @@ namespace TFVR.Tests
             var enemy = t.Join("enemy", "bulwark", Team.Blue);
             t.StartRound();
             patient.Place(Mesa);
-            var bot = t.Game.AddBot(Team.Red, t.Game.Defs.ClassIndexOf("mender"));
-            for (var i = 0; i < 60 && !bot.Alive; i++) t.Skip(1);
-            var index = t.Game.Defs.WeaponIndexOf("guardian_beam"); // bots take a random loadout
-            bot.Weapons[Beam].WeaponIndex = index;
-            bot.Weapons[Beam].Def = t.Game.Defs.Weapon(index);
-            bot.Pose = PlayerPose.Standing(Mesa + new Vec3(0, 0, -3), 0);
-            bot.BeamCharge = 1;
+            var bot = ChargedBot(t, Mesa + new Vec3(0, 0, -3));
             t.Skip(3);
             Check.That(!bot.BeamChargeOn, "the bot wasted its charge without an enemy around");
             enemy.Place(Mesa + new Vec3(3, 0, 3), 180);
             for (var i = 0; i < 30 && !bot.BeamChargeOn; i++) t.Skip(0.1f);
             Check.That(bot.BeamChargeOn, "the bot didn't use its charge");
+        }
+
+        [Test("A medic bot doesn't make a flag carrier drop the flag with its Guardian Beam")]
+        private static void BotSparesFlagCarrier()
+        {
+            using var t = new TestServer("ctf_drydock");
+            var carrier = t.Join("carrier", "bulwark", Team.Red);
+            var enemy = t.Join("enemy", "bulwark", Team.Blue);
+            t.StartRound();
+            var flag = new Vec3(0, 0.04f, 60);
+            carrier.Place(flag);
+            t.Skip(0.2f);
+            Check.That(carrier.P.HasFlag, "nobody picked up the flag");
+            var bot = ChargedBot(t, flag + new Vec3(0, 0, -3));
+            enemy.Place(flag + new Vec3(3, 0, -5), 0);
+            var healed = false;
+            for (var i = 0; i < 30; i++)
+            {
+                t.Skip(0.1f);
+                healed |= bot.HealTarget == carrier.P;
+                Check.That(carrier.P.HasFlag, "the carrier dropped the flag");
+            }
+            Check.That(healed, "the bot never healed the carrier, so this test shows nothing");
+        }
+
+        [Test("A medic bot with a full charge and nobody to heal defends itself")]
+        private static void ChargedBotDefendsItself()
+        {
+            using var t = new TestServer("cp_mesa");
+            var far = t.Join("teammate far away", "bulwark", Team.Red);
+            var enemy = t.Join("enemy", "bulwark", Team.Blue);
+            t.StartRound();
+            far.P.Alive = false;
+            var bot = ChargedBot(t, Mesa);
+            enemy.Place(Mesa + new Vec3(0, 0, 6), 180);
+            t.Skip(2);
+            Check.That(bot.ActiveSlot != Beam, "the bot only holds its beam while an enemy stands in front of it");
+        }
+
+        /// <summary>A red medic bot with a full Guardian Beam.</summary>
+        private static ServerPlayer ChargedBot(TestServer t, Vec3 at)
+        {
+            var bot = t.Game.AddBot(Team.Red, t.Game.Defs.ClassIndexOf("mender"));
+            for (var i = 0; i < 60 && !bot.Alive; i++) t.Skip(1);
+            var index = t.Game.Defs.WeaponIndexOf("guardian_beam"); // bots take a random loadout
+            bot.Weapons[Beam].WeaponIndex = index;
+            bot.Weapons[Beam].Def = t.Game.Defs.Weapon(index);
+            bot.Pose = PlayerPose.Standing(at, 0);
+            bot.BeamCharge = 1;
+            return bot;
         }
 
         /// <summary>Puts the two next to each other on the Mesa (or somewhere else) with the beam on the patient.</summary>

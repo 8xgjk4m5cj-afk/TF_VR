@@ -242,6 +242,7 @@ namespace TFVR.Client
         {
             Mode = m.Mode;
             Alive = false;
+            Local = new LocalStateBlock(); // nothing from the old map counts
             timeSynced = false;
             foreach (var a in Avatars.Values) a.ResetBuffer();
             ClearProjectiles();
@@ -635,7 +636,7 @@ namespace TFVR.Client
             // Special line above the ammo: barrier shield energy or a heal beam's charge.
             var hasShield = Alive && Weapons?.ShieldWeapon != null;
             App.Hud.SetShield(hasShield, Local.ShieldFraction, Local.ShieldUp, Local.ShieldBroken, Local.ShieldResist);
-            UpdateBeamCharge(Alive ? Weapons?.ChargeBeam : null, !hasShield);
+            UpdateBeamCharge(Alive && serverAlive ? Weapons?.ChargeBeam : null, !hasShield); // just spawned: the old life's numbers may still be in
             if (!Alive && Teams.IsPlaying(LocalTeam))
             {
                 var left = Local.RespawnIn > 0 ? Local.RespawnIn : Mathf.Max(0, RespawnAt - Time.time);

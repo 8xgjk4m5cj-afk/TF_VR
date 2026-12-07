@@ -432,7 +432,7 @@ namespace TFVR.Server
                 p.ActiveSlot = slot;
                 p.HealTarget = null;
                 var now = p.Active;
-                if (now != null) now.NextFire = Math.Max(now.NextFire, Now + 0.3f); // weapon switch delay
+                if (now != null) now.NextFire = Math.Max(now.NextFire, Now + 0.2f); // weapon switch delay; the game waits 0.25 s (LocalWeapons.SwitchDelay), and we hear of the switch a little late
             }
             if (!p.Alive || s.TeleportId != p.TeleportId) return;
 

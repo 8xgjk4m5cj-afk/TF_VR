@@ -102,6 +102,8 @@ namespace TFVR.Server
                     else p.HealTarget = null;
                     continue;
                 }
+                // An empty gun that comes out again, or gets new spare ammo (with hands-on reloading this does nothing).
+                if (def.UsesAmmo && active.Clip <= 0) TryAutoReload(p, active);
                 if (!def.Automatic) continue;
 
                 if (def.SpinUp > 0) active.SpinUp = spinning ? Math.Min(def.SpinUp, active.SpinUp + dt) : Math.Max(0, active.SpinUp - dt * 2f);

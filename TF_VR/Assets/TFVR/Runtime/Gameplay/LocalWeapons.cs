@@ -126,6 +126,8 @@ namespace TFVR.Client
             reticle?.Update(false, default, default, 0);
         }
 
+        private const float SwitchDelay = 0.25f; // s; the server's own is a little shorter (GameServer.ApplyState)
+
         private void Equip()
         {
             Clear();
@@ -135,7 +137,8 @@ namespace TFVR.Client
             if (!app.Rig.IsXR) model.Root.transform.localScale = Vector3.one * 0.9f;
             if (def.HandShield != null) held = new HeldShield(app.Rig, def.HandShield, model);
             if (def.Model == "minigun" || def.Kind == WeaponKind.Beam) loop = app.Sounds.Loop(def.Kind == WeaponKind.Beam ? "beam" : "spin", model.Root.transform, 0.45f);
-            nextFire = Mathf.Max(nextFire, Time.time + 0.25f);
+            nextFire = Mathf.Max(nextFire, Time.time + SwitchDelay);
+            nextMelee = Mathf.Max(nextMelee, Time.time + SwitchDelay); // the server refuses earlier hits
             lastTip = model.Muzzle.position;
             if (def.ScopeZoom > 0) sniper = new SniperRifle(app, def, model);
         }
