@@ -133,7 +133,7 @@ namespace TFVR.Client
             if (onClick != null) btn.onClick.AddListener(() =>
             {
                 GameApp.I?.Sounds?.UiClick();
-                GameApp.I?.Haptic(0.15f, 0.03f);
+                GameApp.I?.HapticMenu(0.15f, 0.03f);
                 onClick();
             });
             var label = Label(img.transform, text, fontSize, TextAnchor.MiddleCenter, style == ButtonStyle.Primary ? new Color(0.13f, 0.1f, 0.08f) : TextColor, FontStyle.Bold);
@@ -286,7 +286,7 @@ namespace TFVR.Client
             return rt;
         }
 
-        /// <summary>Scrollable vertical list. Drag with the ray/mouse, or use the wheel.</summary>
+        /// <summary>Scrollable vertical list. Drag with a finger/the ray/the mouse, or use the wheel.</summary>
         public static RectTransform ScrollList(Transform parent, float spacing = 8)
         {
             var bg = Panel(parent, new Color(0, 0, 0, 0.25f), "Scroll");

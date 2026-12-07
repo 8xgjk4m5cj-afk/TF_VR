@@ -170,6 +170,9 @@ namespace TFVR.Client
             def = Current;
             if (input.Reload.WasPressedThisFrame()) session.SendReload(Slot);
 
+            // VR menus turn the hands into pointing hands: the weapon and the ammo pouch are away until it closes.
+            var handsFree = app.IsXR && app.Menu.Visible;
+            if (model.Root.activeSelf == handsFree) model.Root.SetActive(!handsFree);
             held?.Update(dt);
             var muzzle = model.Muzzle;
             tipVelocity = Vector3.Lerp(tipVelocity, (muzzle.position - lastTip) / Mathf.Max(dt, 1e-4f), 0.5f);
@@ -199,7 +202,7 @@ namespace TFVR.Client
             protectGlow.Update(session.Alive && session.Local.Protected, MaterialLibrary.TeamColor(session.LocalTeam), app.Rig.GloveParts, model);
             model.SetCharge(session.Local.BeamCharge);
             sniper?.Update(dt, altHeld, clip > 0);
-            handReload.Update(def, Slot, model, session.Alive);
+            handReload.Update(def, Slot, model, session.Alive && !handsFree);
             var (aimFrom, aimDir) = AimRay();
             reticle.Update(def.Crosshair && session.Alive && !Scoped, aimFrom, aimDir, def.EffectiveRange, def.CrosshairStyle == "ring", def.Spread);
             if (model.Spinner != null) model.Spinner.Rotate(0, 0, spinUp / Mathf.Max(0.01f, def.SpinUp) * 1500f * dt, Space.Self);

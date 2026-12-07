@@ -296,6 +296,7 @@ namespace TFVR.Client
             App.Hud.SetRespawn("");
             App.Sounds.Play2D("spawn", 0.5f);
             if (!App.Menu.Visible) App.SetGameplayInput(true);
+            else App.PlaceMenu(); // spawned with the menu open: it comes along
         }
 
         private void OnDamage(DamageMsg d)

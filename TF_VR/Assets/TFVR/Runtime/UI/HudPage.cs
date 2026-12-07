@@ -13,7 +13,7 @@ namespace TFVR.Client
     public sealed class HudPage : MenuPage
     {
         public override string Title => "HUD Layout";
-        public override string Subtitle => App.IsXR ? "your HUD shows sample values while this page is open" : "these settings only change the HUD in VR";
+        public override string Subtitle => App.IsXR ? "look straight ahead: an example HUD shows above this page" : "these settings only change the HUD in VR";
 
         /// <summary>The part being adjusted.</summary>
         public HudPart Part { get; private set; } = HudPart.Health;

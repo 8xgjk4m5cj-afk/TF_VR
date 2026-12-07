@@ -17,20 +17,40 @@ namespace TFVR.Client
 
     /// <summary>
     /// The fixed, interactable menu screen: a physical monitor on a stand that appears in front of the player when the
-    /// game boots (and whenever a menu is opened). It stays put in the world - walk around it, point at it, click it.
+    /// game boots (and whenever a menu is opened). It stays put in the world - walk around it. In VR it is a touch
+    /// display within arm's reach (<see cref="TouchHands"/>); from further away you point at it and click.
     /// </summary>
     public sealed class MenuScreen : MonoBehaviour
     {
         public const float WidthPx = 1600, HeightPx = 1000, MetersPerPixel = 0.001f;
 
+        /// <summary>The screen in VR: how big, how far away, how low.</summary>
+        public static class Touch
+        {
+            public const float Scale = 0.5f;          // of the desktop size: 0.8 x 0.5 m
+            public const float Distance = 0.55f;      // m in front of your head: touch it with a bent arm
+            public const float BelowEyes = 0.14f;     // m, so you look slightly down at it
+            public const float Tilt = 20f;            // degrees, leaning back like a lectern
+            public const float TextSharpness = 2f;    // fits its size in the headset; more only shimmers
+            // The HUD layout page lies down like a desk, so you see the example HUD above it and not through it.
+            public const float DeskDrop = 0.34f, DeskNearer = 0.08f, DeskTilt = 55f; // m, m, degrees
+            public const float LowestDesk = 0.5f;     // m above the ground
+        }
+
         public Canvas Canvas { get; private set; }
+        /// <summary>VR only: what fingers can touch, the keyboard first because it stands in front of the screen.</summary>
+        public TouchKeyboard Keyboard { get; private set; }
+        public TouchPanel Panel { get; private set; }
         public RectTransform PageRoot { get; private set; }
         public RectTransform ModalRoot { get; private set; }
         public MenuPage Current { get; private set; }
         private readonly Stack<MenuPage> stack = new Stack<MenuPage>();
         private Text title, subtitle, footer, toast;
         private float toastUntil;
-        private Transform stand, standBase;
+        private Transform screen, stand, standBase;
+        private bool xr, showStand;
+        private float groundY;
+        private float scale = 1f, tilt;
 
         public bool Visible => gameObject.activeSelf;
 
@@ -41,12 +61,19 @@ namespace TFVR.Client
             var s = go.AddComponent<MenuScreen>();
             var width = WidthPx * MetersPerPixel;
             var height = HeightPx * MetersPerPixel;
+            s.xr = xr;
+            if (xr) { s.scale = Touch.Scale; s.tilt = Touch.Tilt; }
+            var screen = s.screen = new GameObject("Screen").transform;
+            screen.SetParent(go.transform, false);
+            screen.localScale = Vector3.one * s.scale;
+            screen.localRotation = Quaternion.Euler(s.tilt, 0, 0);
 
             // Physical monitor: bezel, back plate, stand and base.
-            var bezel = MapWorld.Primitive(PrimitiveType.Cube, go.transform, Vector3.zero, new Vector3(width + 0.08f, height + 0.08f, 0.05f), mats.Lit(new Color(0.12f, 0.11f, 0.1f), 0.6f, 0.3f), keepCollider: true);
+            // (Not solid in VR: you lean over it, and it would push you away.)
+            var bezel = MapWorld.Primitive(PrimitiveType.Cube, screen, Vector3.zero, new Vector3(width + 0.08f, height + 0.08f, 0.05f), mats.Lit(new Color(0.12f, 0.11f, 0.1f), 0.6f, 0.3f), keepCollider: !xr);
             bezel.transform.localPosition = new Vector3(0, 0, 0.03f);
             bezel.name = "Bezel";
-            var accent = MapWorld.Primitive(PrimitiveType.Cube, go.transform, Vector3.zero, new Vector3(width + 0.08f, 0.012f, 0.052f), mats.Unlit(UIFactory.Accent));
+            var accent = MapWorld.Primitive(PrimitiveType.Cube, screen, Vector3.zero, new Vector3(width + 0.08f, 0.012f, 0.052f), mats.Unlit(UIFactory.Accent));
             accent.transform.localPosition = new Vector3(0, -height * 0.5f - 0.04f, 0.03f);
             accent.name = "Accent";
             s.stand = MapWorld.Primitive(PrimitiveType.Cylinder, go.transform, Vector3.zero, new Vector3(0.08f, 0.5f, 0.08f), mats.Lit(new Color(0.2f, 0.19f, 0.18f), 0.5f, 0.6f)).transform;
@@ -54,8 +81,9 @@ namespace TFVR.Client
             s.standBase = MapWorld.Primitive(PrimitiveType.Cylinder, go.transform, Vector3.zero, new Vector3(0.6f, 0.02f, 0.6f), mats.Lit(new Color(0.2f, 0.19f, 0.18f), 0.5f, 0.6f)).transform;
             s.standBase.name = "Stand Base";
 
-            s.Canvas = UIFactory.CreateWorldCanvas("Menu Canvas", go.transform, new Vector2(WidthPx, HeightPx), MetersPerPixel, eventCamera, xr);
+            s.Canvas = UIFactory.CreateWorldCanvas("Menu Canvas", screen, new Vector2(WidthPx, HeightPx), MetersPerPixel, eventCamera, xr);
             s.Canvas.transform.localPosition = new Vector3(0, 0, 0);
+            if (xr) s.Canvas.GetComponent<CanvasScaler>().dynamicPixelsPerUnit = Touch.TextSharpness;
             var root = (RectTransform)s.Canvas.transform;
             var bg = UIFactory.Panel(root, UIFactory.PanelColor, "Background");
             UIFactory.Stretch(bg.rectTransform);
@@ -80,6 +108,11 @@ namespace TFVR.Client
             s.ModalRoot = UIFactory.Rect("Modal", root);
             UIFactory.Stretch(s.ModalRoot);
             s.ModalRoot.gameObject.SetActive(false);
+            if (xr)
+            {
+                s.Panel = new TouchPanel { Canvas = s.Canvas };
+                s.Keyboard = ScreenKeyboard.CreateTouch(go.transform, eventCamera, mats);
+            }
             return s;
         }
 
@@ -91,16 +124,35 @@ namespace TFVR.Client
             if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
             fwd.Normalize();
             var pos = head.position + fwd * distance;
-            pos.y = Mathf.Max(groundY + 0.9f, head.position.y - 0.12f);
+            pos.y = xr ? Mathf.Max(groundY + 0.7f, head.position.y - Touch.BelowEyes) : Mathf.Max(groundY + 0.9f, head.position.y - 0.12f);
             transform.SetPositionAndRotation(pos, Quaternion.LookRotation(fwd));
-            var bottom = pos.y - HeightPx * MetersPerPixel * 0.5f - 0.04f;
+            this.groundY = groundY;
+            this.showStand = showStand;
+            Arrange();
+        }
+
+        /// <summary>Upright, or lying down like a desk for the HUD layout page (VR). The stand follows.</summary>
+        private void Arrange()
+        {
+            var desk = xr && Current is HudPage;
+            if (xr)
+            {
+                tilt = desk ? Touch.DeskTilt : Touch.Tilt;
+                var drop = desk ? Mathf.Clamp(transform.position.y - groundY - Touch.LowestDesk, 0f, Touch.DeskDrop) : 0f;
+                screen.localPosition = new Vector3(0, -drop, desk ? -Touch.DeskNearer : 0f);
+                screen.localRotation = Quaternion.Euler(tilt, 0, 0);
+            }
+            var pos = screen.position;
+            var bottom = pos.y - (HeightPx * MetersPerPixel * 0.5f + 0.04f) * scale * Mathf.Cos(tilt * Mathf.Deg2Rad);
             var standLength = bottom - groundY;
             stand.gameObject.SetActive(showStand && standLength > 0.1f);
             standBase.gameObject.SetActive(showStand && standLength > 0.1f);
             if (standLength > 0.1f)
             {
-                stand.localScale = new Vector3(0.08f, standLength * 0.5f, 0.08f);
-                stand.position = new Vector3(pos.x, groundY + standLength * 0.5f, pos.z) + transform.forward * 0.05f;
+                // Up to the middle of a screen that leans back, so there's no gap behind its lower edge.
+                var top = bottom + (pos.y - bottom) * (tilt > 0 ? 0.9f : 0f);
+                stand.localScale = new Vector3(0.08f * scale, (top - groundY) * 0.5f, 0.08f * scale);
+                stand.position = new Vector3(pos.x, (groundY + top) * 0.5f, pos.z) + transform.forward * 0.05f;
                 standBase.position = new Vector3(pos.x, groundY + 0.01f, pos.z) + transform.forward * 0.05f;
             }
         }
@@ -160,6 +212,7 @@ namespace TFVR.Client
             CloseModal();
             UIFactory.Clear(PageRoot);
             Current = page;
+            Arrange();
             title.text = page.Title;
             subtitle.text = page.Subtitle;
             var content = UIFactory.Rect("Content", PageRoot);
@@ -208,13 +261,15 @@ namespace TFVR.Client
         }
     }
 
-    /// <summary>On-screen keyboard (shown inside the menu screen). Physical keyboard typing also works on desktop.</summary>
+    /// <summary>Typing text. In VR on the <see cref="TouchKeyboard"/> in front of the menu screen, on desktop on one drawn
+    /// inside the screen. A real keyboard works too.</summary>
     public static class ScreenKeyboard
     {
         private static Action<string> onDone;
         private static string text = "";
         private static bool shift, secret, open;
         private static Text field;
+        private static TouchKeyboard touch; // null on desktop
 
         private static readonly string[] Rows =
         {
@@ -229,11 +284,36 @@ namespace TFVR.Client
         public static void Open(string prompt, string initial, bool isSecret, Action<string> done)
         {
             var screen = GameApp.I.Menu;
+            screen.CloseModal(); // whatever was open, another text included
             onDone = done;
             text = initial ?? "";
             secret = isSecret;
             shift = false;
             open = true;
+            touch = screen.Keyboard;
+            if (touch != null)
+            {
+                field = touch.Field;
+                touch.SetShift(false);
+                touch.Show(prompt);
+            }
+            else BuildOnScreen(screen, prompt);
+            Refresh();
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb != null) { kb.onTextInput -= OnTextInput; kb.onTextInput += OnTextInput; }
+        }
+
+        public static TouchKeyboard CreateTouch(Transform screen, Camera eventCamera, MaterialLibrary mats) =>
+            TouchKeyboard.Create(screen, eventCamera, mats, Rows, c => Type(shift ? char.ToUpperInvariant(c) : c), () => SetShift(!shift), Backspace, Cancel, Done);
+
+        private static void SetShift(bool on)
+        {
+            shift = on;
+            if (touch != null) touch.SetShift(on);
+        }
+
+        private static void BuildOnScreen(MenuScreen screen, string prompt)
+        {
             var modal = screen.ModalRoot;
             UIFactory.Clear(modal);
             modal.gameObject.SetActive(true);
@@ -247,9 +327,6 @@ namespace TFVR.Client
             field = UIFactory.Label(fieldBg.transform, "", 40, TextAnchor.MiddleLeft);
             UIFactory.Stretch(field.rectTransform, 24, 0, 24, 0);
             BuildKeys(col);
-            Refresh();
-            var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (kb != null) { kb.onTextInput -= OnTextInput; kb.onTextInput += OnTextInput; }
         }
 
         private static void BuildKeys(RectTransform col)
@@ -267,7 +344,7 @@ namespace TFVR.Client
             }
             var bottom = UIFactory.HStack(col, 10, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleCenter);
             UIFactory.Size(bottom, null, 92);
-            UIFactory.Size(UIFactory.Button(bottom, "Shift", () => { shift = !shift; }, ButtonStyle.Secondary, 32, 92), 170, 92);
+            UIFactory.Size(UIFactory.Button(bottom, "Shift", () => SetShift(!shift), ButtonStyle.Secondary, 32, 92), 170, 92);
             UIFactory.Size(UIFactory.Button(bottom, "Space", () => Type(' '), ButtonStyle.Secondary, 32, 92), 380, 92);
             UIFactory.Size(UIFactory.Button(bottom, "Delete", Backspace, ButtonStyle.Secondary, 32, 92), 190, 92);
             UIFactory.Size(UIFactory.Button(bottom, "Cancel", Cancel, ButtonStyle.Danger, 32, 92), 190, 92);
@@ -287,7 +364,7 @@ namespace TFVR.Client
         {
             if (text.Length >= 64) return;
             text += c;
-            if (shift && char.IsLetter(c)) shift = false;
+            if (shift && char.IsLetter(c)) SetShift(false);
             Refresh();
         }
 
@@ -312,20 +389,14 @@ namespace TFVR.Client
 
         private static void Cancel() => Close();
 
-        private static void Close()
-        {
-            open = false;
-            onDone = null;
-            var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (kb != null) kb.onTextInput -= OnTextInput;
-            GameApp.I?.Menu?.CloseModal();
-        }
+        private static void Close() => GameApp.I?.Menu?.CloseModal(); // which calls ClosedExternally
 
         internal static void ClosedExternally()
         {
             if (!open) return;
             open = false;
             onDone = null;
+            if (touch != null) touch.Hide();
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb != null) kb.onTextInput -= OnTextInput;
         }

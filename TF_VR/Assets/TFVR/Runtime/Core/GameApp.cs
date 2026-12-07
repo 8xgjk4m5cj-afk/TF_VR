@@ -33,6 +33,8 @@ namespace TFVR.Client
         public bool IsXR { get; private set; }
         /// <summary>Controller vibration (VR only; null on desktop).</summary>
         public Haptics Haptics { get; private set; }
+        /// <summary>Fingers on the menu screen (VR only; null on desktop).</summary>
+        public TouchHands Touch { get; private set; }
         /// <summary>Notices lost controllers and headset focus (VR only; null on desktop).</summary>
         public ControllerWatch Controllers { get; private set; }
         public bool Ready { get; private set; }
@@ -107,6 +109,9 @@ namespace TFVR.Client
             GraphicsQuality.Apply(Settings.GraphicsQuality);
             if (IsXR)
             {
+                Touch = new TouchHands(Rig);
+                Touch.Panels.Add(Menu.Keyboard.Panel);
+                Touch.Panels.Add(Menu.Panel);
                 Controllers = new ControllerWatch(Rig);
                 Controllers.FocusChanged += f => Haptics?.OnFocus(f);
                 Controllers.LostChanged += OnControllersLost;
@@ -172,19 +177,23 @@ namespace TFVR.Client
         /// </summary>
         public void PlaceMenu()
         {
+            var distance = IsXR ? MenuScreen.Touch.Distance : 1.25f;
             if (InGame)
             {
-                Menu.PlaceInFront(Rig.Head, IsXR ? 1.45f : 1.25f, Rig.FeetPosition.y, false);
+                Menu.PlaceInFront(Rig.Head, distance, Rig.FeetPosition.y, false);
                 return;
             }
             // Boot world: the lectern stands on the real floor (y = 0), and only when you're near it.
             var nearFloor = Rig.Head.position.y < 2.6f;
-            Menu.PlaceInFront(Rig.Head, IsXR ? 1.45f : 1.25f, 0f, nearFloor);
+            Menu.PlaceInFront(Rig.Head, distance, 0f, nearFloor);
         }
+
+        private const float LeftBehind = 1.5f; // m
 
         public void OpenMenu(MenuPage page, bool reset)
         {
-            if (!Menu.Visible || InGame) PlaceMenu();
+            // A screen you are touching must not jump when a button opens another page: only if it was closed or left behind.
+            if (!Menu.Visible || InGame && (!IsXR || Vector3.Distance(Menu.transform.position, Rig.Head.position) > LeftBehind)) PlaceMenu();
             Menu.SetVisible(true);
             if (reset) Menu.ResetTo(page);
             else Menu.Show(page);
@@ -292,6 +301,7 @@ namespace TFVR.Client
             Session?.Update(Time.deltaTime);
             Browser.Update();
             HandleGlobalInput();
+            Touch?.Update(Menu.Visible);
             Menu.SetFooter($"{Protocol.GameName} {Protocol.GameVersion}  ·  {XRBoot.RuntimeDescription}  ·  {Settings.PlayerName}" + (Net != null && Net.RttMs > 0 ? $"  ·  ping {Mathf.RoundToInt(Net.RttMs)} ms" : ""));
         }
 
@@ -365,6 +375,13 @@ namespace TFVR.Client
             var weaponLeft = Rig.LeftHanded; // the hand actually holding the gun right now
             Haptics.Request(weaponLeft, amplitude, duration);
             if (both) Haptics.Request(!weaponLeft, amplitude, duration);
+        }
+
+        /// <summary>A menu button was pressed: buzzes the hand that touched it, or the weapon hand for the laser.</summary>
+        public void HapticMenu(float amplitude, float duration)
+        {
+            if (Touch?.ClickingLeft is bool left) Haptics?.Request(left, amplitude, duration);
+            else Haptic(amplitude, duration);
         }
 
         /// <summary>Vibrates only the off hand (the one without the gun).</summary>

@@ -33,7 +33,7 @@ namespace TFVR.Client
             UIFactory.Size(right, null, null, 1, 1);
             right.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.04f);
             UIFactory.Size(UIFactory.Label(right, $"Welcome, {App.Settings.PlayerName}", 40, TextAnchor.MiddleLeft, UIFactory.AccentLight, FontStyle.Bold), null, 56);
-            var mode = App.IsXR ? "You're in VR. Point a controller at this screen and pull the trigger to click."
+            var mode = App.IsXR ? "You're in VR. Touch this screen with your finger: tap buttons, swipe lists. From further away, point and pull the trigger."
                                 : "Desktop mode (no headset found). Click with the mouse; hold right-click to look around.";
             UIFactory.Size(UIFactory.Label(right, mode, 28, TextAnchor.UpperLeft, UIFactory.TextDim), null, 80);
             var controls = App.IsXR
@@ -540,18 +540,19 @@ namespace TFVR.Client
             var s = App.Session;
             var row = UIFactory.HStack(root, 40, new RectOffset(0, 0, 0, 0), TextAnchor.UpperLeft);
             UIFactory.Stretch(row);
-            var left = UIFactory.VStack(row, 14, new RectOffset(0, 0, 0, 0));
+            const int size = 34, high = 76; // nine buttons have to fit
+            var left = UIFactory.VStack(row, 8, new RectOffset(0, 0, 0, 0));
             UIFactory.Size(left, 560, null, 0, 1);
-            UIFactory.Button(left, "Resume", () => App.CloseMenus(), ButtonStyle.Primary, 40, 96);
-            UIFactory.Button(left, "Change Class", () => App.ShowClassSelect(), ButtonStyle.Secondary);
-            UIFactory.Button(left, "Change Team", () => App.ShowTeamSelect(), ButtonStyle.Secondary);
-            UIFactory.Button(left, "Chat", () => App.OpenChat(false), ButtonStyle.Secondary);
-            UIFactory.Button(left, "Team Chat", () => App.OpenChat(true), ButtonStyle.Secondary);
-            if (s != null && s.IsAdmin) UIFactory.Button(left, "Server Admin", () => App.Menu.Show(new AdminPage()), ButtonStyle.Secondary);
-            UIFactory.Button(left, "Settings", () => App.Menu.Show(new SettingsPage()), ButtonStyle.Secondary);
-            if (s != null && s.Alive) UIFactory.Button(left, "Suicide (respawn)", () => { s.SendSuicide(); App.CloseMenus(); }, ButtonStyle.Ghost);
+            UIFactory.Button(left, "Resume", () => App.CloseMenus(), ButtonStyle.Primary, 40, 88);
+            UIFactory.Button(left, "Change Class", () => App.ShowClassSelect(), ButtonStyle.Secondary, size, high);
+            UIFactory.Button(left, "Change Team", () => App.ShowTeamSelect(), ButtonStyle.Secondary, size, high);
+            UIFactory.Button(left, "Chat", () => App.OpenChat(false), ButtonStyle.Secondary, size, high);
+            UIFactory.Button(left, "Team Chat", () => App.OpenChat(true), ButtonStyle.Secondary, size, high);
+            if (s != null && s.IsAdmin) UIFactory.Button(left, "Server Admin", () => App.Menu.Show(new AdminPage()), ButtonStyle.Secondary, size, high);
+            UIFactory.Button(left, "Settings", () => App.Menu.Show(new SettingsPage()), ButtonStyle.Secondary, size, high);
+            if (s != null && s.Alive) UIFactory.Button(left, "Suicide (respawn)", () => { s.SendSuicide(); App.CloseMenus(); }, ButtonStyle.Ghost, size, high);
             UIFactory.Spacer(left);
-            UIFactory.Button(left, App.Listen != null ? "Stop Server & Leave" : "Disconnect", () => App.Disconnect(), ButtonStyle.Danger);
+            UIFactory.Button(left, App.Listen != null ? "Stop Server & Leave" : "Disconnect", () => App.Disconnect(), ButtonStyle.Danger, size, high);
 
             var right = UIFactory.VStack(row, 10, new RectOffset(20, 20, 10, 10));
             UIFactory.Size(right, null, null, 1, 1);

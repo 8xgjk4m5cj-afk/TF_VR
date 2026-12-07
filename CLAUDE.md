@@ -14,6 +14,12 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
 - **Flight** (boot world, future jetpacks/flight items) is **controller-directed in 3D** (off-hand pointer);
   **walking** is **head-directed and flat**. Use `PlayerMotor.Flying` for any new flight.
 - The boot-world **menu screen stays locked in the world**; only X / Recenter moves it.
+- **Menus are a touch display in VR** (owner 2026-12-06, playtest pending): while a menu is open the hands become pointing
+  hands and the weapon is put away; tap buttons, swipe lists, drag sliders; text is typed on a **physical touch keyboard**
+  with both hands. The laser + trigger still works from further away. `TouchHands.cs` (`Tuning`), `TouchKeyboard.cs`,
+  size and place: `MenuScreen.Touch`. Only the HUD layout page lies down like a desk, so the example HUD shows above it.
+- **Checking VR things without a headset**: `Runtime/Dev/PretendHeadset.cs` plays a script of head, hand, button and finger
+  moves in a real build, takes pictures and checks what is on screen.
 - All weapons (minigun included) mount on the aim ray (`PlayerRig.WeaponMount`) so the barrel points where shots go.
 - Build things **modular and data-driven**: new weapon/class behavior as `WeaponDef`/`ClassDef` fields (tunable in
   gamedefs.json), tuning constants grouped in one place (e.g. `HandReload.Tuning`). The owner revises often.

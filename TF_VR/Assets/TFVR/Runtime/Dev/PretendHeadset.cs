@@ -179,6 +179,11 @@ namespace TFVR.Client
                     Picture(a[1], from, Quaternion.LookRotation(new Vector3(F(5), F(6), F(7)) - from), F(8, 60f), 0);
                     return null;
                 }
+                // ---- fingers: touch left|right label | swipe left|right dx dy label (cm) | reach left|right depth label (cm, stays there) | type text
+                case "touch": return Swipe(HandOf(a[1]), Label(string.Join(" ", a.Skip(2))), Vector2.zero);
+                case "swipe": return Swipe(HandOf(a[1]), Label(string.Join(" ", a.Skip(4))), new Vector2(F(2), F(3)) * 0.01f);
+                case "reach": { var h = HandOf(a[1]); var to = Label(string.Join(" ", a.Skip(3))); return PutTip(h, to, Middle(to) + to.forward * F(2) * 0.01f, 0.2f); }
+                case "type": return TypeText(rest);
                 // ---- checks: expect page title | expect text ... | expect alive | expect clip n reserve | expect no text ...
                 case "expect": Expect(rest); return null;
                 case "print": Say(State()); return null;
@@ -206,6 +211,52 @@ namespace TFVR.Client
             for (var t = 0f; t < seconds; t += Time.deltaTime) { h.Pos = Vector3.Lerp(from, to, t / seconds); yield return null; }
             h.Pos = to;
             yield return null;
+        }
+
+        // ------------------------------------------------------------------ fingers
+
+        /// <summary>Something on the menu screen or keyboard, by the text on it ("slider:Volume" = the slider under it).</summary>
+        private static Transform Label(string label)
+        {
+            if (label.StartsWith("slider:")) return Label(label.Substring(7)).parent.GetComponentInChildren<Slider>().transform;
+            var texts = App.Touch.Panels.Where(p => p.Active).SelectMany(p => p.Canvas.GetComponentsInChildren<Text>()).ToList();
+            var t = texts.FirstOrDefault(x => string.Equals(x.text, label, StringComparison.Ordinal))
+                    ?? texts.FirstOrDefault(x => x.text.IndexOf(label, StringComparison.OrdinalIgnoreCase) >= 0);
+            return t != null ? t.transform : throw new ArgumentException("nothing to touch says " + label);
+        }
+
+        /// <summary>Moves the hand so that its fingertip ends up at a point in the world, pointing straight at the panel (null: as it already points).</summary>
+        private static IEnumerator PutTip(Hand h, Transform facing, Vector3 tip, float seconds)
+        {
+            var space = App.Rig.HeightOffset;
+            if (facing != null) h.Aim = Quaternion.Inverse(space.rotation) * Quaternion.LookRotation(facing.forward, facing.up);
+            var finger = PlayerRig.FingerTip(ReferenceEquals(h, FindAnyObjectByType<PretendHeadset>().left));
+            return Glide(h, space.InverseTransformPoint(tip) - h.Aim * finger, seconds);
+        }
+
+        private static Vector3 Middle(Transform t) => t.TransformPoint(((RectTransform)t).rect.center);
+
+        private static IEnumerator Swipe(Hand h, Transform on, Vector2 by)
+        {
+            var at = Middle(on);
+            Vector3 forward = on.forward, side = on.right * by.x + on.up * by.y;
+            yield return PutTip(h, on, at - forward * 0.05f, 0.2f);
+            yield return PutTip(h, on, at + forward * 0.012f, 0.1f);
+            if (by != Vector2.zero) yield return PutTip(h, on, at + forward * 0.012f + side, 0.3f);
+            if (by != Vector2.zero) yield return Wait(0.15f);
+            yield return PutTip(h, null, at - forward * 0.05f + side, 0.1f);
+            yield return Wait(0.1f);
+        }
+
+        private IEnumerator TypeText(string text)
+        {
+            var n = 0;
+            foreach (var c in text)
+            {
+                var hand = ++n % 2 == 0 ? left : right; // both hands, like real typing
+                if (char.IsUpper(c)) yield return Swipe(hand, Label("Shift"), Vector2.zero);
+                yield return Swipe(hand, Label(c == ' ' ? "Space" : c.ToString()), Vector2.zero);
+            }
         }
 
         private static void Button(Hand h, string name, bool down)
@@ -316,6 +367,8 @@ namespace TFVR.Client
                 case "alive": return s != null && s.Alive && s.Local.Alive && s.Weapons?.Current != null;
                 case "menu": return App.Menu.Visible;
                 case "clip": { var n = arg.Split(' '); return s != null && s.Local.Clip[s.Weapons.Slot] == int.Parse(n[0]) && (n.Length < 2 || s.Local.Reserve[s.Weapons.Slot] == int.Parse(n[1])); }
+                case "slider": { var n = arg.Split(' '); return Mathf.Abs(Label("slider:" + n[0]).GetComponent<Slider>().normalizedValue - float.Parse(n[1], CultureInfo.InvariantCulture)) < 0.06f; }
+                case "scrolled": return App.Menu.GetComponentsInChildren<ScrollRect>().Any(r => r.content.rect.height > r.viewport.rect.height + 1f && r.verticalNormalizedPosition < 0.98f);
                 case "scoped": return s?.Weapons != null && s.Weapons.Scoped;
                 case "shield": return s != null && s.Local.ShieldUp;
                 case "weapon": return s?.Weapons?.Current != null && s.Weapons.Current.Id == arg;
