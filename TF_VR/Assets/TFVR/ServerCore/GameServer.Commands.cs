@@ -46,6 +46,7 @@ namespace TFVR.Server
             CtfCapLimit = c.Register("tfvr_ctf_caplimit", "3", CvarFlags.ServerInfo, "Capture the Flag: captures to win a round", 1, 50);
             BotQuota = c.Register("tfvr_bot_quota", "0", CvarFlags.ServerInfo, "Fill the server with bots up to this many players", 0, Protocol.MaxPlayers);
             BotDifficulty = c.Register("tfvr_bot_difficulty", "1", CvarFlags.None, "Bot skill: 0 easy, 1 normal, 2 hard, 3 expert", 0, 3);
+            RegisterCheats();
             c.Register("sv_debug", "0", CvarFlags.None, "Verbose debug logging", 0, 1).Changed += (cv, _) => ServerLog.DebugEnabled = cv.Bool;
 
             foreach (var cv in Commands.Cvars.Where(v => (v.Flags & CvarFlags.Notify) != 0))
@@ -199,7 +200,7 @@ namespace TFVR.Server
                 var p = FindPlayer(a[0]);
                 var guid = p?.Guid ?? a[0].ToLowerInvariant();
                 adminGuids.Remove(guid);
-                if (p != null) { p.IsAdmin = false; p.InfoDirty = true; }
+                if (p != null) { p.IsAdmin = false; p.Cheats = Cheats.None; p.InfoDirty = true; }
                 SaveAdmins();
                 ctx.Reply($"admin removed: {guid}");
             });

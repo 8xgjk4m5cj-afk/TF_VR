@@ -89,6 +89,7 @@ namespace TFVR.Server
                 LastStateSeq = p.LastStateSeq, BeamTargetId = p.HealTarget?.Id ?? 0,
                 ShieldUp = p.ShieldUp && p.Alive, ShieldBroken = p.ShieldBroken, ShieldResist = Now < p.ShieldResistUntil,
                 BeamCharge = p.BeamCharge, BeamChargeOn = p.BeamChargeOn, CritBoosted = IsCritBoosted(p), Protected = p.Protected(Now),
+                Cheats = CheatsAllowed ? p.Cheats | Cheats.Allowed : Cheats.None,
             };
             if (p.ShieldSpec != null) l.ShieldFraction = MathUtil.Clamp01(p.ShieldHp / p.ShieldSpec.Energy);
             for (var i = 0; i < 3; i++)

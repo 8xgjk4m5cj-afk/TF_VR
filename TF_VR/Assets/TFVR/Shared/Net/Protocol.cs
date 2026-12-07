@@ -778,6 +778,18 @@ namespace TFVR.Shared.Net
         }
     }
 
+    /// <summary>Admin cheats a player has on (see GameServer.Cheats.cs). The server decides; this only tells the client.</summary>
+    [Flags]
+    public enum Cheats : byte
+    {
+        None = 0,
+        God = 1,
+        Fly = 2,
+        InfiniteAmmo = 4,
+        /// <summary>sv_cheats is on, so admins can use them.</summary>
+        Allowed = 8,
+    }
+
     public sealed class LocalStateBlock
     {
         public short Health, MaxHealth;
@@ -797,6 +809,7 @@ namespace TFVR.Shared.Net
         public bool BeamChargeOn;
         /// <summary>What a charged beam (yours or a teammate's) is doing for you: every shot crits / nothing hurts.</summary>
         public bool CritBoosted, Protected;
+        public Cheats Cheats;
 
         public void Write(NetWriter w)
         {
@@ -806,6 +819,7 @@ namespace TFVR.Shared.Net
             w.WriteByte((byte)MathUtil.Clamp((int)Math.Round(ShieldFraction * 255f), 0, 255));
             w.WriteByte((byte)((ShieldUp ? 1 : 0) | (ShieldBroken ? 2 : 0) | (ShieldResist ? 4 : 0) | (CritBoosted ? 8 : 0) | (Protected ? 16 : 0) | (BeamChargeOn ? 32 : 0)));
             w.WriteByte((byte)MathUtil.Clamp((int)(BeamCharge * 255f), 0, 255)); // rounded down: 255 means really full
+            w.WriteByte((byte)Cheats);
         }
 
         public static LocalStateBlock Read(NetReader r)
@@ -818,6 +832,7 @@ namespace TFVR.Shared.Net
             l.ShieldUp = (s & 1) != 0; l.ShieldBroken = (s & 2) != 0; l.ShieldResist = (s & 4) != 0; l.CritBoosted = (s & 8) != 0;
             l.Protected = (s & 16) != 0; l.BeamChargeOn = (s & 32) != 0;
             l.BeamCharge = r.ReadByte() / 255f;
+            l.Cheats = (Cheats)r.ReadByte();
             return l;
         }
     }

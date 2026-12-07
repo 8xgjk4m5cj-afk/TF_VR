@@ -630,6 +630,9 @@ namespace TFVR.Client
             // Local player.
             var cls = Defs.Class(LocalClass);
             var serverAlive = Local.Alive;
+            // Flight: for now only the admin cheat; a jetpack would go here too.
+            App.Rig.Motor.Flying = Alive && serverAlive && (Local.Cheats & Cheats.Fly) != 0;
+            App.Rig.Motor.FlySpeed = GameConstants.CheatFlySpeed;
             if (Alive && Weapons != null) Weapons.Update(dt, !App.Menu.Visible);
             App.Hud.SetHealth(Local.Health, Local.MaxHealth > 0 ? Local.MaxHealth : cls?.Health ?? 100, Alive && serverAlive);
             if (Alive && Weapons != null) App.Hud.SetWeapon(Weapons.Current, Local.Clip[Weapons.Slot], Local.Reserve[Weapons.Slot], (Local.ReloadingMask & (1 << Weapons.Slot)) != 0);

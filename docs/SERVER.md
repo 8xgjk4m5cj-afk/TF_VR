@@ -96,6 +96,7 @@ tfvr/
 | `tfvr_koth_timer` / `tfvr_koth_unlock` | 180 / 30 | King of the Hill timing |
 | `tfvr_ctf_caplimit` | 3 | captures to win CTF |
 | `sv_debug` | 0 | verbose logging |
+| `sv_cheats` | 0 | 1 = admins may use `god`, `fly` and `infammo` (again to turn off, or with a name for someone else). Only from this console, RCON, a cfg file, or by the host of a listen server |
 
 Type `cvarlist` in the console for everything.
 

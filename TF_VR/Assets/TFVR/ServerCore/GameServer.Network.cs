@@ -124,7 +124,8 @@ namespace TFVR.Server
                 Id = (byte)id, Conn = conn, Name = UniqueName(SanitizeName(hello.Name)), Guid = guid, Platform = hello.Platform,
                 Address = conn.Address, ConnectedAt = Now, LastHeard = Now, IdleSince = Now,
             };
-            p.IsAdmin = IsAdminGuid(guid) || (IsListenServer && System.Net.IPAddress.IsLoopback(conn.RemoteAddress));
+            p.IsHost = IsListenServer && System.Net.IPAddress.IsLoopback(conn.RemoteAddress);
+            p.IsAdmin = IsAdminGuid(guid) || p.IsHost;
             conn.PlayerId = p.Id;
             conn.UdpSecret = (uint)random.Next(1, int.MaxValue) ^ (uint)(random.Next() << 1);
             slots[id] = p;
@@ -147,6 +148,7 @@ namespace TFVR.Server
             SendMapList(p);
             ServerLog.Info($"\"{p.DisplayName}<{p.Id}><{p.Guid}><{p.Platform}>\" connected, address \"{conn.Address}\"");
             Say($"{p.DisplayName} has joined the game");
+            if (CheatsAllowed) SendMessage(p, MessageKind.Console, "Cheats are on (sv_cheats 1).");
             Events.RaisePlayerConnected(p);
         }
 
@@ -457,6 +459,7 @@ namespace TFVR.Server
             foreach (var ws in p.Weapons) if (ws.Def != null) weaponScale = Math.Max(weaponScale, ws.Def.ActiveMoveScale);
             var baseSpeed = (cls?.Speed ?? 4f) * weaponScale;
             if (Now < p.MatchedSpeedUntil) baseSpeed = Math.Max(baseSpeed, p.MatchedSpeed);
+            if (Has(p, Cheats.Fly)) baseSpeed = Math.Max(baseSpeed, GameConstants.CheatFlySpeed * weaponScale);
             var allowed = (baseSpeed * GameConstants.SpeedTolerance + 1.5f) * dt + 0.75f;
             if (Now < p.ImpulseAllowanceUntil) allowed += Math.Max(30f, p.ImpulseSpeedAllowance) * dt;
             var inSolid = world.PointInSolid(pose.Position + new Vec3(0, 1.0f, 0), 0.05f, TraceMask.Movement, p.Team);

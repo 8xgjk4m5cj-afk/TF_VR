@@ -208,5 +208,9 @@ namespace TFVR.Shared.Game
         public const float MaxLagCompensation = 0.5f;
         public const float SpeedTolerance = 1.35f;  // allowed slack over class speed before correction
         public const float MaxFallSpeed = 40f;
+        /// <summary>False leaves sv_cheats, god, fly and infammo out of the game entirely. FALSE FOR A PUBLIC RELEASE
+        /// (docs/RELEASE_CHECKLIST.md).</summary>
+        public static readonly bool CheatsInThisBuild = true;
+        public const float CheatFlySpeed = 9f;      // m/s
     }
 }

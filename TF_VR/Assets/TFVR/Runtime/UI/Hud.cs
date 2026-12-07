@@ -162,6 +162,7 @@ namespace TFVR.Client
             public Image Plate;
             public Text Label;
             public float MaxWidth;
+            public float Height => Plate.gameObject.activeSelf ? Plate.rectTransform.sizeDelta.y : 0f;
 
             public void Show(string text, Color color)
             {
@@ -810,8 +811,16 @@ namespace TFVR.Client
             ShowChat();
         }
 
-        private void ShowChat() =>
-            chat.Show(demo ? OnDark($"{Red}Ada</color>: nice shot!\n{Blue}Linus</color>: pushing the point") : OnDark(string.Join("\n", chatLines.Select(c => c.text))), look.Text);
+        private void ShowChat()
+        {
+            if (demo) { chat.Show(OnDark($"{Red}Ada</color>: nice shot!\n{Blue}Linus</color>: pushing the point"), look.Text); return; }
+            // The newest lines that fit: a taller plate would slide down over the health.
+            for (var skip = 0; skip == 0 || skip < chatLines.Count; skip++)
+            {
+                chat.Show(OnDark(string.Join("\n", chatLines.Skip(skip).Select(c => c.text))), look.Text);
+                if (chat.Height <= Shape(HudPart.Chat, xr).Size.y) break;
+            }
+        }
 
         /// <summary>Multi-kill callout: <paramref name="title"/> punches in big in <paramref name="color"/> (or cycling
         /// colours when <paramref name="rainbow"/>), with <paramref name="sub"/> under it; shakes harder the higher the tier.</summary>

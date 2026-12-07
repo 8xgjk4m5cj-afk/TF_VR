@@ -67,6 +67,9 @@ namespace TFVR.Server
         public ClientConnection Conn;
         public bool IsBot;
         public bool IsAdmin;
+        /// <summary>The person running this server from inside the game ("Create Server").</summary>
+        public bool IsHost;
+        public Cheats Cheats;
         public ClientPlatform Platform;
         public string Address = "";
         public float ConnectedAt;

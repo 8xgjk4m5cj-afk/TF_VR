@@ -601,6 +601,20 @@ namespace TFVR.Client
             UIFactory.Button(tools, "Remove all bots", () => s.SendAdmin("tfvr_bot_quota 0; bot_kick all"), ButtonStyle.Secondary, 30, 76);
             UIFactory.Button(tools, "Show server status", () => s.SendAdmin("status"), ButtonStyle.Secondary, 30, 76);
             UIFactory.Button(tools, "Type a console command", () => ScreenKeyboard.Open("Console command", "", false, cmd => s.SendAdmin(cmd)), ButtonStyle.Secondary, 30, 76);
+            if (GameConstants.CheatsInThisBuild)
+            {
+                // The server refuses the first one unless you host, and the others until it is on.
+                cheatsAllowed = UIFactory.Button(tools, "", () => s.SendAdmin(Has(Cheats.Allowed) ? "sv_cheats 0" : "sv_cheats 1"), ButtonStyle.Secondary, 30, 76).GetComponentInChildren<Text>();
+                var cheats = UIFactory.HStack(tools, 8, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleCenter);
+                UIFactory.Size(cheats, null, 76);
+                foreach (var (cheat, name, command) in CheatButtons)
+                {
+                    var b = UIFactory.Button(cheats, name, () => s.SendAdmin(command), ButtonStyle.Secondary, 24, 76);
+                    UIFactory.Size(b, 134, 76);
+                    cheatTexts.Add((cheat, name, b.GetComponentInChildren<Text>()));
+                }
+                ShowCheats();
+            }
             UIFactory.Spacer(tools);
             UIFactory.Button(tools, "Back", () => App.Menu.Back(), ButtonStyle.Secondary, 30, 80);
 
@@ -630,8 +644,28 @@ namespace TFVR.Client
         private ScrollRect scroll;
         private int shownVersion;
 
+        private static readonly (Cheats cheat, string name, string command)[] CheatButtons =
+            { (Cheats.God, "God", "god"), (Cheats.Fly, "Fly", "fly"), (Cheats.InfiniteAmmo, "Ammo", "infammo") };
+        private Text cheatsAllowed;
+        private readonly List<(Cheats cheat, string name, Text text)> cheatTexts = new List<(Cheats, string, Text)>();
+
+        private static bool Has(Cheats cheat) => App.Session != null && (App.Session.Local.Cheats & cheat) != 0;
+
+        private void ShowCheats()
+        {
+            if (cheatsAllowed == null) return;
+            cheatsAllowed.text = Has(Cheats.Allowed) ? "Cheats: allowed" : "Cheats: off";
+            foreach (var (cheat, name, text) in cheatTexts)
+            {
+                if (text == null) continue; // from before the page was built again
+                text.text = Has(cheat) ? name + " ON" : name;
+                text.color = Has(cheat) ? UIFactory.AccentLight : Has(Cheats.Allowed) ? UIFactory.TextColor : UIFactory.TextDim;
+            }
+        }
+
         public override void Tick()
         {
+            ShowCheats();
             if (output == null || shownVersion == App.ConsoleVersion) return;
             shownVersion = App.ConsoleVersion;
             // Keep following new output only if you're already at the bottom, so you can scroll back and read.

@@ -354,7 +354,7 @@ namespace TFVR.Server
         {
             var def = ws.Def;
             var charge = def.ChargeTime > 0 ? MathUtil.Clamp01((Now - ws.LastFire - def.FireInterval) / def.ChargeTime) : 0f;
-            if (def.UsesAmmo) ws.Clip--;
+            if (def.UsesAmmo && !Has(p, Cheats.InfiniteAmmo)) ws.Clip--;
             // Keep a steady cadence while firing continuously; after a pause the cadence restarts from now.
             var next = ws.NextFire + def.FireInterval;
             ws.NextFire = next < Now ? Now + def.FireInterval : next;
@@ -873,6 +873,7 @@ namespace TFVR.Server
                 if (Now - victim.SpawnedAt < MpSpawnProtect.Float) return;
             }
             if (victim.Protected(Now)) return; // a charged Guardian Beam (blasts still shove: ApplyImpulse is separate)
+            if (Has(victim, Cheats.God)) return;
             // Holding a weapon that changes damage taken (ActiveDamageTaken), and the brief resist after a barrier breaks.
             amount *= victim.Active?.Def?.ActiveDamageTaken ?? 1f;
             if (Now < victim.ShieldResistUntil) amount *= 1f - (victim.ShieldSpec?.BreakResist ?? 0f);

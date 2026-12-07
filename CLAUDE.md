@@ -105,7 +105,8 @@ Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to d
   charge bar and ping in the scope, bullets that pierce bodies (`Pierce`, collaterals) and shove targets
   (`HitKnockback`, scaled by charge), heavy lingering vapour trails, and style kill callouts (HEADSHOT, NO SCOPE,
   QUICKSCOPE, COLLATERAL, MIDAIR, LONG SHOT + distance; `MultiKill.Tuning.Styles`). Scope/feel numbers:
-  `SniperRifle.Tuning`. Voice lines for these can be dropped in as `Callouts/headshot.wav` etc. (none bundled yet).
+  `SniperRifle.Tuning`. Voice lines (2026-12-07, WARLORD pack): headshot, plus the closest stand-ins for no scope, quickscope, midair and long shot; any can be
+  replaced with `Callouts/headshot.wav` etc. next to the exe.
   Class stats (health, speed, secondary) still open.
 - **See-through materials**: `MaterialLibrary.Unlit` / `NewUnlitInstance` are only see-through below alpha 0.99. A 0.99
   crosshair layer was a solid black plate that hid the whole scope picture (2026-12-06).- Medic: the owner isn't sure the class is fun yet. A big bubble shield was rejected because it isolates him; the
@@ -135,6 +136,11 @@ Open questions: demo health vs soldier, medic rework, sniper class stats, engine
   files are moved to `gamedefs.old.json` automatically, because they used to freeze servers on stale numbers.
 - Graphics presets (GPU load / fan noise) live in `Runtime/Core/GraphicsQuality.cs`, chosen in Settings.
 - Shared/ and ServerCore/ are compiled by both Unity and the .NET server: keep them netstandard2.1 / C# 9, no UnityEngine.
+- **Admin cheats** (owner 2026-12-06, for testing): `god`, `fly`, `infammo`, also as buttons on the Server Admin page. Off until
+  the host or the server console sets `sv_cheats 1`; admins only; announced in chat. `ServerCore/GameServer.Cheats.cs`.
+  Must be left out of a public release: **`docs/RELEASE_CHECKLIST.md`**, which also lists the known anti-cheat gaps.
+- The owner worries about unnecessary changes causing new bugs: keep bug fixes small and in their own commit, separate from
+  features, each with a test that failed before the fix where a server test can show it.
 - **Server tests** (2026-12-06): `powershell -ExecutionPolicy Bypass -File Server\run-tests.ps1 [name filter]` plays the
   real server with pretend players in a few seconds. For a bug: first write a test that shows it, then fix it, and run
   all tests before every build. `Server/TFVR.Tests/` (`[Test("what the player would notice")]`).

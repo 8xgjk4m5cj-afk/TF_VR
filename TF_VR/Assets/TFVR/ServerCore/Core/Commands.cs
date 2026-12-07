@@ -23,6 +23,8 @@ namespace TFVR.Server
         ServerInfo = 8,
         /// <summary>Only changeable from the server console / RCON, not by in-game admins.</summary>
         ConsoleOnly = 16,
+        /// <summary>With ConsoleOnly: the person hosting from inside the game may change it too.</summary>
+        HostToo = 32,
     }
 
     public sealed class ConVar
@@ -79,6 +81,7 @@ namespace TFVR.Server
         public Action<string> Reply = s => ServerLog.Info(s);
         public bool IsPrivileged => Source == CommandSource.Console || Source == CommandSource.Rcon || Source == CommandSource.Config || Source == CommandSource.Plugin;
         public bool IsAdmin => IsPrivileged || (Player != null && Player.IsAdmin);
+        public bool IsHost => Player != null && Player.IsHost;
 
         public static CommandContext ServerConsole() => new CommandContext { Source = CommandSource.Console };
     }
@@ -144,7 +147,7 @@ namespace TFVR.Server
             {
                 if (rest.Length == 0) { ctx.Reply(cv.Describe()); return; }
                 if (!ctx.IsAdmin) { ctx.Reply("You do not have access to change cvars."); return; }
-                if ((cv.Flags & CvarFlags.ConsoleOnly) != 0 && !ctx.IsPrivileged) { ctx.Reply($"{cv.Name} can only be changed from the server console or RCON."); return; }
+                if ((cv.Flags & CvarFlags.ConsoleOnly) != 0 && !ctx.IsPrivileged && !((cv.Flags & CvarFlags.HostToo) != 0 && ctx.IsHost)) { ctx.Reply($"{cv.Name} can only be changed from the server console or RCON."); return; }
                 cv.Set(string.Join(" ", rest));
                 if ((cv.Flags & CvarFlags.Protected) == 0 && ctx.Source != CommandSource.Config) ctx.Reply($"{cv.Name} = \"{cv.String}\"");
                 return;
