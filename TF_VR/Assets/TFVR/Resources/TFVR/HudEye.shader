@@ -2,7 +2,8 @@
 // eye only (Hud.cs puts left-side elements in the left eye and right-side ones in the right eye, so the HUD reads as
 // a flat overlay rather than an object floating in front of you).
 //   _EyeMask 0 = both eyes, 1 = left eye only, 2 = right eye only.
-//   _TFVR_HudStereo (global) = 1 while rendering in stereo; otherwise every element shows.
+//   _TFVR_HudStereo (global) = 1 while rendering in stereo; 0 = every element shows; 2 / 3 = draw as if for the left /
+//   right eye (pictures taken by PretendHeadset).
 Shader "TFVR/HudEye"
 {
     Properties
@@ -89,7 +90,7 @@ Shader "TFVR/HudEye"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
                 if (_TFVR_HudStereo > 0.5 && _EyeMask > 0.5)
                 {
-                    float eye = (float)unity_StereoEyeIndex;
+                    float eye = _TFVR_HudStereo > 1.5 ? _TFVR_HudStereo - 2.0 : (float)unity_StereoEyeIndex;
                     if (abs(eye - (_EyeMask - 1.0)) > 0.5) discard;
                 }
                 half4 color = (tex2D(_MainTex, IN.texcoord) + _TextureSampleAdd) * IN.color;
