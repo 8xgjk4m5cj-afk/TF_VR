@@ -75,13 +75,17 @@ namespace TFVR.Client
         private IEnumerator Start()
         {
             Application.runInBackground = true;
+            // Automatic test runs start from fresh settings and leave the player's own alone.
+            var pretend = PretendHeadset.Requested;
+            AppSettings.Temporary = pretend || CommandLine.Has("-autotest");
             Settings = AppSettings.Load();
             var cmdName = CommandLine.Get("-name");
             if (!string.IsNullOrWhiteSpace(cmdName)) Settings.PlayerName = cmdName;
 
             var forceDesktop = Settings.ForceDesktop || CommandLine.Has("-desktop") || Application.isBatchMode;
             var xr = false;
-            yield return XRBoot.TryStart(forceDesktop, ok => xr = ok);
+            if (pretend) { PretendHeadset.Create(); xr = true; }
+            else yield return XRBoot.TryStart(forceDesktop, ok => xr = ok);
             IsXR = xr;
             if (!IsXR) QualitySettings.vSyncCount = 1;
             if (IsXR) { Haptics = new Haptics(); StartCoroutine(StopHapticsAfterBoot()); }
@@ -122,7 +126,8 @@ namespace TFVR.Client
                     PlaceMenu();
                 }
             }
-            HandleCommandLine();
+            if (pretend) PretendHeadset.Begin();
+            else HandleCommandLine();
         }
 
         // ------------------------------------------------------------------ flow

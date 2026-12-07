@@ -55,6 +55,9 @@ namespace TFVR.Client
             if (critLight != null) Object.Destroy(critLight.gameObject);
         }
 
+        /// <summary>Looking through a rifle scope right now.</summary>
+        public bool Scoped => sniper != null && sniper.Scoped;
+
         private GameDefs Defs => session.Defs;
         public WeaponDef Current => WeaponIn(Slot);
         private WeaponDef WeaponIn(int slot) => Defs.Weapon(session.LoadoutWeapon(slot));

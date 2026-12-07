@@ -11,6 +11,8 @@ namespace TFVR.Client
     public sealed class AppSettings
     {
         private const string Key = "tfvr.settings.v1";
+        /// <summary>Automatic test runs: start from the defaults and never save, so the player's settings stay untouched.</summary>
+        public static bool Temporary;
 
         public string PlayerName = "";
         public string PlayerGuid = "";
@@ -54,7 +56,7 @@ namespace TFVR.Client
         public static AppSettings Load()
         {
             var s = new AppSettings();
-            var json = PlayerPrefs.GetString(Key, "");
+            var json = Temporary ? "" : PlayerPrefs.GetString(Key, "");
             if (!string.IsNullOrEmpty(json) && JsonValue.TryParse(json, out var j, out _))
             {
                 s.PlayerName = j["playerName"].AsString(s.PlayerName);
@@ -98,6 +100,7 @@ namespace TFVR.Client
 
         public void Save()
         {
+            if (Temporary) return;
             JsonValue List(List<string> l) { var a = JsonValue.NewArray(); foreach (var x in l) a.Add(JsonValue.From(x)); return a; }
             var binds = JsonValue.NewObject();
             foreach (var kv in Bindings) binds.Set(kv.Key, kv.Value);

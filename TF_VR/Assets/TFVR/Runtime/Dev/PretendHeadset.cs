@@ -1,0 +1,333 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using TFVR.Shared.Game;
+using TFVR.Shared.Net;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit.Inputs.Simulation;
+
+namespace TFVR.Client
+{
+    /// <summary>
+    /// Developer tool: plays the VR game without a headset, following a script, and saves pictures of what each eye
+    /// would see. That way VR-only features (touch menu, scope, hand reload, HUD) can be checked on any PC:
+    ///   TF_VR.exe -batchmode -fakevr script.txt -shots outFolder -logFile log.txt
+    /// The headset and controllers are simulated input devices, so the game's own input, hands and menus run exactly as
+    /// in VR. Results are logged as "PRETEND: ..." lines; the exit code is the number of failed "expect" lines.
+    /// Only active with -fakevr; such runs never read or save the player's settings.
+    /// Positions are metres from where you stand (x right, y up, z ahead); angles are yaw (right) and pitch (down).
+    /// Commands: see <see cref="Run"/>.
+    /// </summary>
+    [DefaultExecutionOrder(-200)]
+    public sealed class PretendHeadset : MonoBehaviour
+    {
+        public static bool Requested => CommandLine.Has("-fakevr");
+
+        private const float HalfEyeDistance = 0.032f;
+        private const float EyeFov = 96f;      // degrees, about what a Quest 3 eye sees
+        private const int PictureSize = 1100;  // px
+
+        private sealed class Hand
+        {
+            public XRSimulatedController Device;
+            public XRSimulatedControllerState State;
+            public Vector3 Pos;
+            public Quaternion Aim = Quaternion.identity; // where the hand points (the grip is tilted from this, see PlayerRig.FixAim)
+        }
+
+        private XRSimulatedHMD hmd;
+        private XRSimulatedHMDState hmdState;
+        private readonly Hand left = new Hand { Pos = new Vector3(-0.25f, 1.05f, 0.3f) }, right = new Hand { Pos = new Vector3(0.25f, 1.05f, 0.3f) };
+        private string outDir;
+        private int failures;
+        private static GameApp App => GameApp.I;
+
+        public static void Create()
+        {
+            var go = new GameObject("Pretend Headset");
+            DontDestroyOnLoad(go);
+            var p = go.AddComponent<PretendHeadset>();
+            p.hmd = InputSystem.AddDevice<XRSimulatedHMD>();
+            p.left.Device = InputSystem.AddDevice<XRSimulatedController>("Pretend Left");
+            InputSystem.SetDeviceUsage(p.left.Device, UnityEngine.InputSystem.CommonUsages.LeftHand);
+            p.right.Device = InputSystem.AddDevice<XRSimulatedController>("Pretend Right");
+            InputSystem.SetDeviceUsage(p.right.Device, UnityEngine.InputSystem.CommonUsages.RightHand);
+            p.SetHead(new Vector3(0, 1.65f, 0), Quaternion.identity);
+            p.Push();
+        }
+
+        private void SetHead(Vector3 pos, Quaternion rot)
+        {
+            hmdState.centerEyePosition = hmdState.devicePosition = pos;
+            hmdState.centerEyeRotation = hmdState.deviceRotation = rot;
+            hmdState.isTracked = true;
+            hmdState.trackingState = 3;
+        }
+
+        private void Push()
+        {
+            InputState.Change(hmd, hmdState);
+            foreach (var h in new[] { left, right })
+            {
+                h.State.devicePosition = h.Pos;
+                h.State.deviceRotation = h.Aim * Quaternion.Euler(35f, 0, 0);
+                h.State.isTracked = true;
+                h.State.trackingState = 3;
+                InputState.Change(h.Device, h.State);
+            }
+        }
+
+        private void Update() => Push();
+
+        /// <summary>Called by GameApp once the game is ready.</summary>
+        public static void Begin()
+        {
+            var p = FindAnyObjectByType<PretendHeadset>();
+            p.outDir = CommandLine.Get("-shots") ?? Application.persistentDataPath;
+            Directory.CreateDirectory(p.outDir);
+            p.StartCoroutine(p.Run(File.ReadAllLines(CommandLine.Get("-fakevr"))));
+        }
+
+        // ------------------------------------------------------------------ the script
+
+        private IEnumerator Run(string[] lines)
+        {
+            Say("started");
+            for (var n = 0; n < lines.Length; n++)
+            {
+                var line = lines[n].Trim();
+                if (line.Length == 0 || line[0] == '#') continue;
+                var a = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                var rest = line.Length > a[0].Length ? line.Substring(a[0].Length).Trim() : "";
+                IEnumerator step = null;
+                try { step = Step(a, rest); }
+                catch (Exception e) { Fail($"line {n + 1} \"{line}\": {e.GetType().Name} {e.Message}"); }
+                if (step != null) yield return step;
+                yield return null;
+            }
+            Say(failures == 0 ? "DONE, everything as expected" : $"DONE with {failures} failure(s)");
+            Application.Quit(failures);
+        }
+
+        private IEnumerator Step(string[] a, string rest)
+        {
+            float F(int i, float fallback = 0f) => i < a.Length ? float.Parse(a[i], CultureInfo.InvariantCulture) : fallback;
+            var s = App.Session;
+            switch (a[0].ToLowerInvariant())
+            {
+                // ---- time
+                case "wait": return Wait(F(1));
+                case "waitfor": return WaitFor(rest);
+                // ---- body: head x y z yaw pitch roll | left/right x y z yaw pitch roll | move left/right x y z seconds
+                case "head": SetHead(new Vector3(F(1), F(2, 1.65f), F(3)), Quaternion.Euler(F(5), F(4), F(6))); return null;
+                case "left": case "right": { var h = HandOf(a[0]); h.Pos = new Vector3(F(1), F(2), F(3)); h.Aim = Quaternion.Euler(F(5), F(4), F(6)); return null; }
+                case "move": return Glide(HandOf(a[1]), new Vector3(F(2), F(3), F(4)), F(5, 0.3f));
+                case "hold": case "release": Button(HandOf(a[1]), a[2], a[0] == "hold"); return null;
+                case "press": return Press(HandOf(a[1]), a[2]);
+                case "stick": HandOf(a[1]).State.primary2DAxis = new Vector2(F(2), F(3)); return null;
+                // ---- game: host map bots | team red/blue | class id weapon weapon ... | slot n | admin ... | page name
+                case "host": App.HostGame(new HostConfig { Name = "Pretend", Map = a[1], Bots = (int)F(2), MaxPlayers = 12, Port = 27993, LanOnly = true }); return null;
+                case "team": s.JoinTeam(a[1] == "red" ? Team.Red : Team.Blue); return null;
+                case "class": JoinClass(a); return null;
+                case "slot": return SwitchTo((int)F(1));
+                case "admin": s.SendAdmin(rest); return null;
+                case "page": App.OpenMenu(Page(a[1]), true); return null;
+                case "menu": if (a[1] == "open") App.OpenMenu(new PausePage(), true); else App.CloseMenus(); return null;
+                case "hp": App.Hud.SetHealth((int)F(1), (int)F(2), true); return null;
+                case "teleport": App.Rig.Teleport(new Vector3(F(1), F(2), F(3)), F(4)); return null;
+                // ---- pictures: shot name [fov] (middle of the head) | eyes name | world name x y z atx aty atz [fov]
+                case "shot": Picture(a[1], App.Rig.Head.position, App.Rig.Head.rotation, F(2, EyeFov), 0); return null;
+                case "eyes":
+                    for (var e = 0; e < 2; e++)
+                        Picture(a[1] + (e == 0 ? "_left" : "_right"), App.Rig.Head.position + App.Rig.Head.right * (e == 0 ? -HalfEyeDistance : HalfEyeDistance), App.Rig.Head.rotation, EyeFov, 2 + e);
+                    return null;
+                case "world":
+                {
+                    var from = new Vector3(F(2), F(3), F(4));
+                    Picture(a[1], from, Quaternion.LookRotation(new Vector3(F(5), F(6), F(7)) - from), F(8, 60f), 0);
+                    return null;
+                }
+                // ---- checks: expect page title | expect text ... | expect alive | expect clip n reserve | expect no text ...
+                case "expect": Expect(rest); return null;
+                case "print": Say(State()); return null;
+                default: Fail("unknown command " + a[0]); return null;
+            }
+        }
+
+        private Hand HandOf(string name) => name.ToLowerInvariant() == "left" ? left : right;
+
+        private static IEnumerator Wait(float seconds)
+        {
+            var end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end) yield return null;
+        }
+
+        private IEnumerator WaitFor(string what)
+        {
+            var end = Time.realtimeSinceStartup + 25f;
+            while (!True(what)) { if (Time.realtimeSinceStartup > end) { Fail("gave up waiting for " + what + "; " + State()); yield break; } yield return null; }
+        }
+
+        private static IEnumerator Glide(Hand h, Vector3 to, float seconds)
+        {
+            var from = h.Pos;
+            for (var t = 0f; t < seconds; t += Time.deltaTime) { h.Pos = Vector3.Lerp(from, to, t / seconds); yield return null; }
+            h.Pos = to;
+            yield return null;
+        }
+
+        private static void Button(Hand h, string name, bool down)
+        {
+            switch (name.ToLowerInvariant())
+            {
+                case "trigger": h.State.trigger = down ? 1f : 0f; h.State = h.State.WithButton(ControllerButton.TriggerButton, down); break;
+                case "grip": h.State.grip = down ? 1f : 0f; h.State = h.State.WithButton(ControllerButton.GripButton, down); break;
+                case "primary": h.State = h.State.WithButton(ControllerButton.PrimaryButton, down); break;
+                case "secondary": h.State = h.State.WithButton(ControllerButton.SecondaryButton, down); break;
+                case "menu": h.State = h.State.WithButton(ControllerButton.MenuButton, down); break;
+                case "stick": h.State = h.State.WithButton(ControllerButton.Primary2DAxisClick, down); break;
+                default: throw new ArgumentException("no button called " + name);
+            }
+        }
+
+        private static IEnumerator Press(Hand h, string name)
+        {
+            Button(h, name, true);
+            yield return Wait(0.12f);
+            Button(h, name, false);
+            yield return Wait(0.08f);
+        }
+
+        private static void JoinClass(string[] a)
+        {
+            var defs = App.Session.Defs;
+            var index = defs.Classes.FindIndex(c => c.Id == a[1]);
+            if (index < 0) throw new ArgumentException("no class " + a[1]);
+            for (var slot = 0; slot < 3; slot++) App.Settings.SetLoadoutPick(a[1], slot, "");
+            foreach (var id in a.Skip(2))
+            {
+                var w = defs.Weapon(defs.WeaponIndexOf(id)) ?? throw new ArgumentException("no weapon " + id);
+                App.Settings.SetLoadoutPick(a[1], w.Slot, id);
+            }
+            App.Session.JoinClass(index);
+        }
+
+        private IEnumerator SwitchTo(int slot)
+        {
+            var weaponHand = App.Rig.LeftHanded ? left : right;
+            for (var i = 0; i < 4 && App.Session?.Weapons != null && App.Session.Weapons.Slot != slot; i++) yield return Press(weaponHand, "secondary");
+            if (App.Session?.Weapons?.Slot != slot) Fail($"couldn't switch to slot {slot}");
+        }
+
+        private static MenuPage Page(string name)
+        {
+            switch (name.ToLowerInvariant())
+            {
+                case "main": return new MainMenuPage();
+                case "settings": return new SettingsPage();
+                case "create": return new CreateServerPage();
+                case "direct": return new DirectConnectPage();
+                case "class": return new ClassSelectPage();
+                case "pause": return new PausePage();
+                case "admin": return new AdminPage();
+                default: throw new ArgumentException("no page " + name);
+            }
+        }
+
+        // ------------------------------------------------------------------ checks
+
+        private void Expect(string what)
+        {
+            if (True(what)) Say("ok: " + what);
+            else Fail("expected " + what + "; " + State());
+        }
+
+        private static bool True(string what)
+        {
+            var a = what.Split(new[] { ' ' }, 2);
+            var arg = a.Length > 1 ? a[1] : "";
+            var s = App.Session;
+            switch (a[0])
+            {
+                case "page": return App.Menu.Visible && App.Menu.Current != null && App.Menu.Current.Title.IndexOf(arg, StringComparison.OrdinalIgnoreCase) >= 0;
+                case "text": return Texts().Any(t => t.IndexOf(arg, StringComparison.OrdinalIgnoreCase) >= 0);
+                case "no": return !True(arg);
+                case "ingame": return App.InGame;
+                case "alive": return s != null && s.Alive && s.Local.Alive && s.Weapons?.Current != null;
+                case "menu": return App.Menu.Visible;
+                case "clip": { var n = arg.Split(' '); return s != null && s.Local.Clip[s.Weapons.Slot] == int.Parse(n[0]) && (n.Length < 2 || s.Local.Reserve[s.Weapons.Slot] == int.Parse(n[1])); }
+                case "scoped": return s?.Weapons != null && s.Weapons.Scoped;
+                case "weapon": return s?.Weapons?.Current != null && s.Weapons.Current.Id == arg;
+                default: throw new ArgumentException("can't check \"" + what + "\"");
+            }
+        }
+
+        private static IEnumerable<string> Texts() =>
+            FindObjectsByType<Text>().Where(t => t.isActiveAndEnabled && t.canvas != null && t.canvas.enabled && t.text.Length > 0).Select(t => t.text);
+
+        private static string State()
+        {
+            var s = App.Session;
+            var page = App.Menu.Visible ? "page " + App.Menu.Current?.Title : "no menu";
+            if (s == null || !App.InGame) return page;
+            var w = s.Weapons;
+            return $"{page}, {(s.Alive ? "alive" : "dead")} on {s.MapName} at {App.Rig.FeetPosition}, health {s.Local.Health}/{s.Local.MaxHealth}" +
+                   (w?.Current == null ? "" : $", {w.Current.Id} {s.Local.Clip[w.Slot]}/{s.Local.Reserve[w.Slot]}{(w.Scoped ? " scoped" : "")}");
+        }
+
+        private static void Say(string text) => Debug.Log("PRETEND: " + text);
+
+        private void Fail(string text)
+        {
+            failures++;
+            Debug.LogError("PRETEND: FAIL " + text);
+        }
+
+        // ------------------------------------------------------------------ pictures
+
+        /// <param name="hudEye">0 = every HUD element, 2 = only what the left eye gets, 3 = the right eye (see HudEye.shader).</param>
+        private void Picture(string name, Vector3 pos, Quaternion rot, float fov, int hudEye)
+        {
+            Canvas.ForceUpdateCanvases();
+            // Cameras that draw into a texture (the rifle scope) first: without a window nothing else draws them.
+            foreach (var c in FindObjectsByType<Camera>()) if (c.isActiveAndEnabled && c.targetTexture != null) c.Render();
+
+            var rt = new RenderTexture(PictureSize, PictureSize, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            var go = new GameObject("Picture Camera");
+            go.transform.SetPositionAndRotation(pos, rot);
+            var cam = go.AddComponent<Camera>();
+            cam.CopyFrom(App.Rig.Camera);
+            cam.transform.SetPositionAndRotation(pos, rot);
+            cam.stereoTargetEye = StereoTargetEyeMask.None;
+            cam.fieldOfView = fov;
+            cam.aspect = 1f;
+            cam.targetTexture = rt;
+            cam.enabled = false;
+            cam.GetUniversalAdditionalCameraData().renderPostProcessing = false;
+            var stereo = Shader.GetGlobalFloat("_TFVR_HudStereo");
+            Shader.SetGlobalFloat("_TFVR_HudStereo", hudEye);
+            cam.Render();
+            Shader.SetGlobalFloat("_TFVR_HudStereo", stereo);
+
+            var before = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            RenderTexture.active = before;
+            File.WriteAllBytes(Path.Combine(outDir, name + ".png"), tex.EncodeToPNG());
+            Destroy(tex);
+            cam.targetTexture = null;
+            Destroy(go);
+            rt.Release();
+            Destroy(rt);
+            Say("picture " + name);
+        }
+    }
+}
