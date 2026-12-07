@@ -43,7 +43,9 @@ namespace TFVR.Client
 
             /// <summary>Style kills with a scoped rifle (owner 2026-12-05: sniping should be crazy fun), in priority
             /// order: the first that applies is the big title, the rest go on the line under it with the distance.
-            /// Voice: Callouts/&lt;voice&gt;.wav next to the game, if present (none are bundled yet).</summary>
+            /// Voice: the first of them that has a clip. The WARLORD pack has no line for most of these, so the closest
+            /// ones stand in: no_scope says "Eradication", quickscope "Killshot", midair "Tango Down", long_shot
+            /// "Precision Kill". Collateral has none.</summary>
             public static readonly (string Tag, Color Color, string Voice)[] Styles =
             {
                 ("COLLATERAL", new Color(1f, 0.3f, 0.85f), "collateral"),   // one bullet, two or more kills
@@ -149,12 +151,14 @@ namespace TFVR.Client
         /// title over the victim and a double pulse.</summary>
         private void FireStyle(List<int> tags, Vector3 victimPos)
         {
-            var (tag, color, voice) = Tuning.Styles[tags[0]];
+            var (tag, color, _) = Tuning.Styles[tags[0]];
             var title = tag + "!";
             var rainbow = tags.Count >= Tuning.RainbowStyles;
             app.Sounds.Play2D("killding", 0.7f);
-            app.Sounds.Play2D("style", Tuning.StyleVolume);
-            if (app.Sounds.Has("voice_" + voice)) { pendingVoice = "voice_" + voice; voiceAt = Time.time + Tuning.VoiceDelay; }
+            string voice = null;
+            foreach (var i in tags) if (app.Sounds.Has("voice_" + Tuning.Styles[i].Voice)) { voice = "voice_" + Tuning.Styles[i].Voice; break; }
+            app.Sounds.Play2D("style", voice != null ? Tuning.VolumeUnderVoice : Tuning.StyleVolume);
+            if (voice != null) { pendingVoice = voice; voiceAt = Time.time + Tuning.VoiceDelay; }
             app.Hud.Callout(title, StyleLine(tags, 1), color, 1 + tags.Count, rainbow, Tuning.StyleSeconds);
             app.Hud.Flash(color, Tuning.FlashSeconds * 0.8f);
             app.Fx.CalloutText(victimPos, title, color);
