@@ -619,8 +619,7 @@ namespace TFVR.Client
             // Special line above the ammo: barrier shield energy, kritz charge, or "crits active" on a kritzed patient.
             var hasShield = Alive && Weapons?.ShieldWeapon != null;
             var kritz = Alive ? Weapons?.KritzWeapon : null;
-            App.Hud.SetShield(hasShield, Local.ShieldFraction, Local.ShieldUp, Local.ShieldBroken, Local.ShieldResist,
-                Weapons?.Current != null && Weapons.Current.ShieldOnFire ? "trigger" : "Special");
+            App.Hud.SetShield(hasShield, Local.ShieldFraction, Local.ShieldUp, Local.ShieldBroken, Local.ShieldResist);
             if (!hasShield) App.Hud.SetKritz(Alive && (kritz != null || Local.CritBoosted), kritz != null, Local.KritzCharge, Local.CritBoosted);
             if (Alive && Local.CritBoosted && !wasCritBoosted) App.Sounds.Play2D("kritz", 0.8f);
             wasCritBoosted = Alive && Local.CritBoosted;

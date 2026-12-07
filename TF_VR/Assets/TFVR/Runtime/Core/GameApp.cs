@@ -102,7 +102,7 @@ namespace TFVR.Client
             Rig = PlayerRig.Create(IsXR, Settings, Mats.Unlit(new Color(1f, 0.85f, 0.5f, 0.9f)), Mats.Lit(new Color(0.85f, 0.8f, 0.72f), 0.3f));
             UIFactory.EnsureEventSystem();
             Menu = MenuScreen.Create(Rig.Camera, IsXR, Mats);
-            Hud = Hud.Create(Rig, Settings.HelmetHud);
+            Hud = Hud.Create(Rig, Settings);
             MenuWorld = MenuWorld.Create(Mats);
             GraphicsQuality.Apply(Settings.GraphicsQuality);
             if (IsXR)

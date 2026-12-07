@@ -237,6 +237,7 @@ namespace TFVR.Client
                 case "class": return new ClassSelectPage();
                 case "pause": return new PausePage();
                 case "admin": return new AdminPage();
+                case "hud": return new HudPage();
                 default: throw new ArgumentException("no page " + name);
             }
         }

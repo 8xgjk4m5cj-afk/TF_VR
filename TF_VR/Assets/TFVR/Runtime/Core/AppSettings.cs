@@ -26,6 +26,7 @@ namespace TFVR.Client
         public bool ManualReload = true;      // VR: reload by taking ammo from the hip pouch and loading the gun
         public int GraphicsQuality = 1;       // 0 low, 1 balanced, 2 high (see GraphicsQuality.cs)
         public bool HelmetHud = true;         // in-game HUD look: helmet display (true) or the classic panels (false)
+        public HudLayout HudLayout = new HudLayout(); // VR: where each HUD part sits (Settings > HUD layout)
         /// <summary>Loadout picks: class id -> weapon ids for slots 0,1,2 ("" = stock).</summary>
         public Dictionary<string, string[]> Loadouts = new Dictionary<string, string[]>();
 
@@ -73,6 +74,7 @@ namespace TFVR.Client
                 s.Volume = j["volume"].AsFloat(s.Volume);
                 s.GraphicsQuality = Mathf.Clamp(j["graphicsQuality"].AsInt(s.GraphicsQuality), 0, 2);
                 s.HelmetHud = j["helmetHud"].AsBool(s.HelmetHud);
+                s.HudLayout = HudLayout.FromJson(j["hudLayout"]);
                 foreach (var kv in j["loadouts"].Members)
                 {
                     var ids = kv.Value.AsStringList();
@@ -110,7 +112,7 @@ namespace TFVR.Client
                 .Set("mirrorControls", MirrorControls).Set("manualReload", ManualReload).Set("bindings", binds)
                 .Set("playerName", PlayerName).Set("playerGuid", PlayerGuid).Set("leftHanded", LeftHanded).Set("snapTurn", SnapTurn)
                 .Set("snapAngle", SnapAngle).Set("smoothTurnSpeed", SmoothTurnSpeed).Set("heightOffset", HeightOffset)
-                .Set("headRelativeMovement", HeadRelativeMovement).Set("volume", Volume).Set("graphicsQuality", GraphicsQuality).Set("helmetHud", HelmetHud).Set("loadouts", loadouts).Set("mouseSensitivity", MouseSensitivity)
+                .Set("headRelativeMovement", HeadRelativeMovement).Set("volume", Volume).Set("graphicsQuality", GraphicsQuality).Set("helmetHud", HelmetHud).Set("hudLayout", HudLayout.ToJson()).Set("loadouts", loadouts).Set("mouseSensitivity", MouseSensitivity)
                 .Set("forceDesktop", ForceDesktop).Set("masterServers", MasterServers)
                 .Set("favorites", List(Favorites)).Set("history", List(History))
                 .Set("hostName", HostName).Set("hostMap", HostMap).Set("hostMaxPlayers", HostMaxPlayers).Set("hostBots", HostBots)
