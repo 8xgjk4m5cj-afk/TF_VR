@@ -42,6 +42,7 @@ namespace TFVR.Client
             clips["explosion"] = Noise(1.1f, 4f, 1f, 0.95f, 55f);
             clips["swing"] = Sweep(0.18f, 500f, 1400f, 0.3f, true);
             clips["thud"] = Noise(0.16f, 25f, 0.9f, 0.85f, 70f);
+            clips["clank"] = Bell(new[] { 311f }, 0.35f, 0.9f); // something stopped by a hand-held shield
             clips["hit"] = Tone(new[] { 1760f }, 0.07f, 0.45f);
             clips["hurt"] = Noise(0.2f, 18f, 0.7f, 0.9f, 60f);
             clips["pickup"] = Tone(new[] { 880f, 1320f }, 0.09f, 0.4f);

@@ -265,12 +265,16 @@ namespace TFVR.Client
             }
         }
 
+        /// <summary>Something in the weapon hand so heavy that it trails the controller (<see cref="HeldShield"/>). The server
+        /// and other players then get its place for that hand. Null = the hand is where the controller is.</summary>
+        public Transform HeavyHold;
+
         /// <summary>Snapshot of head/hands/aim for the network (positions relative to the feet).</summary>
         public PlayerPose CapturePose()
         {
             var feet = FeetPosition;
             var aim = IsXR ? WeaponAim : Head;
-            return new PlayerPose
+            var pose = new PlayerPose
             {
                 Position = feet.ToVec3(),
                 Velocity = Motor.Velocity.ToVec3(),
@@ -281,6 +285,12 @@ namespace TFVR.Client
                 RightPos = (RightHand.position - feet).ToVec3(), RightRot = (IsXR ? RightAim : RightHand).rotation.ToQuat(),
                 AimPos = (aim.position - feet).ToVec3(), AimRot = aim.rotation.ToQuat(),
             };
+            if (HeavyHold == null) return pose;
+            pose.AimPos = (HeavyHold.position - feet).ToVec3();
+            pose.AimRot = HeavyHold.rotation.ToQuat();
+            if (LeftHanded) { pose.LeftPos = pose.AimPos; pose.LeftRot = pose.AimRot; }
+            else { pose.RightPos = pose.AimPos; pose.RightRot = pose.AimRot; }
+            return pose;
         }
 
         /// <summary>Moves the rig so the player's feet are at <paramref name="feet"/> facing <paramref name="yaw"/>.</summary>

@@ -37,7 +37,9 @@ namespace TFVR.Client
         private TextMesh nameTag;
         private Transform healthBar, healthFill;
         private WeaponModels.Built weapon;
+        private Team weaponTeam;            // the colour it was built in
         private bool weaponKeepsGripHold;
+        private float weaponHandScale = 1f; // a hand-held shield grows with the body, like the server's hit test
         private MaterialLibrary mats;
         private GameDefs defs;
         private LineRenderer beam;
@@ -151,9 +153,9 @@ namespace TFVR.Client
             buffer.Add(new Sample { Time = serverTime, P = p });
             if (buffer.Count > 40) buffer.RemoveAt(0);
             var weaponIndex = p.WeaponIndex == Protocol.StockWeapon ? -1 : p.WeaponIndex;
-            if (p.ClassId != ClassIndex || p.ActiveSlot != Slot || weaponIndex != WeaponIndex)
-                SetLoadout(p.ClassId == Protocol.NoClass ? -1 : p.ClassId, p.ActiveSlot, weaponIndex);
             if (p.Team != Team) { Team = p.Team; ApplyColors(); }
+            if (p.ClassId != ClassIndex || p.ActiveSlot != Slot || weaponIndex != WeaponIndex || weaponTeam != Team)
+                SetLoadout(p.ClassId == Protocol.NoClass ? -1 : p.ClassId, p.ActiveSlot, weaponIndex);
         }
 
         public void ResetBuffer() => buffer.Clear();
@@ -165,14 +167,17 @@ namespace TFVR.Client
             Slot = slot;
             if (weaponIndex < 0) weaponIndex = defs.SlotWeaponIndex(cls, slot);
             WeaponIndex = weaponIndex;
+            weaponTeam = Team;
             if (classChanged) UpdateClassLook();
             if (weapon != null) Destroy(weapon.Root);
             weapon = null;
             if (loop != null) { Destroy(loop.gameObject); loop = null; }
             var def = defs.Weapon(weaponIndex);
+            weaponHandScale = def?.HandShield != null ? bodyScale : 1f;
             if (def != null)
             {
-                weapon = WeaponModels.Build(def.Model, MaterialLibrary.TeamColor(Team), mats, RightHandT);
+                weapon = WeaponModels.Build(def.Model, MaterialLibrary.TeamColor(Team), mats, RightHandT, def.HandShield);
+                weapon.Root.transform.localScale = Vector3.one * weaponHandScale;
                 weaponKeepsGripHold = false; // every weapon (minigun included) points along the aim ray
                 weapon.Root.transform.localRotation = Quaternion.Euler(gripPitch, 0, 0);
                 if (def.Model == "minigun" || def.Kind == WeaponKind.Beam) loop = GameApp.I.Sounds.Loop(def.Kind == WeaponKind.Beam ? "beam" : "spin", transform, 0.5f);
@@ -278,7 +283,7 @@ namespace TFVR.Client
             body.localScale = new Vector3(0.5f, headY * 0.33f, 0.36f);
             leftHand.position = feet + p.LeftPos.ToUnity();
             leftHand.rotation = p.LeftRot.ToUnity();
-            RightHandT.position = feet + p.RightPos.ToUnity();
+            RightHandT.position = feet + p.RightPos.ToUnity() * weaponHandScale;
             RightHandT.rotation = p.RightRot.ToUnity();
             // Held weapons point along the player's real aim ray (the minigun keeps its grip-tilted hold).
             if (weapon != null && !weaponKeepsGripHold) weapon.Root.transform.rotation = p.AimRot.ToUnity();

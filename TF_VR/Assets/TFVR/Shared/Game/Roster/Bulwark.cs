@@ -56,10 +56,14 @@ namespace TFVR.Shared.Game
             },
             new WeaponDef
             {
-                Id = "iron_mitts", Name = "Iron Mitts", Slot = 2, Kind = WeaponKind.Melee, Model = "melee",
-                Description = "Weaker punches, but you take 30% less damage while they're up. Push through.",
-                Damage = 45, FireInterval = 0.8f, Range = 1.5f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, ActiveMoveScale = 1.25f,
-                ActiveDamageTaken = 0.7f,
+                Id = "blast_door", Name = "Blast Door", Slot = 2, Kind = WeaponKind.Melee, Model = "hand_shield",
+                Description = "A door you carry. It stops everything that hits its front, but your head sticks out and it is heavy to move.",
+                Damage = 45, FireInterval = 0.8f, Range = 1.5f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0, // no speed bonus
+                HandShield = new HandShieldSpec
+                {
+                    Width = 0.8f, Above = 0.3f, Below = 0.95f, Forward = 0.1f, BlastResist = 1f,
+                    Strength = 14f, TurnStrength = 900f, BashSpeed = 1.3f,
+                },
             },
         };
     }

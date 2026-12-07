@@ -378,7 +378,7 @@ namespace TFVR.Server
                 var hand = p.Pose.Position + p.Pose.RightPos;
                 var s = t.SampleAt(Now);
                 ServerPlayer.Capsule(s, out var a, out var c);
-                if (Vec3.Distance(MathUtil.ClosestOnSegment(a, c, hand), hand) - s.Radius <= def.Range * 0.5f + 0.35f)
+                if (Vec3.Distance(MathUtil.ClosestOnSegment(a, c, hand), hand) - s.Radius <= def.Range * 0.5f + 0.35f && !MeleeBlocked(p, t, s, ws, hand))
                     Damage(t, p, def.Damage, ws.WeaponIndex, DamageFlags.Melee, hand);
                 return;
             }

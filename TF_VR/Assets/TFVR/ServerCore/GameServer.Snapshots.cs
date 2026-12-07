@@ -42,7 +42,8 @@ namespace TFVR.Server
                     Grounded = (p.Buttons & StateButtons.Grounded) != 0, ClassId = p.ClassIndex < 0 ? Protocol.NoClass : (byte)p.ClassIndex,
                     ActiveSlot = p.ActiveSlot, WeaponIndex = active != null && active.WeaponIndex >= 0 ? (byte)active.WeaponIndex : Protocol.StockWeapon,
                     ShieldUp = p.ShieldUp && p.Alive, ShieldWeapon = p.ShieldWeapon >= 0 ? (byte)p.ShieldWeapon : Protocol.StockWeapon,
-                    CritBoosted = IsCritBoosted(p), Protected = p.Protected(Now), Health = (short)Math.Ceiling(Math.Max(0, p.Health)), BeamTargetId = p.HealTarget?.Id ?? 0, Pose = p.Pose,
+                    CritBoosted = IsCritBoosted(p), Protected = p.Protected(Now), Health = (short)Math.Ceiling(Math.Max(0, p.Health)), BeamTargetId = p.HealTarget?.Id ?? 0,
+                    Pose = p.Pose.SeenByOthers((p.Buttons & StateButtons.LeftHanded) != 0),
                 });
             }
             snapProjectiles.Clear();

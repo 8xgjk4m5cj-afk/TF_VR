@@ -137,7 +137,12 @@ namespace TFVR.Shared.Net
     public enum MessageKind : byte { Console = 0, Center = 1, Hint = 2 }
 
     [Flags]
-    public enum DamageFlags : byte { None = 0, Headshot = 1, Self = 2, Splash = 4, Melee = 8, Environment = 16, Heal = 32, Crit = 64 }
+    public enum DamageFlags : byte
+    {
+        None = 0, Headshot = 1, Self = 2, Splash = 4, Melee = 8, Environment = 16, Heal = 32, Crit = 64,
+        /// <summary>Nobody was hurt: the "victim" stopped it with a hand-held shield.</summary>
+        Blocked = 128,
+    }
 
     [Flags]
     public enum StateButtons : byte { None = 0, Fire = 1, AltFire = 2, Grounded = 4, Crouch = 8, LeftHanded = 16, ManualReload = 32, Special = 64 }
@@ -208,6 +213,17 @@ namespace TFVR.Shared.Net
             RightPos = r.ReadVec3Mm(), RightRot = r.ReadQuat(),
             AimPos = r.ReadVec3Mm(), AimRot = r.ReadQuat(),
         };
+
+        /// <summary>The pose as sent to other players: they draw the weapon in the right hand, so a left-handed player's
+        /// hands change places. That puts the weapon where that player really holds it.</summary>
+        public PlayerPose SeenByOthers(bool leftHanded)
+        {
+            if (!leftHanded) return this;
+            var p = this;
+            p.LeftPos = RightPos; p.LeftRot = RightRot;
+            p.RightPos = LeftPos; p.RightRot = LeftRot;
+            return p;
+        }
 
         /// <summary>Compact form for snapshots of other players (no aim ray).</summary>
         public void WriteRemote(NetWriter w)

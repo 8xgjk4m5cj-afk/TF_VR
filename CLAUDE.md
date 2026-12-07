@@ -56,7 +56,13 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
 ## Class roles (the owner's vision, 2026-12-05)
 Internal names: Runner = scout, Rocketeer = soldier, Bulwark = heavy, Mender = medic, Bomber = demo,
 Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to design his buildings.
-- Heavy: meat shield (1.5x body) that forces enemies out of his path. No shield any more (it moved to the Mender).
+- Heavy: meat shield (1.5x body) that forces enemies out of his path. The barrier shield moved to the Mender. His second
+  melee is the **Blast Door** (owner 2026-12-06, replaces Iron Mitts, playtest pending): a solid hand-held shield that covers
+  the body up to the chin, no speed bonus, and the controller has **heavy inertia** (`HeldShield`: limited arm strength, so it
+  trails the hand; walking and stick turning carry it along). It stops bullets, projectiles, blasts and melee from the front,
+  never breaks, and still hits (45). Our choices, the owner only set size, speed and inertia: never breaks, blocks blasts fully.
+  Size and weight: the `HandShield` block in `Roster/Bulwark.cs`; shape: `Shared/Game/HandShield.cs`. The client sends the
+  place of the shield, not of the controller, and for others and the server it is 1.5x like his body.
 - Mender. The **Special** button (default: off-hand / left trigger) does the medi gun's special (2026-12-06, playtest
   pending):
   - **Guardian Beam** (stock) and **Fury Beam** are replicas of TF2's stock medi gun and Kritzkrieg, built from scratch at

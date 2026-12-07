@@ -32,6 +32,7 @@ namespace TFVR.Client
         private float bodyScale = 1f;
         private Light critLight;    // crit boosted (a charged Fury Beam on us): the gun glows
         private readonly ProtectGlow protectGlow; // protected (a charged Guardian Beam): gun and gloves glow all over
+        private HeldShield held;    // a shield in the weapon hand (WeaponDef.HandShield), heavy to move
         private SniperRifle sniper; // scoped rifles (WeaponDef.ScopeZoom): scope, recoil, bolt, style tracking
 
         /// <summary>The local player's last scoped-rifle shot, for style kill callouts (see MultiKill).</summary>
@@ -109,6 +110,8 @@ namespace TFVR.Client
         {
             sniper?.Dispose();
             sniper = null;
+            held?.Dispose();
+            held = null;
             if (model != null) Object.Destroy(model.Root);
             model = null;
             if (loop != null) Object.Destroy(loop.gameObject);
@@ -128,8 +131,9 @@ namespace TFVR.Client
             Clear();
             var def = Current;
             if (def == null) return;
-            model = WeaponModels.Build(def.Model, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, app.Rig.WeaponMount);
+            model = WeaponModels.Build(def.Model, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, app.Rig.WeaponMount, def.HandShield);
             if (!app.Rig.IsXR) model.Root.transform.localScale = Vector3.one * 0.9f;
+            if (def.HandShield != null) held = new HeldShield(app.Rig, def.HandShield, model);
             if (def.Model == "minigun" || def.Kind == WeaponKind.Beam) loop = app.Sounds.Loop(def.Kind == WeaponKind.Beam ? "beam" : "spin", model.Root.transform, 0.45f);
             nextFire = Mathf.Max(nextFire, Time.time + 0.25f);
             lastTip = model.Muzzle.position;
@@ -166,6 +170,7 @@ namespace TFVR.Client
             def = Current;
             if (input.Reload.WasPressedThisFrame()) session.SendReload(Slot);
 
+            held?.Update(dt);
             var muzzle = model.Muzzle;
             tipVelocity = Vector3.Lerp(tipVelocity, (muzzle.position - lastTip) / Mathf.Max(dt, 1e-4f), 0.5f);
             lastTip = muzzle.position;
@@ -352,8 +357,8 @@ namespace TFVR.Client
             {
                 // A real swing: the weapon tip must be moving fast. Hit whatever enemy it passes through.
                 var speed = tipVelocity.magnitude;
-                if (speed < 2.2f) return;
-                var hits = Physics.OverlapSphere(model.Muzzle.position, 0.28f, 1 << 2, QueryTriggerInteraction.Collide);
+                if (speed < (held != null ? held.Spec.BashSpeed : 2.2f)) return;
+                var hits = held != null ? held.Touching() : Physics.OverlapSphere(model.Muzzle.position, 0.28f, 1 << 2, QueryTriggerInteraction.Collide);
                 foreach (var h in hits)
                 {
                     var av = h.GetComponentInParent<RemotePlayerView>();

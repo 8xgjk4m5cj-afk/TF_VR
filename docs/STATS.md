@@ -56,7 +56,7 @@ Damage is per bullet/pellet/projectile at close range. DPS = damage x pellets / 
 | Secondary (stock) | Shotgun | hitscan | 6 | 10 | 0.15 | 400 | 6 / 32 | 2 s, one at a time | unlimited | 10-40, x0.4 | *Reliable close-range backup.* |
 | Secondary | Riot Scatter | hitscan | 5 | 14 | 0.2 | 350 | 8 / 32 | 2.4 s, one at a time | unlimited | 6-25, x0.3 | *Wide, dense spray with a bigger tube. Clears doorways.* |
 | Melee (stock) | Fists | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.5 m | - | *Heavy punches.*; move x1.5 while held |
-| Melee | Iron Mitts | melee | 45 | 1 | 0.8 | 56.25 | - | - | 1.5 m | - | *Weaker punches, but you take 30% less damage while they're up. Push through.*; move x1.25 while held; -30% damage taken while held |
+| Melee | Blast Door | melee | 45 | 1 | 0.8 | 56.25 | - | - | 1.5 m | - | *A door you carry. It stops everything that hits its front, but your head sticks out and it is heavy to move.*; hand-held shield: 0.8 x 1.25 m, stops bullets, projectiles and melee from the front and 100% of blasts, never breaks, your head stays open, heavy to move |
 
 ### Mender
 

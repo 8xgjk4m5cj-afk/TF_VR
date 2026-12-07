@@ -31,7 +31,8 @@ namespace TFVR.Client
             public Transform LoadPort => LoadPorts.Count > 0 ? LoadPorts[0] : Muzzle;
         }
 
-        public static Built Build(string model, Color teamColor, MaterialLibrary mats, Transform parent)
+        /// <param name="shield">The size of a "hand_shield" (the server blocks with exactly this shape).</param>
+        public static Built Build(string model, Color teamColor, MaterialLibrary mats, Transform parent, HandShieldSpec shield = null)
         {
             var root = new GameObject("Weapon " + model);
             root.transform.SetParent(parent, false);
@@ -180,6 +181,30 @@ namespace TFVR.Client
                     b.Muzzle = muzzle(len + 0.02f, 0.02f);
                     port(0f, -0.1f, 0f); // magazine well under the grip
                     break;
+                case "hand_shield":
+                {
+                    // A blast door cut off its hinges: a steel plate with a thick rim and a team stripe; behind it two
+                    // braces and the bar you carry it by. The grip is at the origin, the plate in front of it.
+                    var s = shield ?? new HandShieldSpec();
+                    float w = s.Width, h = s.Above + s.Below, y = (s.Above - s.Below) * 0.5f, z = s.Forward;
+                    const float rim = 0.05f;
+                    Part(root, PrimitiveType.Cube, new Vector3(0, y, z), new Vector3(w - rim, h - rim, 0.02f), metal);
+                    foreach (var side in new[] { -1f, 1f })
+                    {
+                        Part(root, PrimitiveType.Cube, new Vector3(side * (w - rim) * 0.5f, y, z), new Vector3(rim, h, 0.045f), dark);
+                        Part(root, PrimitiveType.Cube, new Vector3(0, y + side * (h - rim) * 0.5f, z), new Vector3(w - rim * 2f, rim, 0.045f), dark);
+                        Part(root, PrimitiveType.Cube, new Vector3(side * w * 0.22f, y, z - 0.02f), new Vector3(0.05f, h - rim * 2f, 0.025f), dark); // braces
+                        Part(root, PrimitiveType.Cube, new Vector3(side * 0.09f, 0, z * 0.5f - 0.005f), new Vector3(0.025f, 0.035f, z), dark);       // bar ends
+                        for (var i = -1; i <= 1; i++)
+                            Part(root, PrimitiveType.Cylinder, new Vector3(side * (w * 0.5f - 0.09f), y + i * (h * 0.5f - 0.1f), z + 0.012f), new Vector3(0.035f, 0.008f, 0.035f), dark, 90); // bolts
+                    }
+                    Part(root, PrimitiveType.Cube, new Vector3(0, y + h * 0.2f, z + 0.009f), new Vector3(w - rim * 2f, 0.16f, 0.008f), team);
+                    Part(root, PrimitiveType.Cube, new Vector3(0, y - h * 0.28f, z + 0.009f), new Vector3(w - rim * 2f, 0.05f, 0.008f), team);
+                    Part(root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.2f, 0.03f, 0.03f), metal);            // the bar
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0, -0.005f), new Vector3(0.085f, 0.06f, 0.06f), team); // your hand on it
+                    b.Muzzle = muzzle(z + 0.02f, y);
+                    break;
+                }
                 default: // melee
                     Part(root, PrimitiveType.Cylinder, new Vector3(0, 0, 0.18f), new Vector3(0.035f, 0.2f, 0.035f), wood, 90);
                     Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.42f), new Vector3(0.06f, 0.06f, 0.12f), metal);

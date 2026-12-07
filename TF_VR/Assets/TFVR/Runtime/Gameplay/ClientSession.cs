@@ -301,6 +301,7 @@ namespace TFVR.Client
         private void OnDamage(DamageMsg d)
         {
             var pos = d.Position.ToUnity();
+            if ((d.Flags & DamageFlags.Blocked) != 0) { OnBlocked(d, pos); return; }
             var critHit = (d.Flags & DamageFlags.Crit) != 0;
             if (d.VictimId == LocalId && d.AttackerId != LocalId || d.VictimId == LocalId && (d.Flags & DamageFlags.Self) != 0)
             {
@@ -325,6 +326,20 @@ namespace TFVR.Client
                     App.Haptic(1f, 0.15f);
                 }
             }
+        }
+
+        /// <summary>A hand-held shield stopped something: ours, or someone stopped our shot with theirs.</summary>
+        private void OnBlocked(DamageMsg d, Vector3 at)
+        {
+            if (d.VictimId == LocalId)
+            {
+                // Others see a big class bigger than it feels from the inside; put it where our own shield is.
+                var feet = App.Rig.FeetPosition;
+                at = feet + (at - feet) / Mathf.Max(0.1f, Defs.Class(LocalClass)?.Scale ?? 1f);
+                App.Haptic(Mathf.Clamp(d.Amount / 80f, 0.25f, 1f), 0.06f);
+            }
+            App.Sounds.Play("clank", at, 0.8f);
+            App.Fx.Impact(at, Vector3.zero);
         }
 
         private void OnDeath(DeathMsg d)

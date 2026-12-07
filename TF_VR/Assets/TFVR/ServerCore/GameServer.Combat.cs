@@ -234,19 +234,37 @@ namespace TFVR.Server
             var chance = def.RandomCritChance;
             return chance > 0 && rng.NextFloat() < chance;
         }
-        /// <summary>The nearest raised enemy wall (an enemy of <paramref name="shooter"/>) a ray hits before
-        /// <paramref name="maxDist"/>.</summary>
-        private ServerPlayer NearestEnemyWall(ServerPlayer shooter, Vec3 origin, Vec3 dir, float maxDist, float pad, out float t)
+
+        /// <summary>The nearest enemy shield (an enemy of <paramref name="shooter"/>) a ray hits before
+        /// <paramref name="maxDist"/>: an open barrier, or one held in the hand (<paramref name="handHeld"/>), which is
+        /// tested where the shooter saw it, like the body behind it.</summary>
+        private ServerPlayer NearestEnemyWall(ServerPlayer shooter, Vec3 origin, Vec3 dir, float maxDist, float pad, float renderTime, out float t, out bool handHeld)
         {
             ServerPlayer best = null;
             t = maxDist;
+            handHeld = false;
             foreach (var o in Players)
             {
-                if (!o.Alive || !o.InGame || !o.ShieldUp || o == shooter) continue;
+                if (!o.Alive || !o.InGame || o == shooter) continue;
                 if (shooter != null && o.Team == shooter.Team) continue;
-                if (o.Shield(out var wall) && wall.Ray(origin, dir, pad, out var tw) && tw < t) { best = o; t = tw; }
+                if (o.Shield(out var wall) && wall.Ray(origin, dir, pad, out var tw) && tw < t) { best = o; t = tw; handHeld = false; }
+                if (o.SampleAt(renderTime).ShieldRay(origin, dir, pad, out var th) && th < t) { best = o; t = th; handHeld = true; }
             }
             return best;
+        }
+
+        /// <summary>A hand-held shield stopped something: its holder and the attacker hear it and see where.</summary>
+        private void SendBlocked(ServerPlayer holder, ServerPlayer attacker, float amount, int weaponIndex, Vec3 at)
+        {
+            var w = Protocol.BeginFrame((byte)S2C.Damage);
+            new DamageMsg
+            {
+                VictimId = holder.Id, AttackerId = attacker?.Id ?? 0, WeaponIndex = (byte)Math.Max(0, weaponIndex), Amount = (short)Math.Max(1, Math.Round(amount)),
+                VictimHealth = (short)Math.Max(0, Math.Ceiling(holder.Health)), Position = at, Flags = DamageFlags.Blocked,
+            }.Write(w);
+            var frame = Protocol.EndFrame(w);
+            holder.Send(frame);
+            if (attacker != null && attacker != holder) attacker.Send(frame);
         }
 
         private static bool CanFire(WeaponState ws) => ws.Def != null && !ws.Reloading && (!ws.Def.UsesAmmo || ws.Clip > 0);
@@ -384,6 +402,8 @@ namespace TFVR.Server
                 var tBody = MathUtil.RayCapsule(origin, dir, a, b, s.Radius);
                 var headHit = tHead >= 0 && (tBody < 0 || tHead <= tBody + 0.05f);
                 var t = headHit ? tHead : tBody;
+                // Held close, a shield sits inside the (rounder, wider) hit shape of the body. It still comes first.
+                if (o.Team != shooter.Team && s.ShieldRay(origin, dir, 0f, out var tShield) && tShield <= (headHit ? t : t + s.Radius)) continue;
                 if (t >= 0 && t < maxDist) hits.Add(new ShotTarget { Player = o, Distance = t, Head = headHit });
             }
             hits.Sort((x, y) => x.Distance.CompareTo(y.Distance));
@@ -396,6 +416,7 @@ namespace TFVR.Server
             var crit = RollCrit(p, def, ref rng);
             var ends = new List<Vec3>(def.Pellets);
             var totals = new Dictionary<ServerPlayer, (float dmg, bool head, Vec3 point, Vec3 dir)>();
+            var blocked = new Dictionary<ServerPlayer, (float dmg, Vec3 point)>(); // by a hand-held shield
             var chargeScale = def.ChargeMultiplier > 1 ? MathUtil.Lerp(1f, def.ChargeMultiplier, charge) : 1f;
             for (var i = 0; i < def.Pellets; i++)
             {
@@ -408,7 +429,7 @@ namespace TFVR.Server
                 if (bodies.Count > limit) bodies.RemoveRange(limit, bodies.Count - limit);
                 // An enemy barrier wall in the way soaks up the bullet (all of it at ShieldBulletResist 1).
                 var stopAt = bodies.Count >= limit ? bodies[bodies.Count - 1].Distance : maxDist;
-                var wallOwner = NearestEnemyWall(p, origin, pd, stopAt, 0f, out var tWall);
+                var wallOwner = NearestEnemyWall(p, origin, pd, stopAt, 0f, renderTime, out var tWall, out var handHeld);
                 var passed = 1f;
                 var endDist = stopAt;
                 foreach (var hit in bodies)
@@ -418,8 +439,14 @@ namespace TFVR.Server
                 }
                 if (wallOwner != null)
                 {
-                    var resist = wallOwner.ShieldSpec?.BulletResist ?? 1f;
-                    DamageShield(wallOwner, def.Damage * (crit ? GameConstants.CritMultiplier : def.FalloffMultiplier(tWall)) * chargeScale * resist);
+                    var resist = handHeld ? 1f : wallOwner.ShieldSpec?.BulletResist ?? 1f;
+                    var stopped = def.Damage * (crit ? GameConstants.CritMultiplier : def.FalloffMultiplier(tWall)) * chargeScale * resist;
+                    if (!handHeld) DamageShield(wallOwner, stopped);
+                    else
+                    {
+                        blocked.TryGetValue(wallOwner, out var sum);
+                        blocked[wallOwner] = (sum.dmg + stopped, origin + pd * tWall);
+                    }
                     passed = 1f - resist;
                     if (passed <= 0.001f) endDist = tWall;
                     else foreach (var hit in bodies) if (hit.Distance > tWall) AddHit(hit, passed);
@@ -452,6 +479,7 @@ namespace TFVR.Server
                 }
                 Damage(kv.Key, p, kv.Value.dmg, ws.WeaponIndex, flags, kv.Value.point);
             }
+            foreach (var kv in blocked) SendBlocked(kv.Key, p, kv.Value.dmg, ws.WeaponIndex, kv.Value.point);
             SendFireFx(p, ws.WeaponIndex, origin, ends, crit);
         }
 
@@ -519,6 +547,7 @@ namespace TFVR.Server
             ServerPlayer direct = null, shieldOwner = null;
             var directT = limit;
             var shieldT = -1f;
+            var handHeld = false;
             foreach (var o in Players)
             {
                 if (!o.Alive || !o.InGame) continue;
@@ -527,21 +556,28 @@ namespace TFVR.Server
                 // Enemy barrier walls stop rockets, grenades and stickies that fly into their outer face.
                 if (o.Shield(out var wall) && wall.Ray(pr.Position, dir, def.ProjectileRadius, out var ts) && ts <= directT)
                 {
-                    direct = null; directT = ts; shieldT = ts; shieldOwner = o;
+                    direct = null; directT = ts; shieldT = ts; shieldOwner = o; handHeld = false;
                 }
-                if (def.Sticky) continue; // stickies only attach to the world; they never go off on players
+                // So does a shield held in the hand.
                 var hb = o.Hitbox;
+                if (!hb.ShieldRay(pr.Position, dir, def.ProjectileRadius, out var tHeld)) tHeld = float.MaxValue;
+                if (tHeld <= directT) { direct = null; directT = tHeld; shieldT = tHeld; shieldOwner = o; handHeld = true; }
+                if (def.Sticky) continue; // stickies only attach to the world; they never go off on players
                 ServerPlayer.Capsule(hb, out var a, out var b);
                 var t = MathUtil.RayCapsule(pr.Position, dir, a, b, hb.Radius + def.ProjectileRadius);
+                // Held close, the shield sits inside the hit shape of the body. It still comes first.
+                if (t >= 0 && tHeld <= t + hb.Radius + def.ProjectileRadius) t = -1f;
                 if (t < 0) t = MathUtil.RaySphere(pr.Position, dir, o.HeadWorld, hb.HeadRadius + def.ProjectileRadius);
-                if (t >= 0 && t <= directT) { direct = o; directT = t; shieldT = -1f; shieldOwner = null; }
+                if (t >= 0 && t <= directT && t < tHeld) { direct = o; directT = t; shieldT = -1f; shieldOwner = null; }
             }
 
             if (shieldT >= 0)
             {
                 // Hit a wall: it soaks up the projectile's damage, which blows up right there (splash weapons) or just stops.
-                DamageShield(shieldOwner, def.Damage * (pr.Crit ? GameConstants.CritMultiplier : 1f));
+                var stopped = def.Damage * (pr.Crit ? GameConstants.CritMultiplier : 1f);
                 var at = pr.Position + dir * shieldT;
+                if (handHeld) SendBlocked(shieldOwner, pr.Owner, stopped, pr.WeaponIndex, at);
+                else DamageShield(shieldOwner, stopped);
                 if (def.SplashRadius > 0) Explode(pr, at, null);
                 else pr.Dead = true;
                 return;
@@ -659,16 +695,18 @@ namespace TFVR.Server
         }
 
         /// <summary>Fraction of a blast at <paramref name="at"/> stopped before it reaches <paramref name="victim"/>: the
-        /// strongest raised wall of the victim's team (their own or a teammate's) standing between them. Walls don't stack.</summary>
+        /// strongest raised wall or hand-held shield of the victim's team (their own or a teammate's) standing between
+        /// them. They don't stack.</summary>
         private float ShieldBlastResist(ServerPlayer victim, Vec3 at)
         {
             var best = 0f;
             foreach (var o in Players)
             {
-                if (!o.Alive || !o.InGame || !o.ShieldUp || o.Team != victim.Team) continue;
+                if (!o.Alive || !o.InGame || o.Team != victim.Team) continue;
                 var resist = o.ShieldSpec?.BlastResist ?? 0f;
-                if (resist <= best || !o.Shield(out var wall)) continue;
-                if (wall.Blocks(at, victim.Center)) best = resist;
+                if (resist > best && o.Shield(out var wall) && wall.Blocks(at, victim.Center)) best = resist;
+                var held = o.Active?.Def?.HandShield?.BlastResist ?? 0f;
+                if (held > best && o.Hitbox.ShieldBlocks(at, victim.Center)) best = held;
             }
             return best;
         }
@@ -805,9 +843,21 @@ namespace TFVR.Server
             var headReach = Vec3.Distance(s.Head, msg.HandPos) - s.HeadRadius;
             if (Math.Min(reach, headReach) > ws.Def.Range * 0.5f + 0.35f) return;
             if (!Map.World.LineOfSight(p.HeadWorld, msg.HandPos)) return;
+            if (MeleeBlocked(p, target, s, ws, msg.HandPos)) return;
             var rng = new FastRandom((uint)(TickCount * 2654435761u) ^ ((uint)p.Id << 16) ^ 0x27d4eb2fu);
             var crit = RollCrit(p, ws.Def, ref rng);
             Damage(target, p, ws.Def.Damage * (crit ? GameConstants.CritMultiplier : 1f), ws.WeaponIndex, DamageFlags.Melee | (crit ? DamageFlags.Crit : DamageFlags.None), msg.HandPos);
+        }
+
+        /// <summary>A swing is stopped by the target's hand-held shield if it stands between the attacker and their weapon,
+        /// or between the weapon and the body: reach around it, or over the top.</summary>
+        private bool MeleeBlocked(ServerPlayer p, ServerPlayer target, HitboxSample s, WeaponState ws, Vec3 weapon)
+        {
+            if (target.Team == p.Team) return false;
+            ServerPlayer.Capsule(s, out var a, out var b);
+            if (!s.ShieldBlocks(p.HeadWorld, weapon) && !s.ShieldBlocks(weapon, MathUtil.ClosestOnSegment(a, b, weapon))) return false;
+            SendBlocked(target, p, ws.Def.Damage, ws.WeaponIndex, weapon);
+            return true;
         }
 
         // ------------------------------------------------------------------ damage & death

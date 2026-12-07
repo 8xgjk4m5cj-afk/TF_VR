@@ -41,8 +41,22 @@ namespace TFVR.Server
         public Vec3 Head;
         public bool Alive;
         public float Scale;   // body size (0 = 1)
+        public HandShieldSpec Held;  // the hand-held shield they have out (null = none) ...
+        public Vec3 HeldAt;          // ... the hand that holds it, in the world ...
+        public Quat HeldFacing;      // ... and where that hand points
         public float Radius => GameConstants.PlayerRadius * (Scale > 0 ? Scale : 1f);
         public float HeadRadius => GameConstants.HeadRadius * (Scale > 0 ? Scale : 1f);
+
+        /// <summary>Does a ray hit the front of the shield they hold?</summary>
+        public bool ShieldRay(Vec3 origin, Vec3 dir, float pad, out float t)
+        {
+            t = -1f;
+            return Alive && Held != null && HandShield.For(Held, HeldAt, HeldFacing, Scale > 0 ? Scale : 1f).Ray(origin, dir, pad, out t);
+        }
+
+        /// <summary>Does the shield they hold stand between a blast or a swing and <paramref name="target"/>?</summary>
+        public bool ShieldBlocks(Vec3 from, Vec3 target) =>
+            Alive && Held != null && HandShield.For(Held, HeldAt, HeldFacing, Scale > 0 ? Scale : 1f).Blocks(from, target);
     }
 
     public sealed class ServerPlayer
@@ -144,7 +158,18 @@ namespace TFVR.Server
         public Vec3 HeadWorld => Pose.Position + Pose.HeadPos * BodyScale;
         public Vec3 Center => Pose.Position + new Vec3(0, 0.9f * BodyScale, 0);
         /// <summary>Current hitbox (no lag compensation).</summary>
-        public HitboxSample Hitbox => new HitboxSample { Feet = Pose.Position, Head = HeadWorld, Alive = Alive, Scale = BodyScale };
+        public HitboxSample Hitbox
+        {
+            get
+            {
+                var hand = Pose.SeenByOthers((Buttons & StateButtons.LeftHanded) != 0); // "right" = the hand with the weapon
+                return new HitboxSample
+                {
+                    Feet = Pose.Position, Head = HeadWorld, Alive = Alive, Scale = BodyScale,
+                    Held = Active?.Def?.HandShield, HeldAt = Pose.Position + hand.RightPos * BodyScale, HeldFacing = hand.RightRot,
+                };
+            }
+        }
 
         /// <summary>The hand without the weapon (whichever hand is farther from the aim ray origin).</summary>
         public void OffHand(out Vec3 position, out Vec3 forward)
@@ -179,7 +204,9 @@ namespace TFVR.Server
 
         public void RecordHistory(float time)
         {
-            history[historyHead] = new HitboxSample { Time = time, Feet = Pose.Position, Head = HeadWorld, Alive = Alive, Scale = BodyScale };
+            var now = Hitbox;
+            now.Time = time;
+            history[historyHead] = now;
             historyHead = (historyHead + 1) % history.Length;
             if (historyCount < history.Length) historyCount++;
         }
@@ -210,7 +237,7 @@ namespace TFVR.Server
         /// <summary>Where this player's hitboxes were at <paramref name="time"/> (interpolated).</summary>
         public HitboxSample SampleAt(float time)
         {
-            if (historyCount == 0) return new HitboxSample { Time = time, Feet = Pose.Position, Head = HeadWorld, Alive = Alive, Scale = BodyScale };
+            if (historyCount == 0) return Hitbox;
             var newer = history[(historyHead - 1 + history.Length) % history.Length];
             if (time >= newer.Time) return newer; // at or after the latest tick
             for (var i = 1; i < historyCount; i++)
@@ -227,6 +254,9 @@ namespace TFVR.Server
                         Head = Vec3.Lerp(s.Head, newer.Head, t),
                         Alive = t < 0.5f ? s.Alive : newer.Alive,
                         Scale = newer.Scale,
+                        Held = t < 0.5f ? s.Held : newer.Held,
+                        HeldAt = Vec3.Lerp(s.HeldAt, newer.HeldAt, t),
+                        HeldFacing = Quat.Slerp(s.HeldFacing, newer.HeldFacing, t),
                     };
                 }
                 newer = s;

@@ -29,7 +29,7 @@ namespace TFVR.Shared.Game
         public string ClassId = "";
         public int Slot;
         public WeaponKind Kind = WeaponKind.Hitscan;
-        /// <summary>Client visual key: scattergun, pistol, shotgun, rocket, minigun, beam, guardian, fury, syringe, grenade, sticky, rifle, smg, melee.</summary>
+        /// <summary>Client visual key: scattergun, pistol, shotgun, rocket, minigun, beam, guardian, fury, syringe, grenade, sticky, rifle, smg, melee, hand_shield.</summary>
         public string Model = "pistol";
 
         // ---------------------------------------------------------------- shooting
@@ -114,6 +114,10 @@ namespace TFVR.Shared.Game
         /// <summary>A barrier shield this weapon gives while it is in your loadout (null = none).</summary>
         public ShieldSpec Shield;
 
+        // ---------------------------------------------------------------- hand-held shield (HandShield.cs)
+        /// <summary>Melee: this weapon is a solid shield in the weapon hand (null = it isn't).</summary>
+        public HandShieldSpec HandShield;
+
         // ---------------------------------------------------------------- how it changes the holder
         public float FiringMoveScale = 1; // movement speed multiplier while firing
         public float ActiveMoveScale = 1; // movement speed multiplier while this weapon is out (melee: 1.5)
@@ -186,6 +190,7 @@ namespace TFVR.Shared.Game
                 notes.Add($"charge: {F(BeamChargeBuild)} s of healing, then Special " +
                           (BeamCharge == BeamCharge.Protect ? "protects you and your patient from all damage" : "makes every shot of your patient a crit") + $" for {F(BeamChargeLasts)} s");
             if (Shield != null) notes.Add(Shield.Describe());
+            if (HandShield != null) notes.Add(HandShield.Describe());
             if (BeamChain > 0) notes.Add("pulls the healer along when the patient is blasted");
             if (BeamMatchSpeed) notes.Add("healer matches a faster patient's speed");
             if (LifeSteal > 0) notes.Add($"heals you {F(LifeSteal * 100)}% of damage dealt");
@@ -226,7 +231,8 @@ namespace TFVR.Shared.Game
             .Set("beamCharge", BeamCharge.ToString().ToLowerInvariant()).Set("beamChargeBuild", BeamChargeBuild).Set("beamChargeLasts", BeamChargeLasts)
             .Set("scopeZoom", ScopeZoom).Set("pierce", Pierce).Set("hitKnockback", HitKnockback).Set("selfKnockback", SelfKnockback)
             .Set("beamAlwaysOn", BeamAlwaysOn).Set("shieldOnFire", ShieldOnFire)
-            .Set("shield", Shield != null ? Shield.ToJson() : JsonValue.Null);
+            .Set("shield", Shield != null ? Shield.ToJson() : JsonValue.Null)
+            .Set("handShield", HandShield != null ? HandShield.ToJson() : JsonValue.Null);
 
         /// <summary>Reads a weapon; any field left out keeps the value from <paramref name="d"/> (the built-in weapon with the same id).</summary>
         public static WeaponDef FromJson(JsonValue j, WeaponDef d = null)
@@ -278,6 +284,7 @@ namespace TFVR.Shared.Game
                 ShieldOnFire = j["shieldOnFire"].AsBool(d.ShieldOnFire),
                 // "shield": null removes it; an object overrides only the fields it lists.
                 Shield = !j.Has("shield") ? d.Shield?.Clone() : j["shield"].IsObject ? ShieldSpec.FromJson(j["shield"], d.Shield) : null,
+                HandShield = !j.Has("handShield") ? d.HandShield?.Clone() : j["handShield"].IsObject ? HandShieldSpec.FromJson(j["handShield"], d.HandShield) : null,
             };
         }
     }
