@@ -33,6 +33,8 @@ namespace TFVR.Client
         public bool IsXR { get; private set; }
         /// <summary>Controller vibration (VR only; null on desktop).</summary>
         public Haptics Haptics { get; private set; }
+        /// <summary>Notices lost controllers and headset focus (VR only; null on desktop).</summary>
+        public ControllerWatch Controllers { get; private set; }
         public bool Ready { get; private set; }
         public string LastConsoleOutput = "";
         /// <summary>Server console history for the admin page (commands you sent and the server's replies).</summary>
@@ -99,6 +101,12 @@ namespace TFVR.Client
             Hud = Hud.Create(Rig, Settings.HelmetHud);
             MenuWorld = MenuWorld.Create(Mats);
             GraphicsQuality.Apply(Settings.GraphicsQuality);
+            if (IsXR)
+            {
+                Controllers = new ControllerWatch(Rig);
+                Controllers.FocusChanged += f => Haptics?.OnFocus(f);
+                Controllers.LostChanged += OnControllersLost;
+            }
             Ready = true;
             Debug.Log($"TF_VR {Protocol.GameVersion} ready ({XRBoot.RuntimeDescription}).");
             EnterMenu();
@@ -264,6 +272,7 @@ namespace TFVR.Client
         private void Update()
         {
             if (!Ready) return;
+            Controllers?.Update();
             Net?.Poll();
             if (Net != null && Net.State == NetClient.Status.Connected && !helloSent)
             {
@@ -358,6 +367,12 @@ namespace TFVR.Client
         {
             if (!IsXR || Haptics == null) return;
             Haptics.Request(!Rig.LeftHanded, amplitude, duration);
+        }
+
+        private void OnControllersLost(bool lost)
+        {
+            if (!lost) Haptics?.Restart("controllers back");
+            if (InGame) Hud.Hint(lost ? "Controller lost: asleep, or hand tracking took over" : "Controllers back", lost ? 4f : 1.5f);
         }
 
         private void LateUpdate() => Haptics?.Flush();

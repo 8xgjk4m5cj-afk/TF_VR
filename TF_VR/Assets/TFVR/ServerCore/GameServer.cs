@@ -263,9 +263,13 @@ namespace TFVR.Server
 
             Map = loaded;
             forcedNextMap = null;
+            // The clock restarts with the map (it would lose precision over days), and with it every stored time.
+            var oldNow = Now;
             mapTicks = 0;
             Now = 0;
-            nextSlowTick = nextInfoPublish = nextBalanceCheck = 0;
+            nextSlowTick = nextInfoPublish = nextBalanceCheck = nextPingRefresh = 0;
+            foreach (var conn in pendingConnections.Keys.ToList()) pendingConnections[conn] = 0;
+            foreach (var p in Players) p.RestartClock(oldNow);
             projectiles.Clear();
             BuildPickupsAndZones();
             var navClock = Stopwatch.StartNew();
@@ -278,17 +282,12 @@ namespace TFVR.Server
             foreach (var p in Players)
             {
                 p.Alive = false;
-                p.RespawnAt = -1;
                 p.CarriedFlag = null;
                 p.HealTarget = null;
-                p.ClearHistory();
                 p.Kills = p.Deaths = p.Assists = p.Captures = p.Defenses = 0;
                 p.HealingDone = 0;
-                p.LastDamagedAt = p.LastAttackAt = -100;
-                p.ResupplyCooldownUntil = 0;
-                foreach (var w in p.Weapons) { w.NextFire = 0; w.ReloadEnd = 0; w.LastFire = -100; w.SpinUp = 0; }
                 p.InfoDirty = true;
-                if (p.IsBot) { p.InGame = true; p.RespawnAt = 0; p.Bot?.Reset(); }
+                if (p.IsBot) { p.InGame = true; p.RespawnAt = 0; }
                 else p.InGame = false;
             }
             Rules.OnMapStart(loaded);

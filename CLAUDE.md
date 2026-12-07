@@ -118,6 +118,14 @@ Open questions: demo health vs soldier, medic rework, sniper class stats, engine
   files are moved to `gamedefs.old.json` automatically, because they used to freeze servers on stale numbers.
 - Graphics presets (GPU load / fan noise) live in `Runtime/Core/GraphicsQuality.cs`, chosen in Settings.
 - Shared/ and ServerCore/ are compiled by both Unity and the .NET server: keep them netstandard2.1 / C# 9, no UnityEngine.
+- **Server tests** (2026-12-06): `powershell -ExecutionPolicy Bypass -File Server\run-tests.ps1 [name filter]` plays the
+  real server with pretend players in a few seconds. For a bug: first write a test that shows it, then fix it, and run
+  all tests before every build. `Server/TFVR.Tests/` (`[Test("what the player would notice")]`).
+- The server clock (`GameServer.Now`) restarts at 0 on every map. Any stored time must restart too: put new time fields
+  in `ServerPlayer.RestartClock` (a missed one broke reloading and chat after a map change; a test guards it).
+- "Hands move like honey", no stick, no vibration (2026-12-06): SteamVR had swapped the controllers for hand tracking
+  (Steam Link's "Enable Hand Tracking Passthrough", 25 times in one session). Not a game bug; `ControllerWatch` logs
+  "Controllers: ... lost" and shows a hint. Look for that line first when the owner reports tracking trouble.
 - When the game misbehaves on the PC, ask for `C:\Users\<you>\AppData\LocalLow\TF_VR\TF_VR\Player.log`.
 
 ## Status (update as things are confirmed)

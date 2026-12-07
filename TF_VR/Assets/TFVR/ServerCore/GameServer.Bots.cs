@@ -30,8 +30,8 @@ namespace TFVR.Server
         public Vec3 PathGoal;
 
         public BotBrain(int seed) { Rng = new System.Random(seed); }
-        public void Reset() { Target = null; HasGoal = false; Velocity = Vec3.Zero; StuckTimer = 0; Path = null; NextRepath = 0; }
-        public void OnSpawn() { Reset(); NextThink = 0; }
+        public void Reset() { Target = null; HasGoal = false; Velocity = Vec3.Zero; StuckTimer = 0; Path = null; NextThink = NextRepath = NextStrafeSwap = 0; }
+        public void OnSpawn() => Reset();
     }
 
     public sealed partial class GameServer

@@ -246,7 +246,14 @@ namespace TFVR.Server
             var ws = p.Weapons[slot];
             var def = ws.Def;
             if (def == null || !def.Reloads || ws.Reserve <= 0 || ws.Clip >= def.ClipSize) return;
-            if (Now < ws.NextInsertAt) return;
+            if (Now < ws.NextInsertAt)
+            {
+                // Once in a while is network jitter; again and again is a bug, so leave a trace in the log.
+                if (++ws.RefusedInserts == 3)
+                    ServerLog.Warn($"Hand reload refused 3 times in a row for {p.DisplayName}: {def.Id} {ws.Clip}/{def.ClipSize}, {ws.Reserve} spare, allowed again in {ws.NextInsertAt - Now:0.0} s");
+                return;
+            }
+            ws.RefusedInserts = 0;
             var take = Math.Min(def.SingleRoundReload ? 1 : def.ClipSize - ws.Clip, ws.Reserve);
             ws.Clip += take;
             ws.Reserve -= take;

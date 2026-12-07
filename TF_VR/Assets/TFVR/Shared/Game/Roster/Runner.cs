@@ -10,7 +10,8 @@ namespace TFVR.Shared.Game
             Id = "runner", Name = "Runner", Color = "#e8c547",
             Description = "Fastest class. Double jump. Close-range scattergun bursts.",
             Health = 125, Speed = 9.0f, Accel = ClassDef.InstantAccel, AirAccel = ClassDef.InstantAccel,
-            Jumps = 2, JumpHeight = 2.2f, AirJumpHeight = 2.2f, // second jump = first (owner, 2026-12-05) AirSteerOnly = true,
+            Jumps = 2, JumpHeight = 2.2f, AirJumpHeight = 2.2f, // second jump = first (owner, 2026-12-05)
+            AirSteerOnly = true,
             Weapons = { "scattergun", "pistol", "bat" },
         };
 

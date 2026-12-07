@@ -28,6 +28,7 @@ namespace TFVR.Client
             public const float HoverRebuzzGap = 0.4f;   // s: never hover-buzz more often than this
             public const float GrabBuzz = 0.5f;       // vibration when a round is taken
             public const float LoadBuzz = 0.7f;       // vibration when a round goes in
+            public const float ConfirmTime = 1f;      // s the server has to count a loaded round before we call it refused
         }
 
         private readonly ClientSession session;
@@ -38,6 +39,10 @@ namespace TFVR.Client
         private GameObject held;
         private int heldSlot = -1;
         private float readyAt;          // the weapon's insert cooldown: nothing loads (or buzzes) before this
+        private int askedSlot = -1;     // we loaded a round here and the server's ammo count hasn't moved yet (-1 = none)
+        private int askedClip, askedReserve;
+        private float askedUntil;
+        private bool letGoFirst;        // the server didn't take it: open the hand before another round can be taken
         private bool wasHoverReady;
         private bool inHoverZone;       // hysteresis: entered at GrabRadius, left at HoverExitRadius
         private float lastHoverBuzz = -10f;
@@ -65,7 +70,7 @@ namespace TFVR.Client
         public void Update(WeaponDef def, int slot, WeaponModels.Built model, bool alive)
         {
             var show = Enabled && alive && def != null && def.Reloads;
-            if (!show) { pouch.gameObject.SetActive(false); DropHeld(); ResetHover(); return; }
+            if (!show) { pouch.gameObject.SetActive(false); DropHeld(); ResetHover(); askedSlot = -1; letGoFirst = false; return; }
             pouch.gameObject.SetActive(true);
             PlacePouch();
             if (heldSlot != slot) DropHeld();
@@ -74,7 +79,9 @@ namespace TFVR.Client
             var clip = session.Local.Clip[slot];
             var reserve = session.Local.Reserve[slot];
             var needsAmmo = clip < def.ClipSize && reserve > 0;
-            var ready = Time.time >= readyAt;
+            var grabbing = app.Rig.Input.Grab.IsPressed();
+            CheckLastRound(def, slot, clip, reserve, grabbing);
+            var ready = Time.time >= readyAt && askedSlot < 0 && !letGoFirst;
             var dist = Vector3.Distance(hand.position, pouch.position);
             var near = dist < Tuning.GrabRadius;
             // The pouch follows the head, so a resting hand sits right at the grab edge and wobbles across it; the
@@ -101,7 +108,6 @@ namespace TFVR.Client
             }
             else wasHoverReady = hoverReady;
 
-            var grabbing = app.Rig.Input.Grab.IsPressed();
             if (held == null)
             {
                 if (needsAmmo && near && grabbing && ready)
@@ -121,11 +127,29 @@ namespace TFVR.Client
             {
                 session.SendReloadInsert(slot);
                 readyAt = Time.time + def.InsertInterval;
+                askedSlot = slot;
+                askedClip = clip;
+                askedReserve = reserve;
+                askedUntil = Time.time + Tuning.ConfirmTime;
                 app.Sounds.Play(def.SingleRoundReload ? "load" : "mag_in", port.position, 0.8f);
                 app.Haptic(Tuning.LoadBuzz, 0.05f, both: true);
                 Object.Destroy(held);
                 held = null;
             }
+        }
+
+        /// <summary>A loaded round counts when the server's ammo numbers move. If they don't, stop: with the grip held
+        /// between pouch and gun the game used to take and load "another" round forever, buzzing both hands each time
+        /// (2026-12-06, when the server refused every reload after a map change).</summary>
+        private void CheckLastRound(WeaponDef def, int slot, int clip, int reserve, bool grabbing)
+        {
+            if (!grabbing) letGoFirst = false;
+            if (askedSlot < 0) return;
+            if (askedSlot != slot || clip != askedClip || reserve != askedReserve) { askedSlot = -1; return; }
+            if (Time.time < askedUntil) return;
+            askedSlot = -1;
+            letGoFirst = grabbing;
+            Debug.LogWarning($"Hand reload: the server didn't take the round ({def.Id} {clip}/{def.ClipSize}, {reserve} spare).");
         }
 
         private static Transform NearestPort(WeaponModels.Built model, Vector3 at)

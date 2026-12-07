@@ -18,6 +18,7 @@ namespace TFVR.Server
         public float SpinUp;      // seconds spun up
         public float LastFire = -100f;
         public float NextInsertAt;  // hands-on reload rate limit
+        public int RefusedInserts;  // hand reloads refused in a row (logged when it keeps happening)
 
         public bool Reloading => ReloadEnd > 0;
 
@@ -27,6 +28,8 @@ namespace TFVR.Server
             Clip = Def.ClipSize;
             Reserve = Def.MaxReserve;
             ReloadEnd = 0;
+            NextInsertAt = 0;
+            RefusedInserts = 0;
         }
     }
 
@@ -98,6 +101,7 @@ namespace TFVR.Server
         public float MatchedSpeed, MatchedSpeedUntil; // heal beam: run as fast as the patient
         public float ImpulseSpeedAllowance;  // m/s of extra movement allowed after knockback
         public int SpeedViolations;
+        public int Corrections;              // times the movement check moved them back
         public byte TeleportId;
         public float LastAcceptedPoseAt;
         public float NoUdpSince = -1;
@@ -177,6 +181,27 @@ namespace TFVR.Server
         }
 
         public void ClearHistory() { historyCount = 0; historyHead = 0; }
+
+        /// <summary>
+        /// The server clock starts again at 0 on every map, so every time remembered from the old map must too. Left
+        /// alone it lies the whole length of that map in the future: hand reloads were refused and chat was "too fast"
+        /// for half an hour (found 2026-12-06). A new time field belongs in here; TFVR.Tests fails if one is missed.
+        /// </summary>
+        public void RestartClock(float oldNow)
+        {
+            ConnectedAt -= oldNow; // "connected for" keeps counting across maps
+            // Counted from the start of the new map (LastHeard: a full sv_timeout to load it).
+            LastHeard = IdleSince = LastChatAt = LastPingAt = LastStateTime = LastAcceptedPoseAt = RenderTime = 0;
+            if (NoUdpSince >= 0) NoUdpSince = 0;
+            // Over and done with.
+            DiedAt = SpawnedAt = ResupplyCooldownUntil = ImpulseAllowanceUntil = MatchedSpeedUntil = 0;
+            LastDamagedAt = LastAttackAt = -100;
+            RespawnAt = HealTargetLostAt = CritBoostUntil = ShieldCooldownUntil = ShieldRegenAt = ShieldResistUntil = -1;
+            RecentDamagers.Clear();
+            ClearHistory();
+            foreach (var w in Weapons) { w.NextFire = w.ReloadEnd = w.NextInsertAt = w.SpinUp = 0; w.LastFire = -100; }
+            Bot?.Reset();
+        }
 
         /// <summary>Where this player's hitboxes were at <paramref name="time"/> (interpolated).</summary>
         public HitboxSample SampleAt(float time)

@@ -18,7 +18,10 @@ namespace TFVR.Client
     ///  - requests from one frame are merged per hand and sent once, at most every <see cref="Tuning.MinSendGap"/>
     ///    seconds, and a weaker pulse never cuts off a stronger one still playing;
     ///  - pulses use OpenXR's haptic action (the documented path); the old rumble command is only a fallback;
-    ///  - all vibration is stopped at boot (twice), on focus loss/regain, on pause, when entering the menu and on quit.
+    ///  - all vibration is stopped at boot (twice), on focus loss/regain, when lost controllers come back, on pause,
+    ///    when entering the menu and on quit;
+    ///  - a pulse with no controller to play it (SteamVR swapped it for hand tracking) doesn't count as played: it waits
+    ///    for the controller as long as it would have lasted.
     /// </summary>
     public sealed class Haptics
     {
@@ -42,8 +45,8 @@ namespace TFVR.Client
         private readonly Hand left, right;
         private bool warnedFallback, warnedNoDevice;
 
-        /// <summary>Raised after all vibration was stopped because the app lost or regained focus (HandReload uses it
-        /// to re-arm its "hand over the pouch" buzz).</summary>
+        /// <summary>Raised after all vibration was stopped because the app lost or regained focus or its controllers
+        /// (HandReload uses it to re-arm its "hand over the pouch" buzz).</summary>
         public event System.Action FocusChanged;
 
         public Haptics()
@@ -101,7 +104,7 @@ namespace TFVR.Client
             var resumeEnd = h.PlayingEnd;
             var amp = h.PendingAmp;
             var dur = Mathf.Max(remaining, Tuning.MinPulse);
-            Send(h, amp, dur);
+            if (!Send(h, amp, dur)) return; // no controller: still pending, and dropped above once its time is over
             h.PlayingAmp = amp;
             h.PlayingEnd = now + dur;
             h.LastSend = now;
@@ -119,22 +122,25 @@ namespace TFVR.Client
             return InputSystem.GetDevice<XRControllerWithRumble>(h.Usage);
         }
 
-        private void Send(Hand h, float amplitude, float duration)
+        /// <summary>False if there is no controller to play it on.</summary>
+        private bool Send(Hand h, float amplitude, float duration)
         {
             var device = DeviceOf(h);
             if (device == null)
             {
                 if (!warnedNoDevice) { warnedNoDevice = true; Debug.Log($"Haptics: no {h.Usage} controller found (yet)."); }
-                return;
+                return false;
             }
+            warnedNoDevice = false; // say so again if it disappears later
             if (OpenXRInput.GetActionHandle(h.Action, device) != 0)
             {
                 OpenXRInput.SendHapticImpulse(h.Action, amplitude, 0f, duration, device);
-                return;
+                return true;
             }
             // Not an OpenXR haptic action (other XR provider): the older rumble command.
             if (!warnedFallback) { warnedFallback = true; Debug.Log($"Haptics: no OpenXR haptic action for {device.layout}, using the rumble command."); }
             (device as XRControllerWithRumble)?.SendImpulse(amplitude, duration);
+            return true;
         }
 
         /// <summary>Stops all vibration on both controllers right now and forgets anything pending.</summary>
@@ -158,9 +164,12 @@ namespace TFVR.Client
         }
 
         /// <summary>The app lost or regained focus (SteamVR dashboard, Steam Link / Quest overlay, alt-tab).</summary>
-        public void OnFocus(bool focused)
+        public void OnFocus(bool focused) => Restart(focused ? "focus regained" : "focus lost");
+
+        /// <summary>Forget what was playing and start fresh (see <see cref="FocusChanged"/>).</summary>
+        public void Restart(string why)
         {
-            StopAll(focused ? "focus regained" : "focus lost");
+            StopAll(why);
             FocusChanged?.Invoke();
         }
 

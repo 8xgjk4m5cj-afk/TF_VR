@@ -467,7 +467,9 @@ namespace TFVR.Server
                 {
                     p.SpeedViolations = 0;
                     ForceSetPosition(p, p.LastValidPosition, Vec3.Zero);
-                    ServerLog.Debug($"Corrected {p.DisplayName}: moved {moved:0.00}m allowed {allowed:0.00}m solid={inSolid}");
+                    // In the log for "I suddenly couldn't move" reports: the 1st, 2nd, 4th, 8th ... time, so it can't flood.
+                    var n = ++p.Corrections;
+                    if ((n & (n - 1)) == 0) ServerLog.Info($"Put {p.DisplayName} back (time {n}): moved {moved:0.00} m, allowed {allowed:0.00} m{(inSolid ? ", inside a wall" : "")}{(outOfBounds ? ", outside the map" : "")}");
                 }
                 return;
             }
