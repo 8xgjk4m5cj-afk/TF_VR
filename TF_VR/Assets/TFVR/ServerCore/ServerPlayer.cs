@@ -75,12 +75,16 @@ namespace TFVR.Server
         public bool ShieldUp, ShieldBroken;
         public float ShieldCooldownUntil = -1, ShieldRegenAt = -1, ShieldResistUntil = -1;
         public ShieldAim ShieldAim;
+        public bool ShieldWasHeld;         // shield button last tick: it takes a fresh press to open
         public bool SpecialWasDown;        // for Special-button press detection
-        public bool FireWasDown;           // for Fire-button press detection (WeaponDef.ShieldOnFire)
 
-        // Kritz (WeaponDef.KritzBuildTime): charge 0..1 built by healing, and guaranteed crits until CritBoostUntil.
-        public float KritzCharge;
-        public float CritBoostUntil = -1;
+        // Heal beam charge (WeaponDef.BeamCharge): 0..1, filled by healing. Once used (On) it runs down to 0.
+        public float BeamCharge;
+        public bool BeamChargeOn;
+        // A charged Guardian Beam, their own or a teammate's: nothing hurts them until then.
+        public float ProtectedUntil = -1;
+        public ServerPlayer ProtectedBy;
+
         public bool Alive;
         public float Health;
         public int MaxHealth = 100;
@@ -167,7 +171,7 @@ namespace TFVR.Server
             ShieldAim.Step(ShieldSpec, fwd, ShieldWall.Lean(Pose.Position, HeadWorld), dt);
         }
 
-        public bool CritBoosted(float now) => Alive && now < CritBoostUntil;
+        public bool Protected(float now) => Alive && now < ProtectedUntil;
 
         public WeaponState Active => ActiveSlot < Weapons.Length ? Weapons[ActiveSlot] : null;
 
@@ -196,7 +200,7 @@ namespace TFVR.Server
             // Over and done with.
             DiedAt = SpawnedAt = ResupplyCooldownUntil = ImpulseAllowanceUntil = MatchedSpeedUntil = 0;
             LastDamagedAt = LastAttackAt = -100;
-            RespawnAt = HealTargetLostAt = CritBoostUntil = ShieldCooldownUntil = ShieldRegenAt = ShieldResistUntil = -1;
+            RespawnAt = HealTargetLostAt = ProtectedUntil = ShieldCooldownUntil = ShieldRegenAt = ShieldResistUntil = -1;
             RecentDamagers.Clear();
             ClearHistory();
             foreach (var w in Weapons) { w.NextFire = w.ReloadEnd = w.NextInsertAt = w.SpinUp = 0; w.LastFire = -100; }

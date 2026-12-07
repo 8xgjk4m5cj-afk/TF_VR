@@ -30,7 +30,8 @@ namespace TFVR.Client
         private readonly AimReticle reticle;
         private ShieldView shield;  // barrier shield from a loadout weapon (WeaponDef.Shield), steered by the off hand
         private float bodyScale = 1f;
-        private Light critLight;    // crit boosted (kritz): the gun glows
+        private Light critLight;    // crit boosted (a charged Fury Beam on us): the gun glows
+        private readonly ProtectGlow protectGlow; // protected (a charged Guardian Beam): gun and gloves glow all over
         private SniperRifle sniper; // scoped rifles (WeaponDef.ScopeZoom): scope, recoil, bolt, style tracking
 
         /// <summary>The local player's last scoped-rifle shot, for style kill callouts (see MultiKill).</summary>
@@ -44,6 +45,7 @@ namespace TFVR.Client
             beam = app.Fx.NewBeam(new Color(0.6f, 1f, 0.7f, 0.9f), 0.05f);
             handReload = new HandReload(s, a);
             reticle = new AimReticle(a);
+            protectGlow = new ProtectGlow(a.Mats, ProtectGlow.Tuning.Own);
         }
 
         public void Dispose()
@@ -53,6 +55,7 @@ namespace TFVR.Client
             reticle.Dispose();
             shield?.Destroy();
             if (critLight != null) Object.Destroy(critLight.gameObject);
+            protectGlow.Destroy();
         }
 
         /// <summary>Looking through a rifle scope right now.</summary>
@@ -72,10 +75,10 @@ namespace TFVR.Client
             get { for (var s = 0; s < 3; s++) { var w = WeaponIn(s); if (w?.Shield != null) return w; } return null; }
         }
 
-        /// <summary>The loadout beam that builds kritz this life (null = none).</summary>
-        public WeaponDef KritzWeapon
+        /// <summary>The loadout beam that builds a charge this life (null = none).</summary>
+        public WeaponDef ChargeBeam
         {
-            get { for (var s = 0; s < 3; s++) { var w = WeaponIn(s); if (w != null && w.KritzBuildTime > 0) return w; } return null; }
+            get { for (var s = 0; s < 3; s++) { var w = WeaponIn(s); if (w != null && w.BeamCharge != BeamCharge.None) return w; } return null; }
         }
 
         public void SetClass(int cls)
@@ -115,6 +118,7 @@ namespace TFVR.Client
             app.Rig.Motor.SpeedScale = 1f;
             if (critLight != null) Object.Destroy(critLight.gameObject);
             critLight = null;
+            protectGlow?.Update(false, default, app.Rig.GloveParts, null);
             handReload?.Update(null, Slot, null, false); // hide the pouch (death, class change)
             reticle?.Update(false, default, default, 0);
         }
@@ -126,7 +130,7 @@ namespace TFVR.Client
             if (def == null) return;
             model = WeaponModels.Build(def.Model, MaterialLibrary.TeamColor(session.LocalTeam), app.Mats, app.Rig.WeaponMount);
             if (!app.Rig.IsXR) model.Root.transform.localScale = Vector3.one * 0.9f;
-            if (def.Model == "minigun" || def.Model == "beam") loop = app.Sounds.Loop(def.Model == "beam" ? "beam" : "spin", model.Root.transform, 0.45f);
+            if (def.Model == "minigun" || def.Kind == WeaponKind.Beam) loop = app.Sounds.Loop(def.Kind == WeaponKind.Beam ? "beam" : "spin", model.Root.transform, 0.45f);
             nextFire = Mathf.Max(nextFire, Time.time + 0.25f);
             lastTip = model.Muzzle.position;
             if (def.ScopeZoom > 0) sniper = new SniperRifle(app, def, model);
@@ -187,6 +191,8 @@ namespace TFVR.Client
             var firingScale = def.FiringMoveScale < 1f && (firingHeld || altHeld) && def.Automatic ? def.FiringMoveScale : 1f;
             app.Rig.Motor.SpeedScale = Mathf.Max(firingScale * def.ActiveMoveScale, MatchSpeedScale(def));
             UpdateCritGlow(session.Local.CritBoosted);
+            protectGlow.Update(session.Alive && session.Local.Protected, MaterialLibrary.TeamColor(session.LocalTeam), app.Rig.GloveParts, model);
+            model.SetCharge(session.Local.BeamCharge);
             sniper?.Update(dt, altHeld, clip > 0);
             handReload.Update(def, Slot, model, session.Alive);
             var (aimFrom, aimDir) = AimRay();
@@ -194,7 +200,7 @@ namespace TFVR.Client
             if (model.Spinner != null) model.Spinner.Rotate(0, 0, spinUp / Mathf.Max(0.01f, def.SpinUp) * 1500f * dt, Space.Self);
         }
 
-        /// <summary>Crit boosted (kritz): the gun glows and pulses in team colour.</summary>
+        /// <summary>Crit boosted: the gun glows and pulses in team colour.</summary>
         private void UpdateCritGlow(bool on)
         {
             if (on && critLight == null && model != null)
@@ -324,7 +330,10 @@ namespace TFVR.Client
             if (active)
             {
                 session.Avatars.TryGetValue(targetId, out var t);
-                beam.startColor = beam.endColor = Color.Lerp(MaterialLibrary.TeamColor(session.LocalTeam), Color.white, 0.35f);
+                var charged = session.Local.BeamChargeOn;
+                beam.startColor = beam.endColor = Color.Lerp(MaterialLibrary.TeamColor(session.LocalTeam), Color.white, charged ? 0.6f : 0.35f);
+                beam.widthMultiplier = charged ? Effects.ChargedBeamWidth : 0.05f;
+                if (loop != null) loop.pitch = charged ? 1.5f : 1f;
                 Effects.SetBeam(beam, model.Muzzle.position, model.Muzzle.forward, t.transform.position + Vector3.up * 1.1f);
                 // Steady gentle hum (fainter and slower for always-on beams, which hum all the time).
                 if (Time.time >= nextBeamBuzz) { app.Haptic(def.BeamAlwaysOn ? 0.06f : 0.12f, 0.06f); nextBeamBuzz = Time.time + (def.BeamAlwaysOn ? 0.5f : 0.25f); }

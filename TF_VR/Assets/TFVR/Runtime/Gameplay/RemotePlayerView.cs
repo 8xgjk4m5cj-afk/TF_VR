@@ -49,8 +49,11 @@ namespace TFVR.Client
         private float bodyScale = 1f;     // ClassDef.Scale: body and head grow, hands stay at their real positions
         private ShieldView shield;
         private int shieldTeam = -1, shieldWeapon = -1;
-        private Light critLight;          // kritz / crit boost: the weapon hand glows in team colour
+        private Light critLight;          // crit boosted: the weapon hand glows in team colour
         private GameObject critHalo;
+        private Renderer[] bodyParts;
+        private ProtectGlow protectGlow;  // protected by a charged Guardian Beam: glows all over
+        private bool wasProtected, wasCritBoosted;
 
         public static RemotePlayerView Create(byte id, MaterialLibrary mats, GameDefs defs, Effects fx)
         {
@@ -87,6 +90,11 @@ namespace TFVR.Client
             v.RightHandT.SetParent(go.transform, false);
             var rightCube = MapWorld.Primitive(PrimitiveType.Cube, v.RightHandT, Vector3.zero, new Vector3(0.08f, 0.05f, 0.11f), team);
             v.teamRenderers = new[] { v.body.GetComponent<Renderer>(), skull.GetComponent<Renderer>(), leftCube.GetComponent<Renderer>(), rightCube.GetComponent<Renderer>() };
+
+            v.bodyParts = go.GetComponentsInChildren<Renderer>();
+            v.protectGlow = new ProtectGlow(mats);
+            v.protectGlow.AddAura(PrimitiveType.Capsule, v.body, new Vector3(1.35f, 1.12f, 1.5f));
+            v.protectGlow.AddAura(PrimitiveType.Sphere, v.Head, Vector3.one * 0.5f);
 
             var tag = new GameObject("Name");
             tag.transform.SetParent(go.transform, false);
@@ -167,7 +175,7 @@ namespace TFVR.Client
                 weapon = WeaponModels.Build(def.Model, MaterialLibrary.TeamColor(Team), mats, RightHandT);
                 weaponKeepsGripHold = false; // every weapon (minigun included) points along the aim ray
                 weapon.Root.transform.localRotation = Quaternion.Euler(gripPitch, 0, 0);
-                if (def.Model == "minigun" || def.Model == "beam") loop = GameApp.I.Sounds.Loop(def.Model == "beam" ? "beam" : "spin", transform, 0.5f);
+                if (def.Model == "minigun" || def.Kind == WeaponKind.Beam) loop = GameApp.I.Sounds.Loop(def.Kind == WeaponKind.Beam ? "beam" : "spin", transform, 0.5f);
             }
             ApplyColors();
         }
@@ -193,7 +201,7 @@ namespace TFVR.Client
             if (spec != null) shield = new ShieldView(spec, MaterialLibrary.TeamColor(Team), mats, own: false, transform);
         }
 
-        /// <summary>Crit boosted (kritz): a pulsing team-coloured glow around the weapon hand.</summary>
+        /// <summary>Crit boosted: a pulsing team-coloured glow around the weapon hand.</summary>
         private void UpdateCritGlow(bool on)
         {
             if (on && critLight == null)
@@ -256,7 +264,7 @@ namespace TFVR.Client
             HasFlag = latest.HasFlag;
             var show = latest.Alive && Teams.IsPlaying(latest.Team);
             if (gameObject.activeSelf != show) gameObject.SetActive(show);
-            if (!show) return;
+            if (!show) { wasProtected = wasCritBoosted = false; return; }
 
             var feet = p.Position.ToUnity();
             transform.position = feet;
@@ -287,6 +295,12 @@ namespace TFVR.Client
                 shield.Update(feet, feet + p.HeadPos.ToUnity() * bodyScale, off.forward, Time.deltaTime);
             }
             UpdateCritGlow(latest.CritBoosted);
+            protectGlow.Update(latest.Protected, MaterialLibrary.TeamColor(Team), bodyParts, weapon);
+            // A charged beam starts or stops working on them: heard from where they are.
+            if (latest.Protected != wasProtected) GameApp.I.Sounds.Play(latest.Protected ? "charge_protect" : "charge_over", Head.position, 0.7f);
+            if (latest.CritBoosted != wasCritBoosted) GameApp.I.Sounds.Play(latest.CritBoosted ? "charge_crits" : "charge_over", Head.position, 0.6f);
+            wasProtected = latest.Protected;
+            wasCritBoosted = latest.CritBoosted;
 
             var cam = Camera.main;
             nameTag.transform.position = Head.position + Vector3.up * 0.3f;
@@ -313,6 +327,9 @@ namespace TFVR.Client
             if (beaming && weapon != null)
             {
                 others.TryGetValue(latest.BeamTargetId, out var tgt);
+                var charged = def.BeamCharge == BeamCharge.Protect && latest.Protected || def.BeamCharge == BeamCharge.Crits && tgt.Latest.CritBoosted;
+                beam.widthMultiplier = charged ? Effects.ChargedBeamWidth : 0.04f;
+                weapon.SetCharge(charged ? 1f : 0.3f); // how full it really is, only its owner knows
                 Effects.SetBeam(beam, weapon.Muzzle.position, weapon.Muzzle.forward, tgt.transform.position + Vector3.up * 1.1f);
             }
             if (loop != null)
@@ -327,10 +344,12 @@ namespace TFVR.Client
         {
             Id = s.Id, Team = s.Team, Alive = s.Alive, HasFlag = s.HasFlag, Firing = s.Firing, Grounded = s.Grounded,
             ClassId = s.ClassId, ActiveSlot = s.ActiveSlot, WeaponIndex = s.WeaponIndex, ShieldUp = s.ShieldUp,
-            ShieldWeapon = s.ShieldWeapon, CritBoosted = s.CritBoosted,
+            ShieldWeapon = s.ShieldWeapon, CritBoosted = s.CritBoosted, Protected = s.Protected,
             Health = s.Health, BeamTargetId = s.BeamTargetId, Pose = pose,
         };
 
         public string DisplayName => displayName;
+
+        private void OnDestroy() => protectGlow?.Destroy();
     }
 }

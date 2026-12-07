@@ -20,6 +20,11 @@ namespace TFVR.Client
             public Transform Spinner; // minigun barrels
             /// <summary>Rifle scope: the eyepiece (rear lens, +Z looks out of the scope) and the bolt handle.</summary>
             public Transform ScopeEye, Bolt;
+            /// <summary>Heal beams with a charge: what fills the glass tank on top. Null on other guns.</summary>
+            public Transform Tank;
+            /// <summary>Every solid piece of the model (not what gets attached later, like the scope's picture).</summary>
+            public Renderer[] Parts;
+            public void SetCharge(float charge) { if (Tank != null) Tank.localScale = new Vector3(1, 1, Mathf.Max(0.01f, charge)); }
             /// <summary>Where hands-on reloads go in (shell port, rocket tube ends, grenade drum, magazine well).
             /// A round touching ANY of these loads; LoadPort is the first one.</summary>
             public readonly System.Collections.Generic.List<Transform> LoadPorts = new System.Collections.Generic.List<Transform>();
@@ -83,6 +88,39 @@ namespace TFVR.Client
                     Part(root, PrimitiveType.Sphere, new Vector3(0, 0.02f, 0.32f), new Vector3(0.06f, 0.06f, 0.06f), mats.Unlit(teamColor));
                     b.Muzzle = muzzle(0.34f, 0.02f);
                     break;
+                case "guardian":
+                case "fury":
+                {
+                    // Heal beams with a charge: a glass tank on top that fills up, and prongs around a glowing core. The
+                    // Guardian (protects) is white and gold with a closed crown; the Fury (crits) dark and green with spikes.
+                    var fury = model == "fury";
+                    var shell = fury ? mats.Lit(new Color(0.24f, 0.25f, 0.28f), 0.55f, 0.5f) : mats.Lit(new Color(0.88f, 0.87f, 0.83f), 0.5f);
+                    var accent = fury ? new Color(0.3f, 1f, 0.12f) : new Color(1f, 0.66f, 0.05f);
+                    const float tankY = 0.08f, tankBack = -0.045f, tankLength = 0.16f;
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.04f), new Vector3(0.07f, 0.08f, 0.21f), shell);
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.04f), new Vector3(0.076f, 0.03f, 0.13f), team);
+                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.08f, -0.02f), new Vector3(0.035f, 0.1f, 0.045f), dark);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0, 0.17f), new Vector3(0.075f, 0.03f, 0.075f), team, 90);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0, 0.22f), new Vector3(0.05f, 0.03f, 0.05f), metal, 90);
+                    Part(root, PrimitiveType.Sphere, new Vector3(0, 0, 0.27f), Vector3.one * 0.045f, mats.Unlit(accent));
+                    var prongs = fury ? 3 : 4;
+                    for (var i = 0; i < prongs; i++)
+                    {
+                        var around = Quaternion.Euler(0, 0, 90f + i * 360f / prongs);
+                        var prong = Part(root, PrimitiveType.Cube, around * new Vector3(fury ? 0.045f : 0.036f, 0, 0.275f), new Vector3(0.012f, 0.014f, fury ? 0.13f : 0.09f), metal);
+                        prong.transform.localRotation = around * Quaternion.Euler(0, fury ? 14f : -8f, 0); // spread open / closing in
+                    }
+                    foreach (var z in new[] { tankBack, tankBack + tankLength })
+                        Part(root, PrimitiveType.Cylinder, new Vector3(0, tankY, z), new Vector3(0.066f, 0.007f, 0.066f), fury ? dark : mats.Lit(new Color(0.85f, 0.66f, 0.25f), 0.7f, 0.8f), 90);
+                    b.Tank = new GameObject("Charge").transform;
+                    b.Tank.SetParent(root.transform, false);
+                    b.Tank.localPosition = new Vector3(0, tankY, tankBack);
+                    Part(b.Tank.gameObject, PrimitiveType.Cylinder, new Vector3(0, 0, tankLength * 0.5f), new Vector3(0.046f, tankLength * 0.5f, 0.046f), mats.Unlit(accent), 90);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, tankY, tankBack + tankLength * 0.5f), new Vector3(0.056f, tankLength * 0.5f, 0.056f), mats.Unlit(new Color(0.75f, 0.88f, 1f, 0.12f)), 90);
+                    b.SetCharge(0);
+                    b.Muzzle = muzzle(0.33f);
+                    break;
+                }
                 case "syringe":
                     Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.05f), new Vector3(0.06f, 0.08f, 0.22f), mats.Lit(new Color(0.8f, 0.82f, 0.85f), 0.5f));
                     Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.07f, 0.08f), new Vector3(0.05f, 0.1f, 0.05f), mats.Lit(new Color(0.4f, 0.9f, 0.5f, 1f), 0.8f), 90);
@@ -149,6 +187,7 @@ namespace TFVR.Client
                     b.Muzzle = muzzle(0.45f);
                     break;
             }
+            b.Parts = root.GetComponentsInChildren<Renderer>();
             return b;
         }
 

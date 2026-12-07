@@ -1,6 +1,7 @@
-// Mender (medic): heal beam chain and speed match. The stock Heal Beam builds a kritz charge; the Triage Beam
-// is always on and auto-targets, doubles your walk speed and carries the barrier shield (main trigger while the
-// beam is out; Special / off-hand trigger otherwise).
+// Mender (medic): heal beam chain and speed match. The Guardian Beam (stock) and the Fury Beam work like TF2's two
+// classic medi guns: healing fills a charge that protects medic and patient, or gives the patient crits. The Triage
+// Beam is always on and auto-targets, speeds up your walk and carries the barrier shield (hold the main trigger while
+// the beam is out; hold Special / off-hand trigger otherwise).
 using System.Collections.Generic;
 
 namespace TFVR.Shared.Game
@@ -10,30 +11,44 @@ namespace TFVR.Shared.Game
         private static ClassDef Mender() => new ClassDef
         {
             Id = "mender", Name = "Mender", Color = "#5fb49c",
-            Description = "Heals and overheals teammates with the beam, and charges kritz or a barrier shield. Regenerates.",
+            Description = "Heals and overheals teammates with the beam. Pick a beam that protects, one that gives crits, or a barrier shield. Regenerates.",
             Health = 150, Speed = 4.0f, Regen = 3,
-            Weapons = { "heal_beam", "syringe_gun", "bonesaw" },
+            Weapons = { "guardian_beam", "syringe_gun", "bonesaw" },
         };
 
         private static IEnumerable<WeaponDef> MenderWeapons() => new[]
         {
             // ---------------------------------------------------------------- primary
+            // Owner 2026-12-06: replicas of TF2's stock medi gun and the Kritzkrieg, built from scratch (the old Heal Beam is
+            // gone). The numbers are TF2's: 24 hp/s, three times that on someone not hurt for 15 s, overheal to 150%, full
+            // after 40 s (Kritzkrieg 32 s), 8 s of effect, and 8.6 m (450 units) to connect, a fifth more to keep hold.
+            // Names, look and sounds are our own because the Steam release can't use Valve's. BeamChain (dragged along
+            // when the patient is blasted) is the owner's own extra. The rules around them: ChargeTuning in
+            // ServerCore/GameServer.Combat.cs.
             new WeaponDef
             {
-                Id = "heal_beam", Name = "Heal Beam", Slot = 0, Kind = WeaponKind.Beam, Model = "beam",
-                Description = "Steady heals and big overheal. Healing charges KRITZ: Special (off-hand trigger) gives you and your patient crits.",
-                FireInterval = 0.1f, Automatic = true, Range = 12, ClipSize = 0, MaxReserve = 0, ReloadTime = 0,
-                HealRate = 30, OverhealMax = 1.5f, BeamChain = 1f, BeamMatchSpeed = true,
-                KritzBuildTime = 40f, KritzDuration = 8f, // 40 s of healing fills it; 8 s of crits
+                Id = "guardian_beam", Name = "Guardian Beam", Slot = 0, Kind = WeaponKind.Beam, Model = "guardian",
+                Description = "Hold the trigger on a teammate to heal them. Healing fills a charge: use it with Special (off-hand trigger) and nothing can hurt you or your patient.",
+                FireInterval = 0.1f, Automatic = true, Range = 8.6f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0,
+                HealRate = 24, OverhealMax = 1.5f, BeamChain = 1f, BeamMatchSpeed = true,
+                BeamCharge = BeamCharge.Protect, BeamChargeBuild = 40f, BeamChargeLasts = 8f,
+            },
+            new WeaponDef
+            {
+                Id = "fury_beam", Name = "Fury Beam", Slot = 0, Kind = WeaponKind.Beam, Model = "fury",
+                Description = "Hold the trigger on a teammate to heal them. Charges faster than the Guardian: use it with Special (off-hand trigger) and every shot of your patient is a crit.",
+                FireInterval = 0.1f, Automatic = true, Range = 8.6f, ClipSize = 0, MaxReserve = 0, ReloadTime = 0,
+                HealRate = 24, OverhealMax = 1.5f, BeamChain = 1f, BeamMatchSpeed = true,
+                BeamCharge = BeamCharge.Crits, BeamChargeBuild = 32f, BeamChargeLasts = 8f,
             },
             new WeaponDef
             {
                 Id = "triage_beam", Name = "Triage Beam", Slot = 0, Kind = WeaponKind.Beam, Model = "beam",
-                Description = "Always on: heals the most injured teammate in range by itself. Doubles your walk speed while out. Your trigger raises and lowers a barrier shield.",
+                Description = "Always on: heals the most injured teammate in range by itself. You walk 1.5x as fast while it is out. Hold the trigger to hold up a barrier shield.",
                 FireInterval = 0.1f, Automatic = true, Range = 12, ClipSize = 0, MaxReserve = 0, ReloadTime = 0,
                 HealRate = 45, OverhealMax = 1.15f, BeamChain = 1f, BeamMatchSpeed = true,
-                BeamAutoTarget = true, ActiveMoveScale = 2f,
-                BeamAlwaysOn = true, ShieldOnFire = true, // owner 2026-12-05: no trigger needed to heal; trigger = shield
+                BeamAutoTarget = true, ActiveMoveScale = 1.5f, // owner 2026-12-06: was 2
+                BeamAlwaysOn = true, ShieldOnFire = true, // owner: no trigger needed to heal; hold the trigger = shield
                 // The barrier shield: every number is explained in ShieldSpec.cs.
                 Shield = new ShieldSpec
                 {

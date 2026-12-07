@@ -365,8 +365,10 @@ namespace TFVR.Server
             p.ShieldUp = p.ShieldBroken = false;
             p.ShieldCooldownUntil = p.ShieldRegenAt = p.ShieldResistUntil = -1;
             p.ShieldAim.Valid = false;
-            p.KritzCharge = 0f;
-            p.CritBoostUntil = -1;
+            p.BeamCharge = 0f;
+            p.BeamChargeOn = false;
+            p.ProtectedUntil = -1;
+            p.ProtectedBy = null;
             p.ActiveSlot = 0;
             p.SpawnedAt = Now;
             p.RespawnAt = -1;

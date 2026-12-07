@@ -1,6 +1,6 @@
 // Runs every method marked [Test]. Exit code 0 = all passed.
 //   dotnet run --project Server/TFVR.Tests              all tests
-//   dotnet run --project Server/TFVR.Tests -- reload    only tests whose name contains "reload"
+//   dotnet run --project Server/TFVR.Tests -- reload    only tests whose (group's) name contains "reload"
 using System;
 using System.Diagnostics;
 using System.Linq;
@@ -36,7 +36,7 @@ namespace TFVR.Tests
                 .SelectMany(t => t.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
                 .Select(m => (method: m, test: m.GetCustomAttribute<TestAttribute>()))
                 .Where(x => x.test != null)
-                .Where(x => args.Length == 0 || args.Any(a => x.method.Name.Contains(a, StringComparison.OrdinalIgnoreCase)))
+                .Where(x => args.Length == 0 || args.Any(a => (x.method.DeclaringType.Name + "." + x.method.Name).Contains(a, StringComparison.OrdinalIgnoreCase)))
                 .OrderBy(x => x.method.DeclaringType.Name).ThenBy(x => x.method.Name).ToList();
             var failed = 0;
             foreach (var (method, test) in tests)

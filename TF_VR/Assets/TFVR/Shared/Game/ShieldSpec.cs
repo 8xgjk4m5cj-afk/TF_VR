@@ -1,5 +1,5 @@
 // A barrier shield carried by a weapon (WeaponDef.Shield): a curved, translucent wall around the body, steered by
-// the off hand and opened/closed with the Special button (off-hand trigger). It runs on an energy bar: open, it
+// the off hand and open while the Special button (off-hand trigger) is held. It runs on an energy bar: open, it
 // drains by itself and from every hit it stops; closed, it refills after a short delay. Emptying the bar forces a
 // cooldown before it can be opened again. Every number here can be overridden per server in gamedefs.json
 // ("shield": { ... } inside the weapon).
@@ -46,7 +46,7 @@ namespace TFVR.Shared.Game
         {
             double Width(float d) => 2.0 * d * Math.Sin(Arc * 0.5 * Math.PI / 180.0);
             var openFor = Drain > 0 ? $", open {F(Energy / Drain)} s untouched" : "";
-            return $"barrier shield (Special / off-hand trigger): {F(Arc)} degrees, curved, {F(MinDistance)}-{F(Distance)} m out " +
+            return $"barrier shield (hold Special / off-hand trigger): {F(Arc)} degrees, curved, {F(MinDistance)}-{F(Distance)} m out " +
                    $"({F((float)Width(MinDistance))}-{F((float)Width(Distance))} m wide), {F(Height)} m tall; {F(Energy)} energy, " +
                    $"drains {F(Drain)}/s while open{openFor} and {F(DamageScale)} per damage stopped; refills {F(RegenSlow)}-{F(RegenFast)}/s " +
                    $"{F(RegenDelay)} s after closing; empty = {F(Cooldown)} s cooldown and {F(BreakResist * 100)}% less damage for {F(BreakResistTime)} s";

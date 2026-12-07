@@ -16,7 +16,7 @@ namespace TFVR.Client
     ///
     /// Defaults (right-handed): left stick move, right stick turn, right trigger fire, right grip alt-fire,
     /// A jump, B next weapon, right stick click reload, X menu (recenters the menu in the boot world), Y scoreboard,
-    /// left trigger Special (the Mender's barrier shield or kritz).
+    /// left trigger Special (the Mender's barrier shield or beam charge).
     /// The left controller's menu button always opens the menu too, so you can't lock yourself out.
     /// Desktop: WASD move, mouse look, LMB fire, RMB alt-fire, F / middle mouse Special, Space jump, 1-3 / wheel weapons, R reload,
     /// Tab scoreboard, Esc menu, T chat.
@@ -51,7 +51,7 @@ namespace TFVR.Client
 
         public static string ActionLabel(string action) => action switch
         {
-            "AltFire" => "Alt-fire / detonate", "Special" => "Special (shield / kritz)", "NextWeapon" => "Next weapon", "PrevWeapon" => "Previous weapon",
+            "AltFire" => "Alt-fire / detonate", "Special" => "Special (shield / beam charge)", "NextWeapon" => "Next weapon", "PrevWeapon" => "Previous weapon",
             "Grab" => "Grab ammo (hip pouch)", "Reload" => "Reload button",
             "Menu" => "Menu (recenter in boot world)", _ => action,
         };

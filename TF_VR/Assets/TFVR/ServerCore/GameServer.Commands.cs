@@ -39,7 +39,7 @@ namespace TFVR.Server
             MpWaitingTime = c.Register("mp_waitingforplayers_time", "20", CvarFlags.None, "Warm-up seconds before the first round", 0, 300);
             MpBonusRoundTime = c.Register("mp_bonusroundtime", "10", CvarFlags.None, "Seconds of humiliation after a round", 3, 30);
             MpSpawnProtect = c.Register("mp_spawnprotection", "1.5", CvarFlags.None, "Seconds of damage immunity after spawning", 0, 10);
-            MpRandomCrits = c.Register("tf_weapon_criticals", "1", CvarFlags.ServerInfo | CvarFlags.Notify, "Random critical hits (kritz crits always work)", 0, 1);
+            MpRandomCrits = c.Register("tf_weapon_criticals", "1", CvarFlags.ServerInfo | CvarFlags.Notify, "Random critical hits (a charged Fury Beam's crits always work)", 0, 1);
             MpIdleKick = c.Register("mp_idle_kick_minutes", "0", CvarFlags.None, "Kick idle players after N minutes (0 = off)", 0, 120);
             KothTimer = c.Register("tfvr_koth_timer", "180", CvarFlags.ServerInfo, "King of the Hill: seconds a team must own the point", 10, 3600);
             KothUnlock = c.Register("tfvr_koth_unlock", "30", CvarFlags.ServerInfo, "King of the Hill: seconds before the point unlocks", 0, 600);

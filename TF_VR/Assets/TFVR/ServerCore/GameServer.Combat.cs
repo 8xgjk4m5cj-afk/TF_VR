@@ -69,18 +69,17 @@ namespace TFVR.Server
                     p.Health = Math.Min(p.MaxHealth, p.Health + cls.Regen * dt);
                 if (p.Health > p.MaxHealth)
                     p.Health = Math.Max(p.MaxHealth, p.Health - p.MaxHealth * 0.5f / 15f * dt);
-                // Special button (off-hand trigger): the shield of a shield weapon, or a kritz beam's charge.
+                // Special button (off-hand trigger): hold up the shield of a shield weapon, or use a heal beam's charge.
                 var special = (p.Buttons & StateButtons.Special) != 0;
                 var specialPressed = special && !p.SpecialWasDown;
                 p.SpecialWasDown = special;
-                // A weapon with ShieldOnFire (Triage Beam) makes the main trigger the shield button while it's held.
-                var fireDown = (p.Buttons & StateButtons.Fire) != 0;
-                var firePressed = fireDown && !p.FireWasDown;
-                p.FireWasDown = fireDown;
-                var shieldPressed = specialPressed || (firePressed && p.Active?.Def != null && p.Active.Def.ShieldOnFire);
-                if (p.ShieldSpec != null) UpdateShield(p, shieldPressed, dt);
-                var kritzBeam = KritzBeam(p);
-                if (kritzBeam != null) UpdateKritz(p, kritzBeam, specialPressed);
+                // A weapon with ShieldOnFire (Triage Beam) makes the main trigger a shield button too while it's out.
+                var shieldHeld = special || ((p.Buttons & StateButtons.Fire) != 0 && p.Active?.Def != null && p.Active.Def.ShieldOnFire);
+                var shieldPressed = shieldHeld && !p.ShieldWasHeld;
+                p.ShieldWasHeld = shieldHeld;
+                if (p.ShieldSpec != null) UpdateShield(p, shieldHeld, shieldPressed, dt);
+                var beam = ChargeBeam(p);
+                if (beam != null) UpdateBeamCharge(p, beam, specialPressed, dt);
 
                 for (var i = 0; i < p.Weapons.Length; i++)
                 {
@@ -119,20 +118,21 @@ namespace TFVR.Server
         // ------------------------------------------------------------------ barrier shield (WeaponDef.Shield)
 
         /// <summary>
-        /// The Special button (off-hand trigger) opens and closes the shield whenever it isn't in cooldown. Open, it
+        /// The shield is open while its button is held (Special / off-hand trigger) and it isn't in cooldown. Open, it
         /// drains by itself (and from every hit it stops, see <see cref="DamageShield"/>); closed, it refills after
         /// RegenDelay, slowly when low and faster when high. Hitting zero closes it, forces Cooldown seconds before it
-        /// can refill or open again, and gives the owner alone BreakResist for a moment to retreat.
+        /// can refill or open again, and gives the owner alone BreakResist for a moment to retreat. After that it takes a
+        /// new press, so a button still held doesn't open it again on its first drop of energy.
         /// </summary>
-        private void UpdateShield(ServerPlayer p, bool specialPressed, float dt)
+        private void UpdateShield(ServerPlayer p, bool held, bool pressed, float dt)
         {
             var s = p.ShieldSpec;
-            if (specialPressed)
+            if (pressed)
             {
-                if (p.ShieldUp) { p.ShieldUp = false; p.ShieldRegenAt = Now + s.RegenDelay; }
-                else if (p.ShieldBroken) SendMessage(p, MessageKind.Hint, "Shield cooling down", 1.2f);
+                if (p.ShieldBroken) SendMessage(p, MessageKind.Hint, "Shield cooling down", 1.2f);
                 else if (p.ShieldHp > 0) { p.ShieldUp = true; p.ShieldAim.Valid = false; }
             }
+            else if (p.ShieldUp && !held) { p.ShieldUp = false; p.ShieldRegenAt = Now + s.RegenDelay; }
             if (p.ShieldBroken && Now >= p.ShieldCooldownUntil)
             {
                 p.ShieldBroken = false;
@@ -165,34 +165,63 @@ namespace TFVR.Server
             SendMessage(owner, MessageKind.Center, "SHIELD DOWN - fall back!", 2f);
         }
 
-        // ------------------------------------------------------------------ kritz (WeaponDef.KritzBuildTime)
+        // ------------------------------------------------------------------ heal beam charge (WeaponDef.BeamCharge)
 
-        /// <summary>Special with a full charge: crits for you and your patient for KritzDuration seconds.</summary>
-        private void UpdateKritz(ServerPlayer p, WeaponDef beam, bool specialPressed)
+        /// <summary>The rules around a heal beam's charge; TF2's numbers (owner 2026-12-06: replicas of its medi guns).
+        /// How long it takes to fill and how long it lasts is per weapon: Roster/Mender.cs.</summary>
+        public static class ChargeTuning
         {
-            if (!specialPressed) return;
-            if (Now < p.CritBoostUntil) return;
-            if (p.KritzCharge < 1f) { SendMessage(p, MessageKind.Hint, $"Kritz {(int)(p.KritzCharge * 100)}%", 1f); return; }
-            p.KritzCharge = 0f;
-            p.CritBoostUntil = Now + beam.KritzDuration;
-            SendMessage(p, MessageKind.Center, "KRITZ!", 1.5f);
-            if (p.HealTarget != null && p.HealTarget.Alive) SendMessage(p.HealTarget, MessageKind.Center, "KRITZ! Every shot crits", 1.5f);
+            public const float ToppedUp = 0.95f;     // a patient this close to full overheal (142.5% health)...
+            public const float ToppedUpRate = 0.5f;  // ...fills the charge at this rate
+            public const float SetupRate = 3f;       // faster before the gates open
+            public const float Linger = 1f;          // s of protection left after the beam lets go or the charge runs out
+            public const float ExtraDrain = 0.5f;    // runs down this much faster per earlier patient who is still protected
         }
 
-        /// <summary>The beam in this player's loadout that builds kritz (null = none).</summary>
-        private static WeaponDef KritzBeam(ServerPlayer p)
+        /// <summary>Special uses a full charge, with the beam in hand. It then runs down to nothing over BeamChargeLasts
+        /// seconds, whatever you do, and only helps while the beam is out: Protect covers the medic and the patient, Crits
+        /// (see <see cref="IsCritBoosted"/>) only the patient.</summary>
+        private void UpdateBeamCharge(ServerPlayer p, WeaponDef beam, bool specialPressed, float dt)
         {
-            foreach (var w in p.Weapons) if (w.Def != null && w.Def.KritzBuildTime > 0) return w.Def;
+            var inHand = p.Active?.Def == beam;
+            if (specialPressed && !p.BeamChargeOn)
+            {
+                if (p.BeamCharge < 1f) SendMessage(p, MessageKind.Hint, $"Charge {(int)(p.BeamCharge * 100)}%", 1f);
+                else if (!inHand) SendMessage(p, MessageKind.Hint, $"Take out the {beam.Name} to use its charge", 2f);
+                else if (beam.BeamCharge == BeamCharge.Protect && p.HasFlag) SendMessage(p, MessageKind.Hint, "Not while you carry the flag", 2f);
+                else p.BeamChargeOn = true;
+            }
+            if (!p.BeamChargeOn) return;
+            var earlier = 0;
+            foreach (var o in Players) if (o != p && o != p.HealTarget && o.ProtectedBy == p && o.Protected(Now)) earlier++;
+            p.BeamCharge -= dt / beam.BeamChargeLasts * (1f + ChargeTuning.ExtraDrain * earlier);
+            if (p.BeamCharge <= 0) { p.BeamCharge = 0; p.BeamChargeOn = false; return; }
+            if (!inHand || beam.BeamCharge != BeamCharge.Protect) return;
+            Protect(p, p);
+            if (p.HealTarget != null) Protect(p.HealTarget, p);
+        }
+
+        private void Protect(ServerPlayer p, ServerPlayer by)
+        {
+            if (!p.Alive) return;
+            p.ProtectedUntil = Now + ChargeTuning.Linger;
+            p.ProtectedBy = by;
+            Rules.Mode?.OnPlayerProtected(p);
+        }
+
+        /// <summary>The beam in this player's loadout that builds a charge (null = none).</summary>
+        private static WeaponDef ChargeBeam(ServerPlayer p)
+        {
+            foreach (var w in p.Weapons) if (w.Def != null && w.Def.BeamCharge != BeamCharge.None) return w.Def;
             return null;
         }
 
-        /// <summary>Crit boosted right now: your own kritz, or a teammate's kritz beam on you.</summary>
+        /// <summary>Crit boosted right now: a charged Fury Beam is on you. It ends the moment the beam lets go.</summary>
         private bool IsCritBoosted(ServerPlayer p)
         {
             if (!p.Alive) return false;
-            if (Now < p.CritBoostUntil) return true;
             foreach (var m in Players)
-                if (m != p && m.Alive && m.HealTarget == p && Now < m.CritBoostUntil) return true;
+                if (m.Alive && m.BeamChargeOn && m.HealTarget == p && m.Active?.Def != null && m.Active.Def.BeamCharge == BeamCharge.Crits) return true;
             return false;
         }
 
@@ -678,7 +707,7 @@ namespace TFVR.Server
             {
                 var dist = Vec3.Distance(origin, target.Center);
                 var visible = Map.World.LineOfSight(origin, target.Center) || Map.World.LineOfSight(origin, target.HeadWorld);
-                if (!target.Alive || target.Team != p.Team || dist > def.Range * 1.25f) target = null;
+                if (!target.Alive || target.Team != p.Team || dist > def.Range * 1.2f) target = null;
                 else if (!visible)
                 {
                     if (p.HealTargetLostAt < 0) p.HealTargetLostAt = Now;
@@ -718,9 +747,14 @@ namespace TFVR.Server
             // Heals faster on patients who haven't been hurt recently (up to 3x).
             var ramp = 1f + 2f * MathUtil.Clamp01((Now - target.LastDamagedAt - 10f) / 5f);
             var cap = target.MaxHealth * def.OverhealMax;
-            // Kritz charge: full rate while it heals, half rate on a patient who is already topped up.
-            if (def.KritzBuildTime > 0 && Now >= p.CritBoostUntil)
-                p.KritzCharge = Math.Min(1f, p.KritzCharge + dt / def.KritzBuildTime * (target.Health < cap ? 1f : 0.5f));
+            if (def.BeamCharge != BeamCharge.None && !p.BeamChargeOn)
+            {
+                // (Overheal wears off every tick, so a topped-up patient is always a hair below the cap.)
+                var rate = target.Health < cap * ChargeTuning.ToppedUp ? 1f : ChargeTuning.ToppedUpRate;
+                if (Rules.State == RoundState.Setup) rate *= ChargeTuning.SetupRate;
+                rate /= Math.Max(1, Players.Count(h => h.Alive && h.HealTarget == target)); // healers on one patient share
+                p.BeamCharge = Math.Min(1f, p.BeamCharge + dt / def.BeamChargeBuild * rate);
+            }
             if (target.Health >= cap) return;
             var amount = Math.Min(def.HealRate * ramp * dt, cap - target.Health);
             target.Health += amount;
@@ -786,6 +820,7 @@ namespace TFVR.Server
                 if (attacker.Team == victim.Team && !MpFriendlyFire.Bool) return;
                 if (Now - victim.SpawnedAt < MpSpawnProtect.Float) return;
             }
+            if (victim.Protected(Now)) return; // a charged Guardian Beam (blasts still shove: ApplyImpulse is separate)
             // Holding a weapon that changes damage taken (ActiveDamageTaken), and the brief resist after a barrier breaks.
             amount *= victim.Active?.Def?.ActiveDamageTaken ?? 1f;
             if (Now < victim.ShieldResistUntil) amount *= 1f - (victim.ShieldSpec?.BreakResist ?? 0f);

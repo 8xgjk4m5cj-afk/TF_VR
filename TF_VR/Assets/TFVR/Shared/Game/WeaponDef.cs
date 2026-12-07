@@ -7,6 +7,16 @@ namespace TFVR.Shared.Game
 {
     public enum WeaponKind { Hitscan, Projectile, Beam, Melee }
 
+    /// <summary>What a heal beam's full charge does (<see cref="WeaponDef.BeamCharge"/>).</summary>
+    public enum BeamCharge
+    {
+        None,
+        /// <summary>You and your patient can't be hurt. Blasts still shove you, and you can't capture or carry a flag.</summary>
+        Protect,
+        /// <summary>Every shot of your patient is a critical hit (not yours).</summary>
+        Crits,
+    }
+
     public sealed class WeaponDef
     {
         // ---------------------------------------------------------------- identity & loadout
@@ -19,7 +29,7 @@ namespace TFVR.Shared.Game
         public string ClassId = "";
         public int Slot;
         public WeaponKind Kind = WeaponKind.Hitscan;
-        /// <summary>Client visual key: scattergun, pistol, shotgun, rocket, minigun, beam, syringe, grenade, sticky, rifle, smg, melee.</summary>
+        /// <summary>Client visual key: scattergun, pistol, shotgun, rocket, minigun, beam, guardian, fury, syringe, grenade, sticky, rifle, smg, melee.</summary>
         public string Model = "pistol";
 
         // ---------------------------------------------------------------- shooting
@@ -92,13 +102,13 @@ namespace TFVR.Shared.Game
         public bool BeamAutoTarget;
         /// <summary>Beam: heals whenever it is held, without the trigger (frees the trigger for <see cref="ShieldOnFire"/>).</summary>
         public bool BeamAlwaysOn;
-        /// <summary>While this weapon is held, the main trigger (Fire) opens/closes the barrier shield. Special still
-        /// works too, and is the shield button while another weapon is out.</summary>
+        /// <summary>While this weapon is held, holding the main trigger (Fire) keeps the barrier shield open. Special
+        /// does the same, and is the shield button while another weapon is out.</summary>
         public bool ShieldOnFire;
-        /// <summary>Beam: seconds of healing to fill the kritz charge (0 = no charge). When full, the Special button
-        /// (off-hand trigger) gives you and your patient guaranteed crits for KritzDuration seconds.</summary>
-        public float KritzBuildTime;
-        public float KritzDuration = 8f;
+        /// <summary>Beam: healing fills a charge; when it is full, Special (off-hand trigger) uses it up for this effect.</summary>
+        public BeamCharge BeamCharge;
+        public float BeamChargeBuild = 40f; // s of healing to fill it
+        public float BeamChargeLasts = 8f;  // s it lasts
 
         // ---------------------------------------------------------------- barrier shield (ShieldSpec.cs)
         /// <summary>A barrier shield this weapon gives while it is in your loadout (null = none).</summary>
@@ -166,13 +176,15 @@ namespace TFVR.Shared.Game
             if (Pierce > 0) notes.Add($"bullets pierce {Pierce} bod{(Pierce == 1 ? "y" : "ies")} (collaterals)");
             if (HitKnockback > 0) notes.Add($"shoves targets up to {F(HitKnockback)} m/s");
             if (BeamAlwaysOn) notes.Add("beam always on while held");
-            if (ShieldOnFire) notes.Add("trigger opens/closes the shield while held");
+            if (ShieldOnFire) notes.Add("hold the trigger to keep the shield open");
             if (SelfDamageNeedsEnemyHit) notes.Add("no self-damage unless the blast also hits an enemy");
             else if (SplashRadius > 0) notes.Add($"self-damage x{F(SelfDamageScale)}");
             if (Crosshair) notes.Add(CrosshairStyle == "ring" ? "VR spread-ring crosshair" : "VR crosshair");
             if (CritChance >= 0) notes.Add(CritChance > 0 ? $"{F(CritChance * 100)}% random crits" : "no random crits");
             if (BeamAutoTarget) notes.Add("auto-heals the most injured teammate in range");
-            if (KritzBuildTime > 0) notes.Add($"kritz: {F(KritzBuildTime)} s of healing charges {F(KritzDuration)} s of crits (Special)");
+            if (BeamCharge != BeamCharge.None)
+                notes.Add($"charge: {F(BeamChargeBuild)} s of healing, then Special " +
+                          (BeamCharge == BeamCharge.Protect ? "protects you and your patient from all damage" : "makes every shot of your patient a crit") + $" for {F(BeamChargeLasts)} s");
             if (Shield != null) notes.Add(Shield.Describe());
             if (BeamChain > 0) notes.Add("pulls the healer along when the patient is blasted");
             if (BeamMatchSpeed) notes.Add("healer matches a faster patient's speed");
@@ -211,7 +223,7 @@ namespace TFVR.Shared.Game
             .Set("beamChain", BeamChain).Set("beamMatchSpeed", BeamMatchSpeed)
             .Set("lifeSteal", LifeSteal).Set("maxHealthBonus", MaxHealthBonus).Set("activeDamageTaken", ActiveDamageTaken)
             .Set("crosshairStyle", CrosshairStyle).Set("critChance", CritChance).Set("beamAutoTarget", BeamAutoTarget)
-            .Set("kritzBuildTime", KritzBuildTime).Set("kritzDuration", KritzDuration)
+            .Set("beamCharge", BeamCharge.ToString().ToLowerInvariant()).Set("beamChargeBuild", BeamChargeBuild).Set("beamChargeLasts", BeamChargeLasts)
             .Set("scopeZoom", ScopeZoom).Set("pierce", Pierce).Set("hitKnockback", HitKnockback).Set("selfKnockback", SelfKnockback)
             .Set("beamAlwaysOn", BeamAlwaysOn).Set("shieldOnFire", ShieldOnFire)
             .Set("shield", Shield != null ? Shield.ToJson() : JsonValue.Null);
@@ -255,8 +267,9 @@ namespace TFVR.Shared.Game
                 CrosshairStyle = j["crosshairStyle"].AsString(d.CrosshairStyle).Trim().ToLowerInvariant(),
                 CritChance = MathUtil.Clamp(j["critChance"].AsFloat(d.CritChance), -1f, 1f),
                 BeamAutoTarget = j["beamAutoTarget"].AsBool(d.BeamAutoTarget),
-                KritzBuildTime = Math.Max(0, j["kritzBuildTime"].AsFloat(d.KritzBuildTime)),
-                KritzDuration = Math.Max(0, j["kritzDuration"].AsFloat(d.KritzDuration)),
+                BeamCharge = Enum.TryParse<BeamCharge>(j["beamCharge"].AsString(d.BeamCharge.ToString()), true, out var charge) ? charge : d.BeamCharge,
+                BeamChargeBuild = Math.Max(0.1f, j["beamChargeBuild"].AsFloat(d.BeamChargeBuild)),
+                BeamChargeLasts = Math.Max(0.1f, j["beamChargeLasts"].AsFloat(d.BeamChargeLasts)),
                 ScopeZoom = MathUtil.Clamp(j["scopeZoom"].AsFloat(d.ScopeZoom), 0f, 20f),
                 Pierce = MathUtil.Clamp(j["pierce"].AsInt(d.Pierce), 0, 16),
                 HitKnockback = MathUtil.Clamp(j["hitKnockback"].AsFloat(d.HitKnockback), 0f, 40f),

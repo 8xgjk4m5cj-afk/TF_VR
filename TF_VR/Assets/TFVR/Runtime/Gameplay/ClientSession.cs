@@ -616,13 +616,10 @@ namespace TFVR.Client
             App.Hud.SetHealth(Local.Health, Local.MaxHealth > 0 ? Local.MaxHealth : cls?.Health ?? 100, Alive && serverAlive);
             if (Alive && Weapons != null) App.Hud.SetWeapon(Weapons.Current, Local.Clip[Weapons.Slot], Local.Reserve[Weapons.Slot], (Local.ReloadingMask & (1 << Weapons.Slot)) != 0);
             else App.Hud.SetWeapon(null, 0, 0, false);
-            // Special line above the ammo: barrier shield energy, kritz charge, or "crits active" on a kritzed patient.
+            // Special line above the ammo: barrier shield energy or a heal beam's charge.
             var hasShield = Alive && Weapons?.ShieldWeapon != null;
-            var kritz = Alive ? Weapons?.KritzWeapon : null;
             App.Hud.SetShield(hasShield, Local.ShieldFraction, Local.ShieldUp, Local.ShieldBroken, Local.ShieldResist);
-            if (!hasShield) App.Hud.SetKritz(Alive && (kritz != null || Local.CritBoosted), kritz != null, Local.KritzCharge, Local.CritBoosted);
-            if (Alive && Local.CritBoosted && !wasCritBoosted) App.Sounds.Play2D("kritz", 0.8f);
-            wasCritBoosted = Alive && Local.CritBoosted;
+            UpdateBeamCharge(Alive ? Weapons?.ChargeBeam : null, !hasShield);
             if (!Alive && Teams.IsPlaying(LocalTeam))
             {
                 var left = Local.RespawnIn > 0 ? Local.RespawnIn : Mathf.Max(0, RespawnAt - Time.time);
@@ -639,7 +636,43 @@ namespace TFVR.Client
             }
         }
 
-        private bool wasCritBoosted;
+        // Heal beam charges: what was going on last frame, to announce changes once.
+        private bool chargeWasReady, wasProtected, wasCritBoosted;
+
+        /// <summary>Your own beam's charge filling, ready and in use, and what a charged beam (yours or a teammate's) does
+        /// for you.</summary>
+        private void UpdateBeamCharge(WeaponDef beam, bool onHud)
+        {
+            var isProtected = Alive && Local.Protected;
+            var critBoosted = Alive && Local.CritBoosted;
+            if (onHud)
+            {
+                if (beam != null) App.Hud.SetBeamCharge(beam.BeamCharge, Local.BeamCharge, Local.BeamChargeOn || isProtected || critBoosted);
+                else App.Hud.SetBeamCharge(isProtected ? BeamCharge.Protect : critBoosted ? BeamCharge.Crits : BeamCharge.None, 1f, true);
+            }
+
+            var ready = beam != null && Local.BeamCharge >= 1f;
+            if (ready && !chargeWasReady)
+            {
+                App.Sounds.Play2D("charge_ready", 0.8f);
+                App.Haptic(0.5f, 0.15f);
+                var button = App.IsXR ? RigInput.OptionLabel(App.Settings, RigInput.BindingFor(App.Settings, "Special")) : "F";
+                App.Hud.Hint($"{beam.Name} charged: {button} to use it", 4f);
+            }
+            chargeWasReady = ready;
+
+            // The medic with a charged Fury Beam hears it too, though the crits are only for the patient.
+            var givesCrits = beam != null && beam.BeamCharge == BeamCharge.Crits && Local.BeamChargeOn;
+            Announce(isProtected, ref wasProtected, "charge_protect", "PROTECTED: nothing can hurt you");
+            Announce(critBoosted || givesCrits, ref wasCritBoosted, "charge_crits", critBoosted ? "EVERY SHOT CRITS" : "Your patient's shots all crit");
+        }
+
+        private void Announce(bool on, ref bool was, string sound, string says)
+        {
+            if (on != was) App.Sounds.Play2D(on ? sound : "charge_over", 0.8f);
+            if (on && !was) App.Hud.Center(says, 1.5f);
+            was = on;
+        }
 
         private Team TeamOf(byte playerId) => Players.TryGetValue(playerId, out var info) ? info.Team : Team.Unassigned;
 

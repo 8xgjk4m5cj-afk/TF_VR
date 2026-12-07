@@ -337,6 +337,9 @@ namespace TFVR.Client
             return lr;
         }
 
+        /// <summary>A heal beam while its charge is in use: thick and throbbing.</summary>
+        public static float ChargedBeamWidth => 0.12f + 0.03f * Mathf.Sin(Time.time * 18f);
+
         /// <summary>Curved beam from a to b (bends with the aim direction like a heal gun).</summary>
         public static void SetBeam(LineRenderer lr, Vector3 a, Vector3 aimDir, Vector3 b)
         {

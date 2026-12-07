@@ -79,7 +79,7 @@ namespace TFVR.Tests
         {
             var notTimes = new HashSet<string>
             {
-                "ServerPlayer.Health", "ServerPlayer.BodyScale", "ServerPlayer.PingMs", "ServerPlayer.ShieldHp", "ServerPlayer.KritzCharge",
+                "ServerPlayer.Health", "ServerPlayer.BodyScale", "ServerPlayer.PingMs", "ServerPlayer.ShieldHp", "ServerPlayer.BeamCharge",
                 "ServerPlayer.MatchedSpeed", "ServerPlayer.ImpulseSpeedAllowance", "ServerPlayer.HealingDone", "ServerPlayer.ChatAllowance",
                 "BotBrain.Yaw", "BotBrain.StrafeSign", "BotBrain.JumpsUsed", "BotBrain.StuckTimer", "WeaponState.SpinUp",
                 "GameServer.nextHeartbeat", // internet server list only; LoadLevel brings it forward when that is in use

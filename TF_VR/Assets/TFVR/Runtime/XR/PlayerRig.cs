@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TFVR.Shared;
 using TFVR.Shared.Net;
 using Unity.XR.CoreUtils;
@@ -44,6 +45,7 @@ namespace TFVR.Client
         /// <summary>The original grip-tilted mount, kept for the minigun (player preference).</summary>
         public Transform GripMount { get; private set; }
         private GameObject leftGlove, rightGlove;
+        public Renderer[] GloveParts { get; private set; }
         private bool pointersEnabled = true;
 
         public static PlayerRig Create(bool xr, AppSettings settings, Material laserMaterial, Material gloveMaterial)
@@ -67,6 +69,9 @@ namespace TFVR.Client
             else rig.BuildDesktop();
             rig.leftGlove = BuildGlove(rig.LeftHand, gloveMaterial, true);
             rig.rightGlove = BuildGlove(rig.RightHand, gloveMaterial, false);
+            var gloves = new List<Renderer>(rig.leftGlove.GetComponentsInChildren<Renderer>(true));
+            gloves.AddRange(rig.rightGlove.GetComponentsInChildren<Renderer>(true));
+            rig.GloveParts = gloves.ToArray();
             rig.WeaponMount = new GameObject("Weapon Mount").transform;
             rig.WeaponMount.SetParent(xr ? rig.WeaponAim : rig.WeaponHand, false);
             rig.GripMount = new GameObject("Grip Mount").transform;
@@ -219,8 +224,7 @@ namespace TFVR.Client
 
         public void SetGloveColor(Color c)
         {
-            foreach (var r in GetComponentsInChildren<Renderer>(true))
-                if (r.transform.parent != null && r.transform.parent.name == "Glove") r.material.color = c;
+            foreach (var r in GloveParts) r.material.color = c;
         }
 
         public void SetGlovesVisible(bool left, bool right)

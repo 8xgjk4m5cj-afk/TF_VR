@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using TFVR.Server;
+using TFVR.Shared;
 using TFVR.Shared.Game;
 using TFVR.Shared.Net;
 using UnityEngine;
@@ -158,6 +160,13 @@ namespace TFVR.Client
                 case "menu": if (a[1] == "open") App.OpenMenu(new PausePage(), true); else App.CloseMenus(); return null;
                 case "hp": App.Hud.SetHealth((int)F(1), (int)F(2), true); return null;
                 case "teleport": App.Rig.Teleport(new Vector3(F(1), F(2), F(3)), F(4)); return null;
+                // ---- hosted server: place x y z yaw (you) | statue team class weapon x y z yaw (a bot that stands still) | charge 0..1 (your heal beam)
+                case "place":
+                    App.Rig.Teleport(new Vector3(F(1), F(2), F(3)), F(4));
+                    OnServer(g => g.ForceSetPosition(g.PlayerById(App.Session.LocalId), new Vec3(F(1), F(2), F(3)), Vec3.Zero));
+                    return null;
+                case "statue": OnServer(g => Statue(g, a[1] == "red" ? Team.Red : Team.Blue, a[2], a[3], new Vec3(F(4), F(5), F(6)), F(7))); return null;
+                case "charge": OnServer(g => g.PlayerById(App.Session.LocalId).BeamCharge = F(1)); return null;
                 // ---- pictures: shot name [fov] (middle of the head) | eyes name | world name x y z atx aty atz [fov]
                 case "shot": Picture(a[1], App.Rig.Head.position, App.Rig.Head.rotation, F(2, EyeFov), 0); return null;
                 case "eyes":
@@ -235,6 +244,33 @@ namespace TFVR.Client
             App.Session.JoinClass(index);
         }
 
+        private static int serverSteps;
+
+        /// <summary>Runs something on the hosted server's own thread.</summary>
+        private static void OnServer(Action<GameServer> what)
+        {
+            var server = App.Listen.Server;
+            var name = "pretend_" + ++serverSteps;
+            server.Commands.RegisterCommand(name, "", (ctx, a) => what(server));
+            App.Listen.Command(name);
+        }
+
+        private static void Statue(GameServer g, Team team, string classId, string weaponId, Vec3 at, float yaw)
+        {
+            var bot = g.AddBot(team, g.Defs.ClassIndexOf(classId));
+            g.Spawn(bot);
+            bot.Bot = null; // no brain: stays put
+            var index = g.Defs.WeaponIndexOf(weaponId);
+            var def = g.Defs.Weapon(index);
+            if (def != null)
+            {
+                bot.Weapons[def.Slot].WeaponIndex = index;
+                bot.Weapons[def.Slot].Def = def;
+                bot.ActiveSlot = (byte)def.Slot;
+            }
+            bot.Pose = PlayerPose.Standing(at, yaw);
+        }
+
         private IEnumerator SwitchTo(int slot)
         {
             var weaponHand = App.Rig.LeftHanded ? left : right;
@@ -281,6 +317,7 @@ namespace TFVR.Client
                 case "menu": return App.Menu.Visible;
                 case "clip": { var n = arg.Split(' '); return s != null && s.Local.Clip[s.Weapons.Slot] == int.Parse(n[0]) && (n.Length < 2 || s.Local.Reserve[s.Weapons.Slot] == int.Parse(n[1])); }
                 case "scoped": return s?.Weapons != null && s.Weapons.Scoped;
+                case "shield": return s != null && s.Local.ShieldUp;
                 case "weapon": return s?.Weapons?.Current != null && s.Weapons.Current.Id == arg;
                 default: throw new ArgumentException("can't check \"" + what + "\"");
             }

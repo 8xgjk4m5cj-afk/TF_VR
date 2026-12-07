@@ -26,23 +26,20 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
   (ordinary jumps: a pushed stick sets air speed, up to run speed; blast jumps stay steer-only). Lower numbers bring
   back gradual acceleration.
 
-- In-game HUD (2026-12-05): **Helmet** look is the default (pale-cyan clusters angled toward the eye, `Hud.HelmetTuning`);
-  the original look stays as **Classic** (Settings → "Helmet HUD" off). Playtest pending: if the owner rejects the
-  helmet look, default `AppSettings.HelmetHud` to false.
-- VR HUD rules (owner, 2026-12-05): it must feel **etched into the eyes, at infinite distance**, never like an object
-  in front of you, and **nothing in the middle of the view**. So (`Hud.VrTuning`): head-locked 20 m away, drawn over
-  everything, every element in the periphery (messages go in side columns, no centre hit marker in VR), and **each
-  side shown to one eye only** (left elements left eye, right elements right eye, via the `TFVR/HudEye` shader in
-  `Resources/TFVR/`). Keep new HUD elements out of the centre and let `DrawOnTop()` assign their eye.
-  2026-12-05 (playtest pending): the corners were hidden by the Quest 3 lens edges and the kill feed was cut off, so
-  `VrTuning` margins moved in (side 190 px, top 110, bottom 120; about 21 px per degree); the match timer keeps its old
-  spot (owner: "looks fine"). The right column is laid out top to bottom: kill feed (max 5 lines in VR), announcements,
-  multi-kill callout, shield/kritz bar, weapon cluster.
-- Bars (2026-12-05, playtest pending): health is one solid bar for every class, colour coded (`Hud.BarLook`): green,
-  yellow below 60%, pulsing red below 35%, blue when overhealed; the number takes the same colour. The Mender's shield
-  energy has its own big bar above the ammo with the same colours (grey during cooldown, brighter while open); kritz
-  charge uses that bar too.
-- Multi-kill callouts (2026-12-05, playtest pending): kills within **1 s** of each other (owner's choice) chain into
+- In-game HUD: **Helmet** look is the default (pale cyan, corner brackets); the original look stays as **Classic**
+  (Settings, "Helmet HUD" off). The owner loves the close-up elements.
+- VR HUD rules (owner, 2026-12-06, playtest pending; replaces the old "20 m away, one eye per side"): **bars and symbols
+  sit close** (0.7 m), **anything you read sits far away** (20 m), **everything shows to both eyes**, and **nothing in the
+  middle of the view**. Kill feed at the top, timer at the bottom. All of it is adjustable in Settings > HUD layout
+  (direction, distance, size, which eye), with a live example HUD while you adjust. Defaults: `HudLayout.Parts`; only
+  what a player changed is saved. A new HUD element = a new `HudPart` there. Parts are drawn over everything by the
+  `TFVR/HudEye` shader in `Resources/TFVR/`.
+  Why not one eye: near the middle both eyes look at the same spot, so a part only one eye gets competes with the other
+  eye's picture and flickers, text most of all.
+- Bars (owner, 2026-12-06): one colour code for health, shield and ammo (`Hud.BarLook`): **blue** = fine, yellow, pulsing
+  red, **green = overhealed**. Ammo is **symbols** (one per round, ten blocks for big clips, no numbers) and a thin amber
+  bar for the spare ammo. The "Charge" part above it shows the barrier shield's energy or a heal beam's charge (gold
+  shield = protects, green star = crits).- Multi-kill callouts (2026-12-05, playtest pending): kills within **1 s** of each other (owner's choice) chain into
   DOUBLE KILL / TRIPLE KILL / RAMPAGE / ANNIHILATION / UNSTOPPABLE, spoken by a deep announcer (WARLORD pack by
   VoiceBosch, CC-BY-SA 4.0, `Resources/TFVR/Callouts/`) over a synthesized stinger, plus HUD callout (VR: right
   column, below the announcements), visor flash, world text and haptic rhythm (`MultiKill.Tuning`, `Hud.CalloutLook`).
@@ -60,22 +57,28 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
 Internal names: Runner = scout, Rocketeer = soldier, Bulwark = heavy, Mender = medic, Bomber = demo,
 Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to design his buildings.
 - Heavy: meat shield (1.5x body) that forces enemies out of his path. No shield any more (it moved to the Mender).
-- Mender (2026-12-05, playtest pending). The **Special** button (default: off-hand / left trigger) does the medi
-  gun's special:
-  - **Heal Beam** (stock) builds **kritz**: 40 s of healing, then Special gives the Mender and the patient 8 s of
-    guaranteed crits.
-  - **Triage Beam** is **always on** (2026-12-05: `WeaponDef.BeamAlwaysOn`, heals with no trigger held), auto-targets
-    the most injured teammate in range, doubles walk speed while out, and its **main trigger opens/closes the shield**
-    while it is held (`WeaponDef.ShieldOnFire`; Special still works, and is the button with other weapons out). It carries the
+- Mender. The **Special** button (default: off-hand / left trigger) does the medi gun's special (2026-12-06, playtest
+  pending):
+  - **Guardian Beam** (stock) and **Fury Beam** are replicas of TF2's stock medi gun and Kritzkrieg, built from scratch at
+    the owner's request (the old Heal Beam is gone); names, look and sounds are our own because of the Steam release.
+    Healing fills a charge (40 s / 32 s), Special uses it for 8 s. Guardian: nothing hurts medic and patient, blasts still
+    shove, no capturing or flag carrying (but they block), wears off 1 s after the beam lets go. Fury: every shot of the
+    patient crits (not the medic's), ends the moment the beam lets go. Numbers: `BeamCharge*` in `Roster/Mender.cs`; rules:
+    `ChargeTuning` / `UpdateBeamCharge` in `ServerCore/GameServer.Combat.cs`; glow: `ProtectGlow`. Kept from before,
+    TF2 doesn't have it: the beam chain (the medic is flung along with a blasted patient).
+  - **Triage Beam** is **always on** (`WeaponDef.BeamAlwaysOn`, heals with no trigger held), auto-targets the most injured
+    teammate in range, gives **1.5x walk speed** while out (owner 2026-12-06, was 2x), and **holding its main trigger holds
+    the shield open** (`WeaponDef.ShieldOnFire`; Special does too, and is the button with other weapons out). It was a
+    toggle before; the owner wants **hold**. It carries the
     **barrier shield** (`WeaponDef.Shield`, a `ShieldSpec`): a curved 60-degree wall around the body steered by the
     off hand (0.8 m when pointing up/down, 3.75 m level, 3.2 m tall, raised 0.2 m), trailing the hand with
-    turret-like smoothing (`ShieldAim`, same on client and server). Open/close freely; a 10,000 energy bar drains
-    while open and from every hit it stops; hitting zero forces a cooldown and gives a brief retreat resist.
+    turret-like smoothing (`ShieldAim`, same on client and server). A 10,000 energy bar drains
+    while open and from every hit it stops; hitting zero forces a cooldown and gives a brief retreat resist, and then it
+    takes a new press.
     Shape: `Shared/Game/ShieldWall.cs`; numbers: the `Shield = new ShieldSpec {...}` block in `Roster/Mender.cs`;
-    server: `UpdateShield`/`DamageShield`/`UpdateKritz` in `ServerCore/GameServer.Combat.cs`.
-- Crits (2026-12-05): x3 damage, no distance falloff (`GameConstants.CritMultiplier`). Random chance per weapon
-  (`WeaponDef.CritChance`, default 2% guns / 15% melee), cvar `tf_weapon_criticals 0` turns random crits off; kritz
-  crits always work. They must look and sound **flashy** (`Effects.CritLook`).
+    server: `UpdateShield`/`DamageShield` in `ServerCore/GameServer.Combat.cs`.- Crits (2026-12-05): x3 damage, no distance falloff (`GameConstants.CritMultiplier`). Random chance per weapon
+  (`WeaponDef.CritChance`, default 2% guns / 15% melee), cvar `tf_weapon_criticals 0` turns random crits off; the
+  Fury Beam's crits always work. They must look and sound **flashy** (`Effects.CritLook`).
 - Demo: lays walls of damage behind the heavy, or lands high-damage direct hits. Grenade/sticky jumps fling like
   rocket jumps (2026-12-05: `WeaponDef.SelfKnockback` 1.1-1.25 plus the soldier's airborne multipliers); demo jumps
   still cost health (only the soldier's are free).
@@ -83,16 +86,18 @@ Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to d
 - Shotguns: 2026-12-05 every shotgun's spread widened about 20% (3.2 to 3.8, Riot Scatter 4.5 to 5.3); the scout's
   Scattergun and Twin Burst and the single-slug Slug Gun unchanged.
 - Soldier: "goes apeshit". Free rocket jumps: no self-damage unless the blast also hits an enemy.
-- Sniper: CoD-style quickscoping / pure gunplay. Rifles (2026-12-05, owner: "as realistic, as fun, as crazy as
-  possible", playtest pending): a real magnifying VR scope (`WeaponDef.ScopeZoom`, Charge Rifle 6x, Snap Rifle 3x;
-  picture only when your eye is behind the eyepiece; desktop: hold right mouse), recoil kick and a racking bolt, a
+- Sniper: CoD-style quickscoping / pure gunplay. Rifles (owner: "as realistic, as fun, as crazy as possible", playtest
+  pending): a real magnifying VR scope (`WeaponDef.ScopeZoom`, Charge Rifle 6x, Snap Rifle 3x;
+  picture only when your eye is behind the eyepiece; desktop: hold right mouse), **one round in the gun** that you load by
+  hand (owner 2026-12-06; the bolt stays open while it is empty), recoil kick and a racking bolt, a
   charge bar and ping in the scope, bullets that pierce bodies (`Pierce`, collaterals) and shove targets
   (`HitKnockback`, scaled by charge), heavy lingering vapour trails, and style kill callouts (HEADSHOT, NO SCOPE,
   QUICKSCOPE, COLLATERAL, MIDAIR, LONG SHOT + distance; `MultiKill.Tuning.Styles`). Scope/feel numbers:
   `SniperRifle.Tuning`. Voice lines for these can be dropped in as `Callouts/headshot.wav` etc. (none bundled yet).
   Class stats (health, speed, secondary) still open.
-- Medic: the owner isn't sure the class is fun yet. A big bubble shield was rejected because it isolates him; the
-  barrier wall (above) and kritz are the current answer. He also has the beam chain and speed match.
+- **See-through materials**: `MaterialLibrary.Unlit` / `NewUnlitInstance` are only see-through below alpha 0.99. A 0.99
+  crosshair layer was a solid black plate that hid the whole scope picture (2026-12-06).- Medic: the owner isn't sure the class is fun yet. A big bubble shield was rejected because it isolates him; the
+  barrier wall and the two charge beams (above) are the current answer. He also has the beam chain and speed match.
 Open questions: demo health vs soldier, medic rework, sniper class stats, engineer. Ask before building these.
 
 ## Working agreements

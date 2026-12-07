@@ -16,8 +16,8 @@ namespace TFVR.Shared.Net
 {
     public static class Protocol
     {
-        public const ushort Version = 4; // 3: loadouts, barrier wall state. 4: crits, kritz, weapon shields, Special button
-        public const string GameVersion = "0.4.0";
+        public const ushort Version = 5; // 3: loadouts, barrier wall state. 4: crits, kritz, weapon shields, Special button. 5: beam charges, protection
+        public const string GameVersion = "0.5.0";
         /// <summary>Loadout byte meaning "the class's stock weapon".</summary>
         public const byte StockWeapon = 255;
         public const int DefaultPort = 27015;
@@ -676,7 +676,8 @@ namespace TFVR.Shared.Net
         public byte WeaponIndex = Protocol.StockWeapon; // the weapon in their hand (loadouts differ per player)
         public bool ShieldUp;                           // barrier shield open
         public byte ShieldWeapon = Protocol.StockWeapon; // the weapon giving that shield (sent only while open)
-        public bool CritBoosted;                        // kritz: glowing, every shot crits
+        public bool CritBoosted;                        // glowing, every shot crits (a charged Fury Beam)
+        public bool Protected;                          // glowing, can't be hurt (a charged Guardian Beam); top bit of the slot byte
         public short Health;
         public byte BeamTargetId;
         public PlayerPose Pose;
@@ -775,9 +776,11 @@ namespace TFVR.Shared.Net
         /// <summary>Barrier shield: energy as a fraction of full (0..1), and its state (Broken = forced cooldown).</summary>
         public float ShieldFraction;
         public bool ShieldUp, ShieldBroken, ShieldResist;
-        /// <summary>Kritz: charge (0..1) and whether crits are active right now.</summary>
-        public float KritzCharge;
-        public bool CritBoosted;
+        /// <summary>Your heal beam's charge (0..1) and whether it is being used up right now.</summary>
+        public float BeamCharge;
+        public bool BeamChargeOn;
+        /// <summary>What a charged beam (yours or a teammate's) is doing for you: every shot crits / nothing hurts.</summary>
+        public bool CritBoosted, Protected;
 
         public void Write(NetWriter w)
         {
@@ -785,8 +788,8 @@ namespace TFVR.Shared.Net
             for (var i = 0; i < 3; i++) { w.WriteShort(Clip[i]); w.WriteShort(Reserve[i]); }
             w.WriteByte(ReloadingMask); w.WriteUInt(LastStateSeq); w.WriteByte(BeamTargetId);
             w.WriteByte((byte)MathUtil.Clamp((int)Math.Round(ShieldFraction * 255f), 0, 255));
-            w.WriteByte((byte)((ShieldUp ? 1 : 0) | (ShieldBroken ? 2 : 0) | (ShieldResist ? 4 : 0) | (CritBoosted ? 8 : 0)));
-            w.WriteByte((byte)MathUtil.Clamp((int)Math.Round(KritzCharge * 255f), 0, 255));
+            w.WriteByte((byte)((ShieldUp ? 1 : 0) | (ShieldBroken ? 2 : 0) | (ShieldResist ? 4 : 0) | (CritBoosted ? 8 : 0) | (Protected ? 16 : 0) | (BeamChargeOn ? 32 : 0)));
+            w.WriteByte((byte)MathUtil.Clamp((int)(BeamCharge * 255f), 0, 255)); // rounded down: 255 means really full
         }
 
         public static LocalStateBlock Read(NetReader r)
@@ -797,7 +800,8 @@ namespace TFVR.Shared.Net
             l.ShieldFraction = r.ReadByte() / 255f;
             var s = r.ReadByte();
             l.ShieldUp = (s & 1) != 0; l.ShieldBroken = (s & 2) != 0; l.ShieldResist = (s & 4) != 0; l.CritBoosted = (s & 8) != 0;
-            l.KritzCharge = r.ReadByte() / 255f;
+            l.Protected = (s & 16) != 0; l.BeamChargeOn = (s & 32) != 0;
+            l.BeamCharge = r.ReadByte() / 255f;
             return l;
         }
     }
@@ -829,7 +833,7 @@ namespace TFVR.Shared.Net
             if (p.Grounded) flags |= 32;
             if (p.ShieldUp) flags |= 64;
             if (p.CritBoosted) flags |= 128;
-            w.WriteByte(flags); w.WriteByte(p.ClassId); w.WriteByte(p.ActiveSlot); w.WriteByte(p.WeaponIndex); w.WriteShort(p.Health); w.WriteByte(p.BeamTargetId);
+            w.WriteByte(flags); w.WriteByte(p.ClassId); w.WriteByte((byte)(p.ActiveSlot & 0x7f | (p.Protected ? 0x80 : 0))); w.WriteByte(p.WeaponIndex); w.WriteShort(p.Health); w.WriteByte(p.BeamTargetId);
             if (p.ShieldUp) w.WriteByte(p.ShieldWeapon);
             p.Pose.WriteRemote(w);
         }
@@ -840,7 +844,9 @@ namespace TFVR.Shared.Net
             var flags = r.ReadByte();
             p.Alive = (flags & 1) != 0; p.Team = (Team)((flags >> 1) & 3); p.HasFlag = (flags & 8) != 0;
             p.Firing = (flags & 16) != 0; p.Grounded = (flags & 32) != 0; p.ShieldUp = (flags & 64) != 0; p.CritBoosted = (flags & 128) != 0;
-            p.ClassId = r.ReadByte(); p.ActiveSlot = r.ReadByte(); p.WeaponIndex = r.ReadByte(); p.Health = r.ReadShort(); p.BeamTargetId = r.ReadByte();
+            p.ClassId = r.ReadByte();
+            var slot = r.ReadByte();
+            p.ActiveSlot = (byte)(slot & 0x7f); p.Protected = (slot & 0x80) != 0; p.WeaponIndex = r.ReadByte(); p.Health = r.ReadShort(); p.BeamTargetId = r.ReadByte();
             if (p.ShieldUp) p.ShieldWeapon = r.ReadByte();
             p.Pose = PlayerPose.ReadRemote(r);
             return p;

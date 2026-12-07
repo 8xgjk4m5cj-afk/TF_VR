@@ -211,6 +211,8 @@ namespace TFVR.Server
         public virtual string WinReason(Team t) => "";
         public virtual void OnPlayerKilled(ServerPlayer victim, ServerPlayer killer) { }
         public virtual void OnPlayerRemoved(ServerPlayer p) { }
+        /// <summary>Called every tick a charged Guardian Beam protects this player: they can't carry a flag.</summary>
+        public virtual void OnPlayerProtected(ServerPlayer p) { }
         public virtual short TeamScore(Team t) => (short)(t == Team.Red ? Rules.RedRoundWins : Rules.BlueRoundWins);
         public virtual Vec3? BotGoal(ServerPlayer bot) => null;
 
@@ -249,12 +251,14 @@ namespace TFVR.Server
         /// <summary>Runs capture logic for one point. Returns the team that completed a capture this tick, if any.</summary>
         protected Team UpdateCapture(ControlPoint cp, float dt)
         {
-            int red = 0, blue = 0;
+            // Someone protected by a charged Guardian Beam blocks the other team, but doesn't capture.
+            int red = 0, blue = 0, redCapping = 0, blueCapping = 0;
             foreach (var p in S.InGamePlayers)
             {
                 if (!p.Alive || !cp.Zone.Contains(p.Feet)) continue;
-                if (p.Team == Team.Red) red++;
-                else if (p.Team == Team.Blue) blue++;
+                var captures = p.Protected(S.Now) ? 0 : 1;
+                if (p.Team == Team.Red) { red++; redCapping += captures; }
+                else if (p.Team == Team.Blue) { blue++; blueCapping += captures; }
             }
             cp.Contested = red > 0 && blue > 0;
             if (cp.Contested)
@@ -263,8 +267,8 @@ namespace TFVR.Server
                 cp.LastCappersAt = S.Now;
                 return Team.Unassigned;
             }
-            var team = red > 0 ? Team.Red : blue > 0 ? Team.Blue : Team.Unassigned;
-            var n = Math.Max(red, blue);
+            var team = redCapping > 0 ? Team.Red : blueCapping > 0 ? Team.Blue : Team.Unassigned;
+            var n = Math.Max(redCapping, blueCapping);
             cp.Cappers = (byte)n;
             if (team == Team.Unassigned)
             {
@@ -305,7 +309,7 @@ namespace TFVR.Server
                 cp.Owner = team;
                 cp.Progress = 0;
                 cp.CappingTeam = Team.Unassigned;
-                var cappers = S.InGamePlayers.Where(p => p.Alive && p.Team == team && cp.Zone.Contains(p.Feet)).ToList();
+                var cappers = S.InGamePlayers.Where(p => p.Alive && p.Team == team && !p.Protected(S.Now) && cp.Zone.Contains(p.Feet)).ToList();
                 foreach (var p in cappers) { p.Captures++; p.InfoDirty = true; }
                 var names = string.Join(", ", cappers.Select(c => c.DisplayName));
                 S.SendObjectiveEvent(ObjectiveEventKind.PointCaptured, team, cappers.FirstOrDefault()?.Id ?? 0, (byte)cp.Index, $"{Teams.Name(team)} captured {cp.Name}!" + (names.Length > 0 ? $" ({names})" : ""));
@@ -598,7 +602,7 @@ namespace TFVR.Server
             if (!Rules.ObjectivesActive) return;
             foreach (var p in S.InGamePlayers)
             {
-                if (!p.Alive || p.Team == flag.Team || !Teams.IsPlaying(p.Team) || p.HasFlag) continue;
+                if (!p.Alive || p.Team == flag.Team || !Teams.IsPlaying(p.Team) || p.HasFlag || p.Protected(S.Now)) continue;
                 var d = p.Feet - flag.Position;
                 if (d.HorizontalLength <= 1.1f && d.y > -2.2f && d.y < 1.6f)
                 {
@@ -642,6 +646,11 @@ namespace TFVR.Server
         }
 
         public override void OnPlayerRemoved(ServerPlayer p)
+        {
+            if (p.CarriedFlag != null) Drop(p.CarriedFlag, p.Feet);
+        }
+
+        public override void OnPlayerProtected(ServerPlayer p)
         {
             if (p.CarriedFlag != null) Drop(p.CarriedFlag, p.Feet);
         }

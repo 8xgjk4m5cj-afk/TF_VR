@@ -42,7 +42,7 @@ namespace TFVR.Server
                     Grounded = (p.Buttons & StateButtons.Grounded) != 0, ClassId = p.ClassIndex < 0 ? Protocol.NoClass : (byte)p.ClassIndex,
                     ActiveSlot = p.ActiveSlot, WeaponIndex = active != null && active.WeaponIndex >= 0 ? (byte)active.WeaponIndex : Protocol.StockWeapon,
                     ShieldUp = p.ShieldUp && p.Alive, ShieldWeapon = p.ShieldWeapon >= 0 ? (byte)p.ShieldWeapon : Protocol.StockWeapon,
-                    CritBoosted = IsCritBoosted(p), Health = (short)Math.Ceiling(Math.Max(0, p.Health)), BeamTargetId = p.HealTarget?.Id ?? 0, Pose = p.Pose,
+                    CritBoosted = IsCritBoosted(p), Protected = p.Protected(Now), Health = (short)Math.Ceiling(Math.Max(0, p.Health)), BeamTargetId = p.HealTarget?.Id ?? 0, Pose = p.Pose,
                 });
             }
             snapProjectiles.Clear();
@@ -87,7 +87,7 @@ namespace TFVR.Server
                 RespawnIn = p.Alive || p.RespawnAt < 0 ? 0 : Math.Max(0, p.RespawnAt - Now), ActiveSlot = p.ActiveSlot,
                 LastStateSeq = p.LastStateSeq, BeamTargetId = p.HealTarget?.Id ?? 0,
                 ShieldUp = p.ShieldUp && p.Alive, ShieldBroken = p.ShieldBroken, ShieldResist = Now < p.ShieldResistUntil,
-                KritzCharge = p.KritzCharge, CritBoosted = IsCritBoosted(p),
+                BeamCharge = p.BeamCharge, BeamChargeOn = p.BeamChargeOn, CritBoosted = IsCritBoosted(p), Protected = p.Protected(Now),
             };
             if (p.ShieldSpec != null) l.ShieldFraction = MathUtil.Clamp01(p.ShieldHp / p.ShieldSpec.Energy);
             for (var i = 0; i < 3; i++)

@@ -44,6 +44,8 @@ namespace TFVR.Client
             public static readonly Color Low = new Color(1f, 0.25f, 0.2f);
             public static readonly Color Broken = new Color(0.45f, 0.45f, 0.48f);
             public static readonly Color Spare = new Color(1f, 0.68f, 0.22f);      // ammo you carry outside the gun
+            public static readonly Color Protect = new Color(1f, 0.8f, 0.25f);     // a Guardian Beam's charge, with a shield
+            public static readonly Color Crits = new Color(0.45f, 1f, 0.3f);       // a Fury Beam's charge, with a star
             public static readonly Color Track = new Color(0f, 0f, 0f, 0.55f);
             public const float HurtBelow = 0.6f, LowBelow = 0.35f;                 // fraction of full health or shield
             public const float AmmoHurtBelow = 0.55f, AmmoLowBelow = 0.3f;         // fraction of a full clip
@@ -681,15 +683,18 @@ namespace TFVR.Client
             ShowSpecial(HudIcons.Icon.Shield, fraction, color);
         }
 
-        /// <summary>Kritz: the Mender's charge (when <paramref name="isHealer"/>), or a full flashing bar on anyone crit
-        /// boosted. Shares its place with the shield (only one of the two is ever shown).</summary>
-        public void SetKritz(bool visible, bool isHealer, float charge, bool active)
+        /// <summary>A heal beam's charge: a gold shield (protects) or a green star (crits). It pulses when it is full and
+        /// flashes while it is <paramref name="working"/>. Shares its place with the barrier shield (only one of the two is
+        /// ever shown).</summary>
+        public void SetBeamCharge(BeamCharge kind, float charge, bool working)
         {
             if (demo) return;
-            if (!visible) { Present(HudPart.Special, false); return; }
-            var crit = new Color(0.45f, 1f, 0.3f);
-            if (active) ShowSpecial(HudIcons.Icon.Star, 1f, Color.Lerp(crit, Color.white, 0.5f + 0.5f * Mathf.Sin(Time.time * 10f)));
-            else ShowSpecial(HudIcons.Icon.Star, isHealer ? charge : 0f, charge >= 1f ? BarLook.Pulse(crit, 8f) : new Color(crit.r, crit.g, crit.b, 0.75f));
+            if (kind == BeamCharge.None) { Present(HudPart.Special, false); return; }
+            var color = kind == BeamCharge.Protect ? BarLook.Protect : BarLook.Crits;
+            if (working) color = Color.Lerp(color, Color.white, 0.5f + 0.5f * Mathf.Sin(Time.time * 10f));
+            else if (charge >= 1f) color = BarLook.Pulse(color, 8f);
+            else color.a = 0.75f;
+            ShowSpecial(kind == BeamCharge.Protect ? HudIcons.Icon.Shield : HudIcons.Icon.Star, charge, color);
         }
 
         // ============================================================================ text

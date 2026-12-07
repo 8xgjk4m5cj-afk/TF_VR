@@ -107,6 +107,14 @@ namespace TFVR.Tests
             return c;
         }
 
+        /// <summary>Waits until the round has begun and everyone stands in their spawn room (needs both teams).</summary>
+        public void StartRound()
+        {
+            for (var i = 0; i < 300 && Game.Rules.State != RoundState.Running; i++) Skip(1);
+            Check.Equal(RoundState.Running, Game.Rules.State, "state of the round");
+            Skip(Game.MpSpawnProtect.Float + 0.5f);
+        }
+
         public void ChangeLevel(string map)
         {
             Game.ChangeLevel(map, "map rotation"); // the same call the map rotation makes
@@ -136,6 +144,7 @@ namespace TFVR.Tests
         public readonly List<string> Chat = new List<string>();
         public readonly List<string> Messages = new List<string>();   // centre messages, hints, console text
         public readonly List<DamageMsg> Damage = new List<DamageMsg>();
+        public readonly List<Vec3> Shoves = new List<Vec3>();          // knockback
         /// <summary>What the client's HUD would show (from the latest snapshot).</summary>
         public Snapshot Latest;
         /// <summary>The server's own record of this player.</summary>
@@ -246,13 +255,17 @@ namespace TFVR.Tests
             stream.Write(frame, 0, frame.Length);
         }
 
-        /// <summary>Waits until the server has handled everything sent so far (messages arrive in order, so a ping's
-        /// answer means all before it are done) and the answers are in.</summary>
+        /// <summary>Waits until the server has handled everything sent so far and the answers are in. Messages arrive in
+        /// order, so a ping's answer means all before it are done; what the server says later in that same tick comes
+        /// before the answer to a second ping.</summary>
         public void Sync()
         {
-            var id = ++pingId;
-            Send(C2S.Ping, w => new PingMsg { ClientTime = id, LastRttMs = 1 }.Write(w));
-            server.Until(() => lastPong >= id, name + "'s messages to be handled");
+            for (var i = 0; i < 2; i++)
+            {
+                var id = ++pingId;
+                Send(C2S.Ping, w => new PingMsg { ClientTime = id, LastRttMs = 1 }.Write(w));
+                server.Until(() => lastPong >= id, name + "'s messages to be handled");
+            }
         }
 
         private void ReadLoop()
@@ -285,6 +298,7 @@ namespace TFVR.Tests
                     case S2C.ServerMessage: Messages.Add(ServerMessageMsg.Read(r).Text); break;
                     case S2C.ConsoleOutput: Messages.Add(r.ReadString()); break;
                     case S2C.Damage: Damage.Add(DamageMsg.Read(r)); break;
+                    case S2C.Impulse: Shoves.Add(r.ReadVec3()); break;
                     case S2C.Snapshot: Latest = Snapshot.Read(r); break;
                     case S2C.Kicked: if (Silent) break; throw new TestFailed(name + " was kicked: " + r.ReadString());
                     case S2C.Reject: throw new TestFailed(name + " was rejected: " + r.ReadString());
