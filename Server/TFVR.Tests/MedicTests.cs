@@ -37,6 +37,20 @@ namespace TFVR.Tests
             Check.That(!medic.P.ShieldUp, "the syringe gun's trigger opens the shield");
         }
 
+        [Test("A shield button still held when a new round starts holds the shield open")]
+        private static void ShieldHeldIntoNewRound()
+        {
+            using var t = new TestServer("cp_mesa");
+            var medic = t.Join("medic", "mender", Team.Red, "triage_beam");
+            t.Join("enemy", "bulwark", Team.Blue);
+            t.StartRound();
+            medic.Hold(Beam, StateButtons.Fire);
+            Check.That(medic.P.ShieldUp, "the shield doesn't open");
+            t.Game.Rules.StartRound();
+            t.Skip(0.5f);
+            Check.That(medic.P.ShieldUp, "the shield stays shut in the new round until you let go and press again");
+        }
+
         [Test("A broken shield needs a new press, so a held button doesn't make it flicker")]
         private static void BrokenShieldNeedsNewPress()
         {

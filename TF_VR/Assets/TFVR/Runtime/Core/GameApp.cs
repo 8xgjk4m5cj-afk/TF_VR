@@ -169,6 +169,7 @@ namespace TFVR.Client
             MenuWorld.SetVisible(false);
             Hud.SetVisible(true);
             Hud.ClearTransient();
+            Hud.ShowScoreboard(false, null); // the last map's results
         }
 
         /// <summary>
@@ -349,7 +350,7 @@ namespace TFVR.Client
                 var held = input.Scoreboard.IsPressed();
                 if (held != scoreboardHeld) { scoreboardHeld = held; Hud.ShowScoreboard(held, Session); }
                 else if (held && Time.frameCount % 15 == 0) Hud.ShowScoreboard(true, Session);
-                if (!IsXR && !Menu.Visible && input.Chat.WasPressedThisFrame()) OpenChat(false);
+                if (!IsXR && !Menu.Visible && input.Chat.WasPressedThisFrame() && !ScreenKeyboard.JustClosed) OpenChat(false);
                 if (!IsXR && !Menu.Visible && Cursor.lockState != CursorLockMode.Locked && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                     SetGameplayInput(true);
             }

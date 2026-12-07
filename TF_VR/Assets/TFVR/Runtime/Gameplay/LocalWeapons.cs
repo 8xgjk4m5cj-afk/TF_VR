@@ -117,6 +117,7 @@ namespace TFVR.Client
             if (loop != null) Object.Destroy(loop.gameObject);
             loop = null;
             if (beam != null) beam.enabled = false;
+            if (shield != null && !session.Alive) shield.Visible = false; // a weapon switch leaves it up
             firingHeld = altHeld = specialHeld = false;
             app.Rig.Motor.SpeedScale = 1f;
             if (critLight != null) Object.Destroy(critLight.gameObject);
@@ -165,13 +166,15 @@ namespace TFVR.Client
             if (def == null || model == null) { firingHeld = altHeld = false; handReload.Update(null, Slot, null, false); reticle.Update(false, default, default, 0); return; }
 
             // Weapon switching.
-            if (input.NextWeapon.WasPressedThisFrame() || input.WheelStep > 0) Switch(NextSlot(1));
+            var typing = !app.IsXR && ScreenKeyboard.IsOpen; // desktop: those are letters
+            if (typing) { }
+            else if (input.NextWeapon.WasPressedThisFrame() || input.WheelStep > 0) Switch(NextSlot(1));
             else if (input.PrevWeapon.WasPressedThisFrame() || input.WheelStep < 0) Switch(NextSlot(-1));
             else if (input.Slot1.WasPressedThisFrame()) Switch(0);
             else if (input.Slot2.WasPressedThisFrame()) Switch(1);
             else if (input.Slot3.WasPressedThisFrame()) Switch(2);
             def = Current;
-            if (input.Reload.WasPressedThisFrame()) session.SendReload(Slot);
+            if (!typing && input.Reload.WasPressedThisFrame()) session.SendReload(Slot);
 
             // VR menus turn the hands into pointing hands: the weapon and the ammo pouch are away until it closes.
             var handsFree = app.IsXR && app.Menu.Visible;

@@ -230,8 +230,16 @@ namespace TFVR.Client
             critHalo.transform.localScale = Vector3.one * (0.32f + 0.1f * pulse);
         }
 
+        /// <summary>The local player as the target of somebody's heal beam (they aren't among the other players).</summary>
+        public struct You
+        {
+            public byte Id;
+            public bool Alive, CritBoosted;
+            public Vector3 Chest;
+        }
+
         /// <summary>Interpolates to the given server time and updates visuals.</summary>
-        public void Render(float renderTime, Dictionary<byte, RemotePlayerView> others)
+        public void Render(float renderTime, Dictionary<byte, RemotePlayerView> others, in You you)
         {
             if (buffer.Count == 0) return;
             SnapshotPlayer a = buffer[0].P, b = buffer[0].P;
@@ -327,15 +335,17 @@ namespace TFVR.Client
                 weapon.Spinner.Rotate(0, 0, spin * Time.deltaTime, Space.Self);
             }
             var def = defs.Weapon(WeaponIndex);
-            var beaming = def != null && def.Kind == WeaponKind.Beam && latest.BeamTargetId != 0 && others.TryGetValue(latest.BeamTargetId, out var target) && target.gameObject.activeSelf;
+            RemotePlayerView target = null;
+            var onYou = latest.BeamTargetId == you.Id && you.Alive;
+            var beaming = def != null && def.Kind == WeaponKind.Beam && latest.BeamTargetId != 0 &&
+                          (onYou || others.TryGetValue(latest.BeamTargetId, out target) && target.gameObject.activeSelf);
             beam.enabled = beaming;
             if (beaming && weapon != null)
             {
-                others.TryGetValue(latest.BeamTargetId, out var tgt);
-                var charged = def.BeamCharge == BeamCharge.Protect && latest.Protected || def.BeamCharge == BeamCharge.Crits && tgt.Latest.CritBoosted;
+                var charged = def.BeamCharge == BeamCharge.Protect && latest.Protected || def.BeamCharge == BeamCharge.Crits && (onYou ? you.CritBoosted : target.Latest.CritBoosted);
                 beam.widthMultiplier = charged ? Effects.ChargedBeamWidth : 0.04f;
                 weapon.SetCharge(charged ? 1f : 0.3f); // how full it really is, only its owner knows
-                Effects.SetBeam(beam, weapon.Muzzle.position, weapon.Muzzle.forward, tgt.transform.position + Vector3.up * 1.1f);
+                Effects.SetBeam(beam, weapon.Muzzle.position, weapon.Muzzle.forward, onYou ? you.Chest : target.transform.position + Vector3.up * 1.1f);
             }
             if (loop != null)
             {

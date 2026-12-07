@@ -141,12 +141,27 @@ namespace TFVR.Tests
         private uint sequence;
         private byte clientId;
 
-        public readonly List<string> Chat = new List<string>();
-        public readonly List<string> Messages = new List<string>();   // centre messages, hints, console text
-        public readonly List<DamageMsg> Damage = new List<DamageMsg>();
-        public readonly List<Vec3> Shoves = new List<Vec3>();          // knockback
+        // What the client was told. Reading any of it first waits until everything sent so far is in: tests skip time
+        // faster than messages travel, so "nothing arrived" could otherwise just mean "not yet".
+        public List<string> Chat => Settled(chat);
+        public List<string> Messages => Settled(messages);   // centre messages, hints, console text
+        public List<DamageMsg> Damage => Settled(damage);
+        public List<Vec3> Shoves => Settled(shoves);         // knockback
         /// <summary>What the client's HUD would show (from the latest snapshot).</summary>
-        public Snapshot Latest;
+        public Snapshot Latest { get { Settled(chat); return latest; } }
+
+        private readonly List<string> chat = new List<string>(), messages = new List<string>();
+        private readonly List<DamageMsg> damage = new List<DamageMsg>();
+        private readonly List<Vec3> shoves = new List<Vec3>();
+        private Snapshot latest;
+        private uint settledAt;
+
+        private T Settled<T>(T what)
+        {
+            if (!Silent && settledAt != server.Game.TickCount) Sync();
+            return what;
+        }
+
         /// <summary>The server's own record of this player.</summary>
         public ServerPlayer P => server.Game.PlayerById(clientId);
 
@@ -267,6 +282,7 @@ namespace TFVR.Tests
                 Send(C2S.Ping, w => new PingMsg { ClientTime = id, LastRttMs = 1 }.Write(w));
                 server.Until(() => lastPong >= id, name + "'s messages to be handled");
             }
+            settledAt = server.Game.TickCount;
         }
 
         private void ReadLoop()
@@ -295,12 +311,12 @@ namespace TFVR.Tests
                     case S2C.Welcome: clientId = WelcomeMsg.Read(r).ClientId; break;
                     case S2C.MapChange: var m = MapChangeMsg.Read(r); SendMapReady(m.MapName, m.Hash); break;
                     case S2C.Pong: lastPong = PongMsg.Read(r).ClientTime; break;
-                    case S2C.Chat: Chat.Add(ChatMsg.Read(r).Text); break;
-                    case S2C.ServerMessage: Messages.Add(ServerMessageMsg.Read(r).Text); break;
-                    case S2C.ConsoleOutput: Messages.Add(r.ReadString()); break;
-                    case S2C.Damage: Damage.Add(DamageMsg.Read(r)); break;
-                    case S2C.Impulse: Shoves.Add(r.ReadVec3()); break;
-                    case S2C.Snapshot: Latest = Snapshot.Read(r); break;
+                    case S2C.Chat: chat.Add(ChatMsg.Read(r).Text); break;
+                    case S2C.ServerMessage: messages.Add(ServerMessageMsg.Read(r).Text); break;
+                    case S2C.ConsoleOutput: messages.Add(r.ReadString()); break;
+                    case S2C.Damage: damage.Add(DamageMsg.Read(r)); break;
+                    case S2C.Impulse: shoves.Add(r.ReadVec3()); break;
+                    case S2C.Snapshot: latest = Snapshot.Read(r); break;
                     case S2C.Kicked: if (Silent) break; throw new TestFailed(name + " was kicked: " + r.ReadString());
                     case S2C.Reject: throw new TestFailed(name + " was rejected: " + r.ReadString());
                 }

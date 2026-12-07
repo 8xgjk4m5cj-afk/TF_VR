@@ -280,6 +280,9 @@ namespace TFVR.Client
         };
 
         public static bool IsOpen => open;
+        /// <summary>Closed in this very frame: the Enter that sent the text must not also open chat again.</summary>
+        public static bool JustClosed => closedFrame == Time.frameCount;
+        private static int closedFrame = -1;
 
         public static void Open(string prompt, string initial, bool isSecret, Action<string> done)
         {
@@ -395,6 +398,7 @@ namespace TFVR.Client
         {
             if (!open) return;
             open = false;
+            closedFrame = Time.frameCount;
             onDone = null;
             if (touch != null) touch.Hide();
             var kb = UnityEngine.InputSystem.Keyboard.current;

@@ -362,7 +362,7 @@ namespace TFVR.Server
             p.MaxHealth = Math.Max(1, cls.Health + healthBonus);
             p.Health = p.MaxHealth;
             p.ShieldHp = p.ShieldSpec?.Energy ?? 0f;
-            p.ShieldUp = p.ShieldBroken = false;
+            p.ShieldUp = p.ShieldBroken = p.ShieldWasHeld = false; // a button still held opens it again
             p.ShieldCooldownUntil = p.ShieldRegenAt = p.ShieldResistUntil = -1;
             p.ShieldAim.Valid = false;
             p.BeamCharge = 0f;

@@ -109,6 +109,7 @@ namespace TFVR.Client
 
             // The eyepiece, back to front: the camera picture, the crosshair, the charge bar, the shadow.
             lensMat = app.Mats.NewUnlitInstance(Color.black);
+            ownMaterials.Add(lensMat);
             lensMat.SetTexture("_BaseMap", rt);
             Pane("Scope Picture", 0f, lensMat, Disc());
             Pane("Scope Reticle", -0.0008f, Overlay(ReticleTexture(), Color.white, 3001), Disc());
@@ -125,11 +126,14 @@ namespace TFVR.Client
         private const int GunLayer = 1;         // built-in "TransparentFX" layer, unused elsewhere: this gun, so its own scope camera can skip it
         private const float ShadowSpan = 4f;    // the shadow picture is this many times wider than the lens, so it can slide
 
+        private readonly System.Collections.Generic.List<Material> ownMaterials = new System.Collections.Generic.List<Material>();
+
         private Material Overlay(Texture texture, Color color, int queue)
         {
             var m = app.Mats.NewUnlitInstance(new Color(color.r, color.g, color.b, 0.98f)); // MaterialLibrary makes it see-through only below 0.99
             if (texture != null) m.SetTexture("_BaseMap", texture);
             m.renderQueue = queue;
+            ownMaterials.Add(m);
             return m;
         }
 
@@ -177,7 +181,7 @@ namespace TFVR.Client
             return disc;
         }
 
-        private static Texture2D shadowTexture;
+        private static Texture2D shadowTexture, reticleTexture;
 
         /// <summary>Black with a soft round hole in the middle: slides across the lens as your eye leaves the middle.</summary>
         private static Texture2D ShadowTexture()
@@ -208,6 +212,7 @@ namespace TFVR.Client
         /// "mil", and solid black outside the round lens.</summary>
         private static Texture2D ReticleTexture()
         {
+            if (reticleTexture != null) return reticleTexture;
             const int n = 256;
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "tfvr_scope_reticle", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear };
             var px = new Color32[n * n];
@@ -243,11 +248,12 @@ namespace TFVR.Client
             }
             tex.SetPixels32(px);
             tex.Apply(true, true);
-            return tex;
+            return reticleTexture = tex;
         }
 
         public void Dispose()
         {
+            foreach (var m in ownMaterials) Object.Destroy(m);
             if (cam != null) Object.Destroy(cam.gameObject);
             if (rt != null) { rt.Release(); Object.Destroy(rt); }
             if (emptyCase != null) Object.Destroy(emptyCase);

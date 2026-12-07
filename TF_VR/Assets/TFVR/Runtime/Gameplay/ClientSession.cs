@@ -585,10 +585,11 @@ namespace TFVR.Client
             multiKill.Update();
             if (State != Phase.InGame || World == null) return;
             var renderTime = RenderTime;
+            var you = new RemotePlayerView.You { Id = LocalId, Alive = Alive, CritBoosted = Local.CritBoosted, Chest = App.Rig.Head.position + Vector3.down * 0.4f };
             foreach (var av in Avatars.Values)
             {
                 if (Time.realtimeSinceStartup - av.LastSeen > 1.5f) { if (av.gameObject.activeSelf) av.gameObject.SetActive(false); continue; }
-                av.Render(renderTime, Avatars);
+                av.Render(renderTime, Avatars, you);
             }
 
             // Projectiles: extrapolate from the latest server position; remove when the server stops sending them.

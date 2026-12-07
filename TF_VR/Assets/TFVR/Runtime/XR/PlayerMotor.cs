@@ -98,7 +98,8 @@ namespace TFVR.Client
                 return;
             }
 
-            var input = MovementEnabled ? rig.Input.MoveValue : Vector2.zero;
+            var canMove = MovementEnabled && (rig.IsXR || !ScreenKeyboard.IsOpen); // desktop: typing isn't walking
+            var input = canMove ? rig.Input.MoveValue : Vector2.zero;
             if (Flying)
             {
                 Fly(input, dt);
@@ -163,7 +164,7 @@ namespace TFVR.Client
 
             var vy = Velocity.y;
             var canCoyote = Time.time - lastGroundedTime < 0.12f;
-            if (MovementEnabled && rig.Input.Jump.WasPressedThisFrame() && (Grounded || canCoyote || jumpsUsed < MaxJumps))
+            if (canMove && rig.Input.Jump.WasPressedThisFrame() && (Grounded || canCoyote || jumpsUsed < MaxJumps))
             {
                 if (Grounded || canCoyote) jumpsUsed = 0;
                 if (jumpsUsed < MaxJumps)
