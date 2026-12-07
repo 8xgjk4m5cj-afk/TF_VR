@@ -187,10 +187,10 @@ namespace TFVR.Client
             var firingScale = def.FiringMoveScale < 1f && (firingHeld || altHeld) && def.Automatic ? def.FiringMoveScale : 1f;
             app.Rig.Motor.SpeedScale = Mathf.Max(firingScale * def.ActiveMoveScale, MatchSpeedScale(def));
             UpdateCritGlow(session.Local.CritBoosted);
-            sniper?.Update(dt, altHeld);
+            sniper?.Update(dt, altHeld, clip > 0);
             handReload.Update(def, Slot, model, session.Alive);
             var (aimFrom, aimDir) = AimRay();
-            reticle.Update(def.Crosshair && session.Alive, aimFrom, aimDir, def.EffectiveRange, def.CrosshairStyle == "ring", def.Spread);
+            reticle.Update(def.Crosshair && session.Alive && !Scoped, aimFrom, aimDir, def.EffectiveRange, def.CrosshairStyle == "ring", def.Spread);
             if (model.Spinner != null) model.Spinner.Rotate(0, 0, spinUp / Mathf.Max(0.01f, def.SpinUp) * 1500f * dt, Space.Self);
         }
 
@@ -235,6 +235,8 @@ namespace TFVR.Client
 
         private (Vector3 origin, Vector3 dir) AimRay()
         {
+            // Looking through a scope: exactly along its crosshair (it sits a little above the barrel).
+            if (sniper != null && sniper.ScopeRay(out var from, out var along)) return (from, along);
             var aim = app.Rig.IsXR ? app.Rig.WeaponAim : app.Rig.Head;
             return (aim.position, aim.forward);
         }

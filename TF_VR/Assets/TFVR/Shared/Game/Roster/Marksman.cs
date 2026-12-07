@@ -20,23 +20,25 @@ namespace TFVR.Shared.Game
             // Owner 2026-12-05: "as realistic, as fun, as crazy as possible". Both rifles have a real magnifying scope
             // (bring it to your eye), a bolt that racks after every shot, bullets that punch through bodies
             // (collaterals) and shove whoever they hit, and style callouts on kills (HEADSHOT, NO SCOPE, QUICKSCOPE,
-            // COLLATERAL, MIDAIR, distance). Scope look/feel: RifleScope.Tuning; callouts: MultiKill.Tuning.
+            // COLLATERAL, MIDAIR, distance). Scope look/feel: SniperRifle.Tuning; callouts: MultiKill.Tuning.
+            // Owner 2026-12-06: they hold a single round and are reloaded after every shot. 1 + 24 rounds is the same total
+            // as before, and the timed reload (desktop, bots) ends just before FireInterval allows the next shot.
             new WeaponDef
             {
                 Id = "rifle", Name = "Charge Rifle", Slot = 0, Kind = WeaponKind.Hitscan, Model = "rifle",
-                Description = "6x scope. Wait between shots to charge up to triple damage; a charged bullet punches through two bodies and knocks people flying.",
+                Description = "6x scope, one round at a time. Wait between shots to charge up to triple damage; a charged bullet punches through two bodies and knocks people flying.",
                 Damage = 50, FireInterval = 1.5f, Range = 0, FalloffStart = 1000, FalloffEnd = 1000,
                 HeadshotMultiplier = 3, ChargeTime = 3.3f, ChargeMultiplier = 3f,
                 ScopeZoom = 6f, Pierce = 2, HitKnockback = 11f,
-                ClipSize = 25, MaxReserve = 0, ReloadTime = 0,
+                ClipSize = 1, MaxReserve = 24, ReloadTime = 1.4f, ReloadStyle = "single", InsertInterval = 0.3f,
             },
             new WeaponDef
             {
                 Id = "snap_rifle", Name = "Snap Rifle", Slot = 0, Kind = WeaponKind.Hitscan, Model = "rifle",
-                Description = "3x scope, no charge, fast follow-ups. Quickscope: raise, flick and click for the head.",
+                Description = "3x scope, one round at a time, no charge, fast follow-ups. Quickscope: raise, flick and click for the head.",
                 Damage = 45, FireInterval = 0.85f, Range = 0, FalloffStart = 1000, FalloffEnd = 1000,
                 HeadshotMultiplier = 2.5f, ScopeZoom = 3f, Pierce = 1, HitKnockback = 6f,
-                ClipSize = 25, MaxReserve = 0, ReloadTime = 0,
+                ClipSize = 1, MaxReserve = 24, ReloadTime = 0.75f, ReloadStyle = "single", InsertInterval = 0.3f,
             },
 
             // ---------------------------------------------------------------- secondary

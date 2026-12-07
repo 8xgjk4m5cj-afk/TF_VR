@@ -84,7 +84,23 @@ namespace TFVR.Client
             }
         }
 
-        private void Update() => Push();
+        private void Update()
+        {
+            Push();
+            // The simulated controllers have no "aim" pose (real ones do), so it is put straight onto the rig.
+            var rig = App != null ? App.Rig : null;
+            if (rig == null) return;
+            SetAim(rig.LeftAim, left);
+            SetAim(rig.RightAim, right);
+        }
+
+        private static void SetAim(Transform aim, Hand h)
+        {
+            var driver = aim.GetComponent<UnityEngine.InputSystem.XR.TrackedPoseDriver>();
+            if (driver != null) driver.enabled = false;
+            aim.localPosition = h.Pos;
+            aim.localRotation = h.Aim;
+        }
 
         /// <summary>Called by GameApp once the game is ready.</summary>
         public static void Begin()

@@ -7,8 +7,11 @@ namespace TFVR.Client
     /// <summary>Weapon models assembled from primitives (stand-ins until real art exists). +Z is the barrel direction.</summary>
     public static class WeaponModels
     {
-        /// <summary>Rifle scope axis height above the grip, and how far behind the grip the eyepiece sits (m).</summary>
-        public const float ScopeHeight = 0.085f, ScopeEyeZ = -0.2f;
+        /// <summary>Rifle scope axis height above the grip, and how far behind the grip the picture sits (m). The picture
+        /// floats just behind the eyepiece: inside it, the eyepiece's own end covered it up.</summary>
+        public const float ScopeHeight = 0.085f, ScopeEyeZ = -0.207f;
+        /// <summary>The front of the scope, where its camera looks out.</summary>
+        public const float ScopeFrontZ = 0.15f;
 
         public sealed class Built
         {
@@ -112,10 +115,12 @@ namespace TFVR.Client
                     Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.03f, 0.8f), new Vector3(0.04f, 0.035f, 0.04f), dark, 90); // muzzle brake
                     Part(root, PrimitiveType.Cylinder, new Vector3(0, ScopeHeight, -0.04f), new Vector3(0.042f, 0.13f, 0.042f), dark, 90); // tube
                     Part(root, PrimitiveType.Cylinder, new Vector3(0, ScopeHeight, 0.11f), new Vector3(0.058f, 0.035f, 0.058f), dark, 90); // objective bell
-                    Part(root, PrimitiveType.Cylinder, new Vector3(0, ScopeHeight, ScopeEyeZ + 0.02f), new Vector3(0.05f, 0.025f, 0.05f), dark, 90); // eyepiece
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, ScopeHeight, ScopeEyeZ + 0.027f), new Vector3(0.05f, 0.025f, 0.05f), dark, 90); // eyepiece (ends 2 mm in front of the picture)
                     Part(root, PrimitiveType.Cylinder, new Vector3(0, ScopeHeight + 0.028f, -0.03f), new Vector3(0.022f, 0.012f, 0.022f), team); // turret
                     Part(root, PrimitiveType.Cube, new Vector3(0, 0.04f, -0.06f), new Vector3(0.012f, 0.04f, 0.012f), dark); // ring mounts
                     Part(root, PrimitiveType.Cube, new Vector3(0, 0.04f, 0.06f), new Vector3(0.012f, 0.04f, 0.012f), dark);
+                    Part(root, PrimitiveType.Cube, new Vector3(0.024f, 0.026f, -0.03f), new Vector3(0.006f, 0.02f, 0.08f), mats.Lit(new Color(0.03f, 0.03f, 0.03f), 0.1f)); // chamber opening
+                    port(0.03f, 0.03f, -0.03f);
                     var bolt = new GameObject("Bolt").transform;
                     bolt.SetParent(root.transform, false);
                     bolt.localPosition = new Vector3(0.03f, 0.02f, -0.1f);
@@ -170,11 +175,21 @@ namespace TFVR.Client
                     Part(root, PrimitiveType.Sphere, Vector3.zero, Vector3.one * 0.07f, mats.Lit(teamColor, 0.6f, 0.2f));
                     Part(root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.09f, 0.012f, 0.012f), mats.Lit(new Color(0.2f, 0.2f, 0.2f), 0.4f));
                     break;
+                case "rifle": // one long cartridge
+                    Cartridge(root, mats);
+                    break;
                 default: // magazine
                     Part(root, PrimitiveType.Cube, new Vector3(0, -0.04f, 0), new Vector3(0.025f, 0.1f, 0.035f), mats.Lit(new Color(0.16f, 0.16f, 0.17f), 0.5f, 0.6f));
                     break;
             }
             return root;
+        }
+
+        /// <summary>A rifle round, about 8 cm long, pointing along +Z. Without the bullet it is the empty case.</summary>
+        public static void Cartridge(GameObject root, MaterialLibrary mats, bool bullet = true)
+        {
+            Part(root, PrimitiveType.Cylinder, new Vector3(0, 0, 0f), new Vector3(0.015f, 0.026f, 0.015f), mats.Lit(new Color(0.85f, 0.68f, 0.28f), 0.75f, 0.85f), 90);
+            if (bullet) Part(root, PrimitiveType.Capsule, new Vector3(0, 0, 0.032f), new Vector3(0.011f, 0.016f, 0.011f), mats.Lit(new Color(0.75f, 0.4f, 0.25f), 0.7f, 0.8f), 90);
         }
 
         private static GameObject Part(GameObject root, PrimitiveType type, Vector3 pos, Vector3 scale, Material mat, float pitch = 0f)

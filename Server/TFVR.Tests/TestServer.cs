@@ -194,12 +194,13 @@ namespace TFVR.Tests
         }
 
         /// <summary>What the player holds and presses from now on (same message the game sends 45 times a second).</summary>
-        public void Hold(int slot, StateButtons buttons = StateButtons.None, PlayerPose? pose = null)
+        /// <param name="byHand">Reloads by hand, as in VR. False: the gun reloads itself, as on desktop.</param>
+        public void Hold(int slot, StateButtons buttons = StateButtons.None, PlayerPose? pose = null, bool byHand = true)
         {
             var msg = new ClientStateMsg
             {
                 Sequence = ++sequence, RenderTime = server.Game.Now, Pose = pose ?? P.Pose, ActiveSlot = (byte)slot,
-                Buttons = buttons | StateButtons.Grounded | StateButtons.ManualReload, TeleportId = P.TeleportId,
+                Buttons = buttons | StateButtons.Grounded | (byHand ? StateButtons.ManualReload : StateButtons.None), TeleportId = P.TeleportId,
             };
             Send(C2S.State, w => msg.Write(w));
             Sync();

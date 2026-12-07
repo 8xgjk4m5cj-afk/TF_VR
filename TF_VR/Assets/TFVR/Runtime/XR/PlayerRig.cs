@@ -88,7 +88,7 @@ namespace TFVR.Client
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             camGo.transform.SetParent(HeightOffset, false);
             Camera = camGo.AddComponent<Camera>();
-            Camera.nearClipPlane = 0.03f;
+            Camera.nearClipPlane = 0.015f; // close enough to put your eye right up to a rifle scope
             Camera.farClipPlane = 600f;
             camGo.AddComponent<AudioListener>();
             var hmd = camGo.AddComponent<TrackedPoseDriver>();
