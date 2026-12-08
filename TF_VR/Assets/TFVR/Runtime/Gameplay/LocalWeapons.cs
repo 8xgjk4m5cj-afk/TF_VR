@@ -211,7 +211,7 @@ namespace TFVR.Client
             handReload.Update(def, Slot, model, session.Alive && !handsFree);
             var (aimFrom, aimDir) = AimRay();
             reticle.Update(def.Crosshair && session.Alive && !Scoped, aimFrom, aimDir, def.EffectiveRange, def.CrosshairStyle == "ring", def.Spread);
-            if (model.Spinner != null) model.Spinner.Rotate(0, 0, spinUp / Mathf.Max(0.01f, def.SpinUp) * 1500f * dt, Space.Self);
+            if (model.Spinner != null) model.Spinner.Rotate(0, 0, (def.SpinUp > 0 ? spinUp / def.SpinUp : spinUp) * 1500f * dt, Space.Self); // no spin-up: 0 or 1
         }
 
         /// <summary>Crit boosted: the gun glows and pulses in team colour.</summary>

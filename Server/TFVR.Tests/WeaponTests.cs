@@ -80,6 +80,43 @@ namespace TFVR.Tests
             Check.Equal(0, sniper.Weapon(0).Clip, "rounds in the rifle when you load by hand and haven't");
         }
 
+        [Test("The heavy's Quickspin fires at once and beats the minigun far away, but not up close")]
+        private static void QuickspinIsForRange()
+        {
+            using var t = new TestServer("cp_mesa");
+            var victim = t.Join("victim", "bulwark", Team.Blue);
+            var stock = t.Join("stock", "bulwark", Team.Red);
+            var quick = t.Join("quick", "bulwark", Team.Red, "quickspin");
+            t.StartRound();
+            // High above the map, where nothing is in the way.
+            var at = new Vec3(0, 40, 0);
+            float DamageIn(TestPlayer shooter, float distance, float seconds)
+            {
+                stock.Place(at + new Vec3(50, 0, 0));
+                quick.Place(at + new Vec3(50, 0, 0));
+                victim.Place(at + new Vec3(0, 0, distance), 180);
+                victim.Hold(0);
+                victim.P.Health = 50000;
+                shooter.Place(at);
+                shooter.Hold(0);
+                t.Skip(2); // barrels at rest
+                var before = shooter.Damage.Count;
+                shooter.Weapon(0).Clip = shooter.Weapon(0).Def.ClipSize;
+                shooter.P.Buttons |= StateButtons.Fire; // held from the next tick on
+                t.Skip(seconds);
+                shooter.Hold(0);
+                var sum = 0f;
+                for (var i = before; i < shooter.Damage.Count; i++) sum += shooter.Damage[i].Amount;
+                return sum;
+            }
+            Check.That(DamageIn(quick, 3, 0.1f) > 0, "the Quickspin needs time before it shoots");
+            Check.Equal(0f, DamageIn(stock, 3, 0.5f), "damage of the minigun while it spins up");
+            float stockNear = DamageIn(stock, 3, 4), quickNear = DamageIn(quick, 3, 4), stockFar = DamageIn(stock, 30, 4), quickFar = DamageIn(quick, 30, 4);
+            System.Console.WriteLine($"      4 s of fire: minigun {stockNear:0} at 3 m, {stockFar:0} at 30 m; Quickspin {quickNear:0} at 3 m, {quickFar:0} at 30 m");
+            Check.That(quickNear < stockNear * 0.75f, "the Quickspin isn't clearly weaker up close");
+            Check.That(quickFar > stockFar * 1.5f, "the Quickspin isn't clearly stronger far away");
+        }
+
         [Test("The first shot after switching weapons counts")]
         private static void ShotAfterSwitch()
         {

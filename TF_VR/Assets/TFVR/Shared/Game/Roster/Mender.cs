@@ -52,7 +52,7 @@ namespace TFVR.Shared.Game
                 // The barrier shield: every number is explained in ShieldSpec.cs.
                 Shield = new ShieldSpec
                 {
-                    Arc = 60f, Distance = 3.75f, MinDistance = 0.8f, Height = 3.2f, Lift = 0.2f,
+                    Arc = 100f, Distance = 3.75f, MinDistance = 0.8f, Height = 3.2f, Lift = 0.2f,
                     Smoothing = 0.15f, TurnSpeed = 220f,
                     BlastResist = 1f, BulletResist = 1f,
                     Energy = 10000f, Drain = 400f, DamageScale = 1f, // open 25 s if untouched

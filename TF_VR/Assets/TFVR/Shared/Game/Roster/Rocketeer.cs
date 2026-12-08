@@ -29,7 +29,7 @@ namespace TFVR.Shared.Game
             {
                 Id = "pinpoint_launcher", Name = "Pinpoint Launcher", Slot = 0, Kind = WeaponKind.Projectile, Model = "rocket",
                 Description = "Fast rockets that hit hard but barely splash. Aim for bodies, not feet.",
-                Damage = 110, FireInterval = 0.8f, Range = 200, ProjectileSpeed = 34, ProjectileRadius = 0.1f,
+                Damage = 110, FireInterval = 0.8f, Range = 200, ProjectileSpeed = 50, /* owner 2026-12-08: faster, was 34 */ ProjectileRadius = 0.1f,
                 SplashRadius = 1.3f, DirectHitMultiplier = 1.2f, SelfDamageScale = 0.6f, Knockback = 9f, SelfDamageNeedsEnemyHit = true,
                 AirKnockbackHorizontal = 2.5f, AirKnockbackVertical = 2f, Crosshair = true,
                 ClipSize = 4, MaxReserve = 20, ReloadTime = 2.4f, ReloadStyle = "single", InsertInterval = 0.375f,

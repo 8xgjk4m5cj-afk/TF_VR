@@ -26,9 +26,11 @@ namespace TFVR.Shared.Game
             new WeaponDef
             {
                 Id = "quickspin", Name = "Quickspin", Slot = 0, Kind = WeaponKind.Hitscan, Model = "minigun",
-                Description = "Spins up fast and lets you keep moving, but hits softer.",
-                Damage = 7, Pellets = 4, Spread = 2.6f, FireInterval = 0.1f, Automatic = true, Range = 0, FalloffStart = 8, FalloffEnd = 30, FalloffMin = 0.5f,
-                ClipSize = 200, MaxReserve = 0, ReloadTime = 0, SpinUp = 0.4f, FiringMoveScale = 0.7f,
+                // Owner 2026-12-08: like TF2's Tomislav taken further. No spin-up, few hard bullets, tight spread: half the
+                // minigun's damage per second up close and far more at range, but one bullet at a time is poor against a crowd.
+                Description = "No spin-up: fires at once. Few, hard, accurate bullets for long range. Poor against a crowd.",
+                Damage = 36, Pellets = 1, Spread = 0.6f, FireInterval = 0.2f, Automatic = true, Range = 0, FalloffStart = 25, FalloffEnd = 60, FalloffMin = 0.7f,
+                ClipSize = 120, MaxReserve = 0, ReloadTime = 0, FiringMoveScale = 0.7f,
             },
 
             // ---------------------------------------------------------------- secondary
