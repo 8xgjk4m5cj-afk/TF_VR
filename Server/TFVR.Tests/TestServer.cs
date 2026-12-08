@@ -27,9 +27,17 @@ namespace TFVR.Tests
         private readonly Action<float> step;
         private readonly List<TestPlayer> clients = new List<TestPlayer>();
 
-        public TestServer(string map, params string[] commands)
+        public TestServer(string map, params string[] commands) : this(null, map, commands) { }
+
+        /// <param name="gamedefs">The server's own class and weapon file (cfg/gamedefs.json), or null.</param>
+        public TestServer(JsonValue gamedefs, string map, params string[] commands)
         {
             root = Path.Combine(Path.GetTempPath(), "tfvr-tests", Guid.NewGuid().ToString("N"));
+            if (gamedefs != null)
+            {
+                var cfg = Directory.CreateDirectory(Path.Combine(root, "cfg")).FullName;
+                File.WriteAllText(Path.Combine(cfg, "gamedefs.json"), gamedefs.Set("format", GameDefs.OverrideFormat).ToJson(false));
+            }
             var options = new ServerOptions
             {
                 ContentRoot = root, Port = FreePort(), StartMap = map, FileLogging = false, IsListenServer = true, MaxPlayers = 12,
@@ -161,6 +169,9 @@ namespace TFVR.Tests
             if (!Silent && settledAt != server.Game.TickCount) Sync();
             return what;
         }
+
+        /// <summary>Classes and weapons as the server sent them.</summary>
+        public GameDefs Defs { get; private set; }
 
         /// <summary>The server's own record of this player.</summary>
         public ServerPlayer P => server.Game.PlayerById(clientId);
@@ -308,7 +319,7 @@ namespace TFVR.Tests
                 var r = new NetReader(body, 1, body.Length - 1);
                 switch ((S2C)body[0])
                 {
-                    case S2C.Welcome: clientId = WelcomeMsg.Read(r).ClientId; break;
+                    case S2C.Welcome: var hello = WelcomeMsg.Read(r); Defs = GameDefs.FromJson(hello.GameDefsJson); clientId = hello.ClientId; break;
                     case S2C.MapChange: var m = MapChangeMsg.Read(r); SendMapReady(m.MapName, m.Hash); break;
                     case S2C.Pong: lastPong = PongMsg.Read(r).ClientTime; break;
                     case S2C.Chat: chat.Add(ChatMsg.Read(r).Text); break;

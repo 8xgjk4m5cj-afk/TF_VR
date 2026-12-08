@@ -444,17 +444,20 @@ namespace TFVR.Client
             var defs = s?.Defs ?? GameDefs.CreateDefault();
             var col = UIFactory.VStack(root, 18, new RectOffset(0, 0, 0, 0));
             UIFactory.Stretch(col);
-            var grid = UIFactory.Grid(col, new Vector2(490, 290), new Vector2(20, 20), 3);
-            UIFactory.Size(grid, null, 620);
+            // Six classes fill the page. Seven or eight go four in a row; from nine on the list scrolls.
+            var columns = defs.Classes.Count <= 6 ? 3 : 4;
+            var width = columns == 3 ? 490 : 355;
+            var grid = UIFactory.Grid(defs.Classes.Count > 8 ? UIFactory.ScrollList(col) : col, new Vector2(width, 290), new Vector2(20, 20), columns);
+            UIFactory.Size(grid, null, defs.Classes.Count > 8 ? (defs.Classes.Count + columns - 1) / columns * 310 : 620);
             for (var i = 0; i < defs.Classes.Count; i++)
             {
                 var idx = i;
                 var c = defs.Classes[i];
                 var weapons = string.Join(", ", Enumerable.Range(0, 3).Select(slot => defs.Weapon(LoadoutPage.ChosenWeapon(defs, idx, slot))?.Name).Where(n => n != null));
-                var label = $"<b><size=38>{c.Name}</size></b>\n<size=23>{c.Health} HP · speed {c.Speed:0.#}{(c.Jumps > 1 ? " · double jump" : "")}</size>\n<size=21>{weapons}</size>\n<size=20><color=#3a2e22>{c.Description}</color></size>";
+                var label = $"<b><size=38>{c.Name}</size></b>\n<size=23>{c.Health} HP · speed {c.Speed:0.#}{(c.Jumps > 1 ? " · double jump" : "")}</size>\n<size=21>{weapons}</size>\n<size={(columns == 3 ? 20 : 18)}><color=#3a2e22>{c.Description}</color></size>";
                 var cell = UIFactory.VStack(grid, 6, new RectOffset(0, 0, 0, 0));
                 var b = UIFactory.Button(cell, label, () => s?.JoinClass(idx), s != null && s.LocalClass == idx ? ButtonStyle.Primary : ButtonStyle.Secondary, 26, 232);
-                UIFactory.Size(UIFactory.Button(cell, "Loadout", () => App.Menu.Show(new LoadoutPage(idx)), ButtonStyle.Secondary, 24, 52), 490, 52);
+                UIFactory.Size(UIFactory.Button(cell, "Loadout", () => App.Menu.Show(new LoadoutPage(idx)), ButtonStyle.Secondary, 24, 52), width, 52);
                 var img = b.GetComponent<Image>();
                 var accent = MaterialLibrary.Hex(c.Color);
                 var colors = b.colors;

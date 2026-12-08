@@ -16,7 +16,7 @@ namespace TFVR.Shared.Net
 {
     public static class Protocol
     {
-        public const ushort Version = 5; // 3: loadouts, barrier wall state. 4: crits, kritz, weapon shields, Special button. 5: beam charges, protection
+        public const ushort Version = 6; // 3: loadouts, barrier wall state. 4: crits, kritz, weapon shields, Special button. 5: beam charges, protection. 6: class data over 64 KB
         public const string GameVersion = "0.5.0";
         /// <summary>Loadout byte meaning "the class's stock weapon".</summary>
         public const byte StockWeapon = 255;
@@ -298,7 +298,7 @@ namespace TFVR.Shared.Net
             w.WriteByte(ClientId); w.WriteUInt(UdpSecret); w.WriteString(ServerName); w.WriteString(Motd, 8192);
             w.WriteString(MapName); w.WriteString(MapHash); w.WriteInt(MapSize); w.WriteByte((byte)Mode);
             w.WriteByte(MaxPlayers); w.WriteByte(TickRate); w.WriteByte(SnapshotRate);
-            w.WriteString(GameDefsJson, 65535); w.WriteBool(IsAdmin); w.WriteFloat(ServerTime); w.WriteBool(IsListenServer);
+            w.WriteBlob(System.Text.Encoding.UTF8.GetBytes(GameDefsJson)); w.WriteBool(IsAdmin); w.WriteFloat(ServerTime); w.WriteBool(IsListenServer);
             w.WriteUShort((ushort)Cvars.Count);
             foreach (var kv in Cvars) { w.WriteString(kv.Key); w.WriteString(kv.Value); }
         }
@@ -310,7 +310,7 @@ namespace TFVR.Shared.Net
                 ClientId = r.ReadByte(), UdpSecret = r.ReadUInt(), ServerName = r.ReadString(), Motd = r.ReadString(),
                 MapName = r.ReadString(), MapHash = r.ReadString(), MapSize = r.ReadInt(), Mode = (GameModeKind)r.ReadByte(),
                 MaxPlayers = r.ReadByte(), TickRate = r.ReadByte(), SnapshotRate = r.ReadByte(),
-                GameDefsJson = r.ReadString(), IsAdmin = r.ReadBool(), ServerTime = r.ReadFloat(), IsListenServer = r.ReadBool(),
+                GameDefsJson = System.Text.Encoding.UTF8.GetString(r.ReadBlob(Protocol.MaxServerFrame)), IsAdmin = r.ReadBool(), ServerTime = r.ReadFloat(), IsListenServer = r.ReadBool(),
             };
             var n = r.ReadUShort();
             for (var i = 0; i < n; i++) m.Cvars[r.ReadString()] = r.ReadString();
