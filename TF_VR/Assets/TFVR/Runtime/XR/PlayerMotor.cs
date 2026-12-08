@@ -21,6 +21,19 @@ namespace TFVR.Client
             /// jump takes its own press, as before.</summary>
             public static readonly bool HoldToJump = true;
 
+            // Landing slide (owner 2026-12-08, playtest pending): press jump just as you land and you slide on with the speed
+            // you landed with, instead of the stick taking over at once. Jumping out of the slide keeps its speed.
+            public static readonly bool LandingSlide = true;
+            public const float SlideEarly = 0.2f;        // s before touching down that a press still counts
+            public const float SlideLate = 0.1f;         // s after touching down that a press still counts
+            public const float SlideOverAirJump = 0.12f; // s before touching down that a press slides instead of using a mid-air jump
+            public const float SlideMinAirTime = 0.3f;   // s in the air before a landing counts (not every stair)
+            public const float SlideMinSpeed = 1.5f;     // m/s over the ground; slower landings just jump
+            public const float SlideBoost = 1.4f;        // x the speed you land with, up to this x run speed; faster landings (blast jumps) just keep their speed
+            public const float SlideTime = 0.9f;         // s until a slide has slowed down to run speed
+            public const float SlideTurnRate = 120f;     // degrees/second at full sideways stick
+            public const float SlideBackStick = 0.5f;    // pulling back this far ends the slide
+
             public const float AirAccel = GameConstants.AirControl * 6f; // x move speed, per second
             public const float BlastMinImpulse = 3f;   // m/s shove that counts as a blast jump
             public const float BlastTurnRate = 120f;   // degrees/second the path bends at full sideways stick
@@ -69,6 +82,15 @@ namespace TFVR.Client
         private float lastGroundedTime;
         private bool blastJumping;
         private float brakeTime;
+        private float airTime;                  // s since the feet last touched the ground
+        private float slidePressedAt = -10f;    // a jump press in the air that didn't jump
+        private float landedAt = -10f;          // the last landing that can become a slide, and the speed it had
+        private Vector3 landingVelocity;
+        private float slideStart, slideSpeed;
+        private bool pressUsed;                 // this press made a slide: holding it on doesn't also jump
+
+        /// <summary>Sliding after a well-timed jump press (see Tuning.LandingSlide).</summary>
+        public bool Sliding { get; private set; }
 
         public void Init(PlayerRig r, AppSettings s)
         {
@@ -85,6 +107,7 @@ namespace TFVR.Client
         public void ApplyImpulse(Vector3 v)
         {
             Velocity += v;
+            Sliding = false;
             if (v.y > 0.5f) Grounded = false;
             if (v.magnitude >= Tuning.BlastMinImpulse) { blastJumping = true; brakeTime = 0f; }
         }
@@ -99,6 +122,7 @@ namespace TFVR.Client
                 // Spectating / between lives: no gravity or movement until the next spawn re-enables the body.
                 Velocity = Vector3.zero;
                 Grounded = false;
+                ForgetSlide();
                 return;
             }
 
@@ -118,7 +142,12 @@ namespace TFVR.Client
             var wish = (fwd * input.y + right * input.x) * (Speed * SpeedScale);
 
             var horizontal = new Vector3(Velocity.x, 0, Velocity.z);
-            if (Grounded)
+            if (Grounded && Sliding) horizontal = Slide(horizontal, wish);
+            if (Grounded && Sliding)
+            {
+                // Slide() set the speed.
+            }
+            else if (Grounded)
             {
                 // ClassDef.InstantAccel and up: the stick sets your speed directly, no momentum.
                 horizontal = GroundAccel >= ClassDef.InstantAccel ? wish : Vector3.MoveTowards(horizontal, wish, GroundAccel * dt);
@@ -168,8 +197,11 @@ namespace TFVR.Client
 
             var vy = Velocity.y;
             var canCoyote = Time.time - lastGroundedTime < 0.12f;
+            var pressed = canMove && rig.Input.Jump.WasPressedThisFrame();
+            if (pressed || !rig.Input.Jump.IsPressed()) pressUsed = false;
+            if (pressed && PressForSlide(canCoyote, ref horizontal)) pressed = false;
             // Holding the button jumps again on every landing. A jump in mid-air always takes a new press.
-            var jump = rig.Input.Jump.WasPressedThisFrame() || (Tuning.HoldToJump && Grounded && rig.Input.Jump.IsPressed());
+            var jump = pressed || (Tuning.HoldToJump && Grounded && !pressUsed && rig.Input.Jump.IsPressed());
             if (canMove && jump && (Grounded || canCoyote || jumpsUsed < MaxJumps))
             {
                 if (Grounded || canCoyote) jumpsUsed = 0;
@@ -180,6 +212,8 @@ namespace TFVR.Client
                     jumpsUsed++;
                     Grounded = false;
                     lastGroundedTime = -1;
+                    // Out of a slide: keep its speed and steer it like a blast jump.
+                    if (Sliding) { Sliding = false; blastJumping = true; brakeTime = 0f; }
                     // Multi-jump redirects horizontal momentum like a double jump should.
                     if (jumpsUsed > 1 && wish.sqrMagnitude > 0.01f) horizontal = wish;
                 }
@@ -187,10 +221,26 @@ namespace TFVR.Client
             vy = Mathf.Max(-GameConstants.MaxFallSpeed, vy - GameConstants.Gravity * dt);
             Velocity = new Vector3(horizontal.x, vy, horizontal.z);
 
+            var from = rig.Body.transform.position;
             var flags = rig.Body.enabled ? rig.Body.Move(Velocity * dt) : CollisionFlags.None;
-            Grounded = (flags & CollisionFlags.Below) != 0 || (rig.Body.enabled && rig.Body.isGrounded && Velocity.y <= 0);
-            if (Grounded)
+            if (Sliding)
             {
+                // A wall ends the slide.
+                var went = rig.Body.transform.position - from;
+                went.y = 0f;
+                if (went.magnitude < horizontal.magnitude * dt * 0.4f) Sliding = false;
+            }
+            Grounded = (flags & CollisionFlags.Below) != 0 || (rig.Body.enabled && rig.Body.isGrounded && Velocity.y <= 0);
+            if (!Grounded)
+            {
+                airTime += dt;
+                // Over an edge: fly on with the slide's speed. A bump of a few frames doesn't end it.
+                if (Sliding) { blastJumping = true; if (airTime > 0.15f) Sliding = false; }
+            }
+            else
+            {
+                if (airTime > 0f) Land();
+                airTime = 0f;
                 lastGroundedTime = Time.time;
                 jumpsUsed = 0;
                 blastJumping = false;
@@ -199,8 +249,78 @@ namespace TFVR.Client
             if ((flags & CollisionFlags.Above) != 0 && Velocity.y > 0) Velocity.y = 0;
         }
 
+        // ------------------------------------------------------------------ landing slide
+
+        private void ForgetSlide()
+        {
+            Sliding = false;
+            airTime = 0f;
+            slidePressedAt = landedAt = -10f;
+        }
+
+        /// <summary>A jump press: true if it was timed for a slide, so it must not jump as well.</summary>
+        private bool PressForSlide(bool canCoyote, ref Vector3 horizontal)
+        {
+            if (!Tuning.LandingSlide || Sliding) return false;
+            if (Grounded)
+            {
+                if (Time.time - landedAt > Tuning.SlideLate) return false;
+                horizontal = StartSlide(landingVelocity);
+                return true;
+            }
+            if (canCoyote) return false;
+            if (jumpsUsed < MaxJumps && !AboutToLand(horizontal)) return false; // a mid-air jump
+            slidePressedAt = Time.time;
+            return true;
+        }
+
+        private bool AboutToLand(Vector3 horizontal) =>
+            Velocity.y < -1f && airTime >= Tuning.SlideMinAirTime && horizontal.magnitude >= Tuning.SlideMinSpeed &&
+            Physics.Raycast(rig.FeetPosition + Vector3.up * 0.3f, Vector3.down, 0.3f - Velocity.y * Tuning.SlideOverAirJump, ~(1 << 2), QueryTriggerInteraction.Ignore);
+
+        /// <summary>The feet touch the ground: slide if jump was pressed just before, else remember the speed for a press just after.</summary>
+        private void Land()
+        {
+            var v = new Vector3(Velocity.x, 0f, Velocity.z);
+            if (!Tuning.LandingSlide || Sliding || airTime < Tuning.SlideMinAirTime || v.magnitude < Tuning.SlideMinSpeed) return;
+            landedAt = Time.time;
+            landingVelocity = v;
+            if (Time.time - slidePressedAt > Tuning.SlideEarly) return;
+            v = StartSlide(v);
+            Velocity = new Vector3(v.x, Velocity.y, v.z);
+        }
+
+        private Vector3 StartSlide(Vector3 v)
+        {
+            Sliding = true;
+            pressUsed = true;
+            slideStart = Time.time;
+            slidePressedAt = landedAt = -10f;
+            slideSpeed = Mathf.Max(v.magnitude, Mathf.Min(v.magnitude, Speed * SpeedScale) * Tuning.SlideBoost);
+            var app = GameApp.I;
+            if (app != null)
+            {
+                app.Sounds.Play("slide", rig.FeetPosition, 0.6f);
+                app.Haptic(0.35f, 0.15f, true);
+            }
+            return v.normalized * slideSpeed;
+        }
+
+        /// <summary>One frame of sliding: slows down evenly to run speed (to a stop with the stick let go); sideways stick bends it.</summary>
+        private Vector3 Slide(Vector3 v, Vector3 wish)
+        {
+            var run = Speed * SpeedScale;
+            var t = (Time.time - slideStart) / Tuning.SlideTime;
+            var stick = wish / Mathf.Max(0.01f, run);
+            var heading = v.normalized;
+            if (t >= 1f || v.magnitude < 0.2f || Vector3.Dot(stick, heading) < -Tuning.SlideBackStick) { Sliding = false; return v; }
+            var turn = Vector3.Dot(stick, Vector3.Cross(Vector3.up, heading)) * Tuning.SlideTurnRate * Mathf.Min(Time.deltaTime, 0.05f);
+            return Quaternion.AngleAxis(turn, Vector3.up) * heading * Mathf.Lerp(slideSpeed, wish.magnitude, t);
+        }
+
         private void Fly(Vector2 input, float dt)
         {
+            ForgetSlide();
             // Controller-directed: the off hand's pointer is the steering wheel (desktop: where the camera looks).
             var steer = rig.IsXR ? rig.OffAim : rig.Head;
             var wish = (steer.forward * input.y + steer.right * input.x) * (FlySpeed * SpeedScale);

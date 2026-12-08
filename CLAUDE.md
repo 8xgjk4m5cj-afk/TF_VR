@@ -63,7 +63,8 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
 
 ## Class roles (the owner's vision, 2026-12-05)
 Internal names: Runner = scout, Rocketeer = soldier, Bulwark = heavy, Mender = medic, Bomber = demo,
-Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to design his buildings.
+Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to design his buildings. Design sheet with the open
+questions: `docs/ENGINEER.md`. The game has room for up to 16 classes (2026-12-08, `ClassTests.cs`); buildings don't exist yet.
 - Heavy: meat shield (1.5x body) that forces enemies out of his path. The barrier shield moved to the Mender. His second
   melee is the **Blast Door** (owner 2026-12-06, replaces Iron Mitts, playtest pending): a solid hand-held shield that covers
   the body up to the chin, no speed bonus, and the controller has **heavy inertia** (`HeldShield`: limited arm strength, so it
@@ -99,6 +100,9 @@ Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to d
   the edge (`WeaponDef.SplashEdge`, was 100 and 50), 3.2 m (was 2.8).
 - **Holding jump** jumps again on every landing (owner 2026-12-08, **on trial, may be reverted**: `PlayerMotor.Tuning.HoldToJump = false`);
   mid-air jumps always take a new press.
+- **Landing slide** (owner 2026-12-08: "let nicely timed jumps slide you", playtest pending): pressing jump just as you land (0.2 s before
+  to 0.1 s after) slides you on instead of jumping: 1.4x the landing speed up to 1.4x run speed, a blast jump keeps its speed, slowing
+  to run speed over 0.9 s. Sideways stick bends it, back-stick ends it, jumping out keeps the speed. `PlayerMotor.Tuning.Slide*`; off: `LandingSlide = false`.
 - Demo: lays walls of damage behind the heavy, or lands high-damage direct hits. Grenade/sticky jumps fling like
   rocket jumps (2026-12-05: `WeaponDef.SelfKnockback` 1.1-1.25 plus the soldier's airborne multipliers); demo jumps
   still cost health (only the soldier's are free).

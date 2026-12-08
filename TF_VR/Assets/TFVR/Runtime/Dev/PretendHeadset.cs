@@ -158,6 +158,7 @@ namespace TFVR.Client
                 case "admin": s.SendAdmin(rest); return null;
                 case "page": App.OpenMenu(Page(a[1]), true); return null;
                 case "loadout": ShowLoadout(a[1], a.Skip(2)); return null; // loadout class weapon weapon ...
+                case "classes": return ClassPage((int)F(1)); // classes n: the class page as if there were n classes (in a match)
                 case "loadouts": return AllLoadouts(); // every weapon's text on the loadout page must fit its box
                 case "menu": if (a[1] == "open") App.OpenMenu(new PausePage(), true); else App.CloseMenus(); return null;
                 case "hp": App.Hud.SetHealth((int)F(1), (int)F(2), true); return null;
@@ -190,6 +191,7 @@ namespace TFVR.Client
                 case "type": return TypeText(rest);
                 case "laser": return Laser(HandOf(a[1]), F(2), Label(string.Join(" ", a.Skip(3)))); // laser left|right cm label: point from that far and click
                 case "jumps": return CountJumps(F(1), (int)F(2)); // jumps seconds atLeast: hold the jump button and count
+                case "slide": return JumpAndLand(F(1), a[2] == "yes", F(3)); // slide secondsBeforeLanding yes|no [shove m/s]: jump (shoved forward like by a blast), press again that long before (negative: after) landing
                 // ---- checks: expect page title | expect text ... | expect alive | expect clip n reserve | expect no text ...
                 case "expect": Expect(rest); return null;
                 case "print": Say(State()); return null;
@@ -293,6 +295,36 @@ namespace TFVR.Client
             else Say($"ok: {count} jumps from one press in {seconds} s");
         }
 
+        /// <summary>One jump and a second press around the landing, then held: did it slide, how fast, and did it stay on the ground?</summary>
+        private IEnumerator JumpAndLand(float early, bool slides, float shove)
+        {
+            var m = App.Rig.Motor;
+            while (!m.Grounded) yield return null;
+            yield return Press(right, "primary");
+            while (m.Grounded) yield return null;
+            if (shove > 0f) m.ApplyImpulse(Vector3.forward * shove);
+            // Back on flat ground the fall is as fast as the take-off.
+            var landing = -Mathf.Sqrt(2f * TFVR.Shared.Game.GameConstants.Gravity * m.JumpHeight);
+            while (!m.Grounded && m.Velocity.y > landing + early * TFVR.Shared.Game.GameConstants.Gravity) yield return null;
+            if (early > 0f && m.Grounded) Fail("landed before the press: start on flat, open ground");
+            if (early < 0f) { while (!m.Grounded) yield return null; yield return Wait(-early); }
+            Button(right, "primary", true);
+            var slid = false;
+            float top = 0f, rise = 0f;
+            var start = m.transform.position;
+            for (var end = Time.time + 0.7f; Time.time < end;)
+            {
+                yield return null;
+                slid |= m.Sliding;
+                top = Mathf.Max(top, new Vector2(m.Velocity.x, m.Velocity.z).magnitude);
+                rise = Mathf.Max(rise, m.Velocity.y);
+            }
+            Button(right, "primary", false);
+            var what = $"pressed {early} s before landing: {(slid ? "slid" : "no slide")}, top speed {top:0.0} (run {m.Speed * m.SpeedScale:0.0}), {(rise > 1f ? "jumped" : "stayed down")}, {Vector3.Distance(start, m.transform.position):0.0} m";
+            if (slid != slides || slid == rise > 1f) Fail(what); else Say("ok: " + what);
+            yield return Wait(1.2f);
+        }
+
         private IEnumerator TypeText(string text)
         {
             var n = 0;
@@ -356,6 +388,19 @@ namespace TFVR.Client
                 yield return null;
                 CheckFits(w.Id);
             }
+        }
+
+        private IEnumerator ClassPage(int count)
+        {
+            var all = App.Session.Defs.Classes;
+            var real = all.Count;
+            while (all.Count < count) all.Add(all[all.Count - real]);
+            App.OpenMenu(new ClassSelectPage(), true);
+            yield return Wait(0.4f);
+            CheckFits(count + " classes");
+            Picture("classes" + count, App.Rig.Head.position, App.Rig.Head.rotation, 60f, 0);
+            App.CloseMenus();
+            all.RemoveRange(real, all.Count - real);
         }
 
         private void CheckFits(string what)

@@ -41,6 +41,7 @@ namespace TFVR.Client
             clips["launch"] = Sweep(0.45f, 900f, 180f, 0.5f, true);
             clips["explosion"] = Noise(1.1f, 4f, 1f, 0.95f, 55f);
             clips["swing"] = Sweep(0.18f, 500f, 1400f, 0.3f, true);
+            clips["slide"] = Sweep(0.5f, 260f, 90f, 0.35f, true); // landing slide (PlayerMotor)
             clips["thud"] = Noise(0.16f, 25f, 0.9f, 0.85f, 70f);
             clips["clank"] = Bell(new[] { 311f }, 0.35f, 0.9f); // something stopped by a hand-held shield
             clips["hit"] = Tone(new[] { 1760f }, 0.07f, 0.45f);
