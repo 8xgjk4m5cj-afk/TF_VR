@@ -149,6 +149,7 @@ Open questions: demo health vs soldier, medic rework, sniper class stats, engine
 - "Hands move like honey", no stick, no vibration (2026-12-06): SteamVR had swapped the controllers for hand tracking
   (Steam Link's "Enable Hand Tracking Passthrough", 25 times in one session). Not a game bug; `ControllerWatch` logs
   "Controllers: ... lost" and shows a hint. Look for that line first when the owner reports tracking trouble.
+  The owner switched that setting off on 2026-12-07; not yet known whether the trouble is gone.
 - When the game misbehaves on the PC, ask for `C:\Users\<you>\AppData\LocalLow\TF_VR\TF_VR\Player.log`.
 
 ## Status (update as things are confirmed)

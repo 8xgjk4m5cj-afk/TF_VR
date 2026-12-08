@@ -159,6 +159,8 @@ namespace TFVR.Client
                 case "page": App.OpenMenu(Page(a[1]), true); return null;
                 case "menu": if (a[1] == "open") App.OpenMenu(new PausePage(), true); else App.CloseMenus(); return null;
                 case "hp": App.Hud.SetHealth((int)F(1), (int)F(2), true); return null;
+                case "theme": App.Hud.SetTheme(a[1] != "classic"); return null;
+                case "savedhud": SavedHud(); return null; // the HUD layout as text and back, as when the game is started again
                 case "teleport": App.Rig.Teleport(new Vector3(F(1), F(2), F(3)), F(4)); return null;
                 // ---- hosted server: place x y z yaw (you) | statue team class weapon x y z yaw (a bot that stands still) | charge 0..1 (your heal beam)
                 case "place":
@@ -189,6 +191,16 @@ namespace TFVR.Client
                 case "print": Say(State()); return null;
                 default: Fail("unknown command " + a[0]); return null;
             }
+        }
+
+        private void SavedHud()
+        {
+            var text = App.Settings.HudLayout.ToJson().ToJson(false);
+            if (!TFVR.Shared.JsonValue.TryParse(text, out var j, out var error)) { Fail("HUD layout can't be read back: " + error); return; }
+            var back = HudLayout.FromJson(j);
+            foreach (var part in HudLayout.Parts)
+                if (!back[part.Part].SameAs(App.Settings.HudLayout[part.Part])) Fail("HUD layout: " + part.Name + " changes when saved");
+            Say("saved HUD layout: " + text);
         }
 
         private Hand HandOf(string name) => name.ToLowerInvariant() == "left" ? left : right;
