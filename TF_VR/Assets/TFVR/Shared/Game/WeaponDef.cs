@@ -76,6 +76,9 @@ namespace TFVR.Shared.Game
         public float ProjectileGravity;   // multiplier of world gravity
         public float ProjectileRadius = 0.1f;
         public float SplashRadius;
+        public float SplashEdge = 0.5f;   // share of the blast damage left at the edge of SplashRadius (the middle gets all of it)
+        /// <summary>Share of the blast damage that reaches someone this many meters from the explosion.</summary>
+        public float SplashFalloff(float distance) => MathUtil.Lerp(1f, SplashEdge, MathUtil.Clamp01(distance / Math.Max(0.01f, SplashRadius)));
         public float SelfDamageScale = 0.6f;
         public float Knockback;           // m/s at the centre of an explosion
         public float Fuse;                // seconds; 0 = explode on contact
@@ -162,7 +165,7 @@ namespace TFVR.Shared.Game
         public List<string> Notes()
         {
             var notes = new List<string>();
-            if (SplashRadius > 0) notes.Add($"splash {F(SplashRadius)} m");
+            if (SplashRadius > 0) notes.Add($"splash {F(SplashRadius)} m ({F((float)Math.Round(Damage * SplashEdge))} damage at the edge)");
             if (DirectHitMultiplier != 1) notes.Add($"direct hit x{F(DirectHitMultiplier)}");
             if (Sticky) notes.Add($"sticky: max {MaxActive}, arms in {F(ArmTime)} s, grip detonates");
             if (Fuse > 0) notes.Add($"fuse {F(Fuse)} s");
@@ -217,7 +220,7 @@ namespace TFVR.Shared.Game
             .Set("automatic", Automatic).Set("clipSize", ClipSize).Set("maxReserve", MaxReserve).Set("reloadTime", ReloadTime)
             .Set("range", Range).Set("falloffStart", FalloffStart).Set("falloffEnd", FalloffEnd).Set("falloffMin", FalloffMin)
             .Set("projectileSpeed", ProjectileSpeed).Set("projectileGravity", ProjectileGravity).Set("projectileRadius", ProjectileRadius)
-            .Set("splashRadius", SplashRadius).Set("selfDamageScale", SelfDamageScale).Set("knockback", Knockback)
+            .Set("splashRadius", SplashRadius).Set("splashEdge", SplashEdge).Set("selfDamageScale", SelfDamageScale).Set("knockback", Knockback)
             .Set("fuse", Fuse).Set("bounce", Bounce).Set("headshotMultiplier", HeadshotMultiplier)
             .Set("chargeTime", ChargeTime).Set("chargeMultiplier", ChargeMultiplier)
             .Set("healRate", HealRate).Set("overhealMax", OverhealMax).Set("spinUp", SpinUp).Set("firingMoveScale", FiringMoveScale)
@@ -250,7 +253,7 @@ namespace TFVR.Shared.Game
                 Range = j["range"].AsFloat(d.Range), FalloffStart = j["falloffStart"].AsFloat(d.FalloffStart), FalloffEnd = j["falloffEnd"].AsFloat(d.FalloffEnd),
                 FalloffMin = j["falloffMin"].AsFloat(d.FalloffMin), ProjectileSpeed = j["projectileSpeed"].AsFloat(d.ProjectileSpeed),
                 ProjectileGravity = j["projectileGravity"].AsFloat(d.ProjectileGravity), ProjectileRadius = j["projectileRadius"].AsFloat(d.ProjectileRadius),
-                SplashRadius = j["splashRadius"].AsFloat(d.SplashRadius), SelfDamageScale = j["selfDamageScale"].AsFloat(d.SelfDamageScale),
+                SplashRadius = j["splashRadius"].AsFloat(d.SplashRadius), SplashEdge = MathUtil.Clamp01(j["splashEdge"].AsFloat(d.SplashEdge)), SelfDamageScale = j["selfDamageScale"].AsFloat(d.SelfDamageScale),
                 Knockback = j["knockback"].AsFloat(d.Knockback), Fuse = j["fuse"].AsFloat(d.Fuse), Bounce = j["bounce"].AsBool(d.Bounce),
                 HeadshotMultiplier = j["headshotMultiplier"].AsFloat(d.HeadshotMultiplier), ChargeTime = j["chargeTime"].AsFloat(d.ChargeTime),
                 ChargeMultiplier = j["chargeMultiplier"].AsFloat(d.ChargeMultiplier), HealRate = j["healRate"].AsFloat(d.HealRate),

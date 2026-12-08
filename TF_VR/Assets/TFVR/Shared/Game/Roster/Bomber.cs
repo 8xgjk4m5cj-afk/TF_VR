@@ -20,10 +20,10 @@ namespace TFVR.Shared.Game
             {
                 Id = "grenade_launcher", Name = "Grenade Launcher", Slot = 0, Kind = WeaponKind.Projectile, Model = "grenade",
                 Description = "Bouncing grenades on a fuse; direct hits hit harder.",
-                // Owner 2026-12-08: more splash damage (was 100 in the middle, 50 at the edge). SelfDamageScale went from 0.6 to
+                // Owner 2026-12-08: splash 120 in the middle, 50 at the edge (was 100 and 50), 3.2 m (was 2.8). SelfDamageScale went from 0.6 to
                 // 0.5 and the direct hit from x1.2 to x1.1, so grenade jumps cost the same and direct hits grow only a little.
                 Damage = 120, FireInterval = 0.6f, Range = 200, ProjectileSpeed = 22.5f, ProjectileGravity = 1f, ProjectileRadius = 0.11f,
-                SplashRadius = 2.8f, SelfDamageScale = 0.5f, Knockback = 7f, Fuse = 2.3f, Bounce = true, DirectHitMultiplier = 1.1f,
+                SplashRadius = 3.2f, SplashEdge = 50f / 120f, SelfDamageScale = 0.5f, Knockback = 7f, Fuse = 2.3f, Bounce = true, DirectHitMultiplier = 1.1f,
                 SelfKnockback = 1.25f, AirKnockbackHorizontal = 2.5f, AirKnockbackVertical = 2f, // grenade jumps fling like rocket jumps
                 ClipSize = 4, MaxReserve = 16, ReloadTime = 2.4f, ReloadStyle = "single", InsertInterval = 0.45f,
             },

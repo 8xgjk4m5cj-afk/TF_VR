@@ -117,6 +117,19 @@ namespace TFVR.Tests
             Check.That(quickFar > stockFar * 1.5f, "the Quickspin isn't clearly stronger far away");
         }
 
+        [Test("Stock grenades: 120 splash damage in the middle, 50 at the edge, also after the numbers were sent to a player")]
+        private static void GrenadeSplash()
+        {
+            using var t = new TestServer("cp_mesa");
+            var demo = t.Join("demo", "bomber", Team.Red);
+            var sent = demo.Weapon(0).Def;
+            foreach (var def in new[] { sent, WeaponDef.FromJson(sent.ToJson(), new WeaponDef()) })
+            {
+                Check.Equal(120, (int)System.Math.Round(def.Damage * def.SplashFalloff(0)), "splash damage in the middle");
+                Check.Equal(50, (int)System.Math.Round(def.Damage * def.SplashFalloff(def.SplashRadius)), "splash damage at the edge");
+            }
+        }
+
         [Test("The first shot after switching weapons counts")]
         private static void ShotAfterSwitch()
         {

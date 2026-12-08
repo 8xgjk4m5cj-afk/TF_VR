@@ -655,7 +655,7 @@ namespace TFVR.Server
 
             foreach (var (o, self, d, closest) in hits)
             {
-                var falloff = o == direct ? def.DirectHitMultiplier : MathUtil.Lerp(1f, 0.5f, d / Math.Max(0.01f, def.SplashRadius));
+                var falloff = o == direct ? def.DirectHitMultiplier : def.SplashFalloff(d);
                 var dmg = def.Damage * falloff * (self ? def.SelfDamageScale : pr.Crit ? GameConstants.CritMultiplier : 1f);
                 if (self && def.SelfDamageNeedsEnemyHit && !enemyHit) dmg = 0;
                 // Blast in front of their shield: less damage and less shove.

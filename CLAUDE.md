@@ -95,7 +95,8 @@ Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to d
   Fury Beam's crits always work. They must look and sound **flashy** (`Effects.CritLook`).
 - Heavy's second minigun, the **Quickspin** (owner 2026-12-08, playtest pending): like TF2's Tomislav taken further. No spin-up, few hard
   bullets, tight spread, half the minigun's DPS up close, about 3x its damage at 30 m, poor against crowds.
-- Also 2026-12-08: Twin Burst 25 pellets (was 14), Pinpoint rockets 50 m/s (was 34), stock grenades 120 splash (was 100).
+- Also 2026-12-08: Twin Burst 18 pellets (was 14, 25 for a day), Pinpoint rockets 50 m/s (was 34), stock grenades 120 splash in the middle and 50 at
+  the edge (`WeaponDef.SplashEdge`, was 100 and 50), 3.2 m (was 2.8).
 - **Holding jump** jumps again on every landing (owner 2026-12-08, **on trial, may be reverted**: `PlayerMotor.Tuning.HoldToJump = false`);
   mid-air jumps always take a new press.
 - Demo: lays walls of damage behind the heavy, or lands high-damage direct hits. Grenade/sticky jumps fling like

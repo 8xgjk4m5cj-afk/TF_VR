@@ -30,7 +30,7 @@ namespace TFVR.Shared.Game
             {
                 Id = "twin_burst", Name = "Twin Burst", Slot = 0, Kind = WeaponKind.Hitscan, Model = "scattergun",
                 Description = "Two huge blasts, then a fast full reload. Ambush, then run.",
-                Damage = 6, Pellets = 25, Spread = 4f, /* owner 2026-12-08: 25 pellets, was 14 */ FireInterval = 0.3f, Range = 0, FalloffStart = 8, FalloffEnd = 30, FalloffMin = 0.35f,
+                Damage = 6, Pellets = 18, Spread = 4f, /* owner 2026-12-08: 18 pellets, was 14 (25 was too much) */ FireInterval = 0.3f, Range = 0, FalloffStart = 8, FalloffEnd = 30, FalloffMin = 0.35f,
                 Crosshair = true, CrosshairStyle = "ring",
                 ClipSize = 2, MaxReserve = 32, ReloadTime = 1.2f, ReloadStyle = "magazine",
             },

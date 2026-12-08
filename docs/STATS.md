@@ -30,7 +30,7 @@ Damage is per bullet/pellet/projectile at close range. DPS = damage x pellets / 
 | Slot | Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Primary (stock) | Scattergun | hitscan | 6 | 10 | 0.15 | 400 | 6 / 32 | 1.4 s, one at a time | unlimited | 10-40, x0.4 | *Six quick shells. Devastating up close.*; VR spread-ring crosshair |
-| Primary | Twin Burst | hitscan | 6 | 25 | 0.3 | 500 | 2 / 32 | 1.2 s, magazine | unlimited | 8-30, x0.35 | *Two huge blasts, then a fast full reload. Ambush, then run.*; VR spread-ring crosshair |
+| Primary | Twin Burst | hitscan | 6 | 18 | 0.3 | 360 | 2 / 32 | 1.2 s, magazine | unlimited | 8-30, x0.35 | *Two huge blasts, then a fast full reload. Ambush, then run.*; VR spread-ring crosshair |
 | Secondary (stock) | Pistol | hitscan | 15 | 1 | 0.17 | 88.24 | 12 / 36 | 1.25 s, magazine | unlimited | 12-40, x0.5 | *Fast, accurate backup.* |
 | Secondary | Tack Driver | hitscan | 26 | 1 | 0.4 | 65 | 6 / 24 | 1.5 s, magazine | unlimited | 20-50, x0.6 | *Slow, heavy, pinpoint revolver. Rewards headshots.*; headshot x1.5 |
 | Melee (stock) | Bat | melee | 35 | 1 | 0.5 | 70 | - | - | 1.6 m | - | *Quick swings. Run faster while it's out.*; move x1.5 while held |
@@ -40,8 +40,8 @@ Damage is per bullet/pellet/projectile at close range. DPS = damage x pellets / 
 
 | Slot | Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Primary (stock) | Rocket Launcher | projectile | 90 | 1 | 0.8 | 112.5 | 4 / 20 | 2.4 s, one at a time | 200 m | - | *Big splash, big jumps.*; splash 3 m; knockback 8.5; vs airborne: knockback x2.5 sideways, x2 up; no self-damage unless the blast also hits an enemy; VR crosshair |
-| Primary | Pinpoint Launcher | projectile | 110 | 1 | 0.8 | 137.5 | 4 / 20 | 2.4 s, one at a time | 200 m | - | *Fast rockets that hit hard but barely splash. Aim for bodies, not feet.*; splash 1.3 m; direct hit x1.2; knockback 9; vs airborne: knockback x2.5 sideways, x2 up; no self-damage unless the blast also hits an enemy; VR crosshair |
+| Primary (stock) | Rocket Launcher | projectile | 90 | 1 | 0.8 | 112.5 | 4 / 20 | 2.4 s, one at a time | 200 m | - | *Big splash, big jumps.*; splash 3 m (45 damage at the edge); knockback 8.5; vs airborne: knockback x2.5 sideways, x2 up; no self-damage unless the blast also hits an enemy; VR crosshair |
+| Primary | Pinpoint Launcher | projectile | 110 | 1 | 0.8 | 137.5 | 4 / 20 | 2.4 s, one at a time | 200 m | - | *Fast rockets that hit hard but barely splash. Aim for bodies, not feet.*; splash 1.3 m (55 damage at the edge); direct hit x1.2; knockback 9; vs airborne: knockback x2.5 sideways, x2 up; no self-damage unless the blast also hits an enemy; VR crosshair |
 | Secondary (stock) | Shotgun | hitscan | 6 | 10 | 0.15 | 400 | 6 / 32 | 2 s, one at a time | unlimited | 10-40, x0.4 | *Reliable close-range backup.* |
 | Secondary | Slug Gun | hitscan | 50 | 1 | 0.6 | 83.33 | 4 / 24 | 2 s, one at a time | unlimited | 20-50, x0.6 | *One solid slug instead of pellets: reaches much farther.* |
 | Melee (stock) | Shovel | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.7 m | - | *Heavy swing.*; move x1.5 while held |
@@ -74,10 +74,10 @@ Damage is per bullet/pellet/projectile at close range. DPS = damage x pellets / 
 
 | Slot | Weapon | Type | Damage | Pellets | Fire interval (s) | DPS | Clip / spare | Reload | Range | Falloff (start-end m, min) | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Primary (stock) | Grenade Launcher | projectile | 120 | 1 | 0.6 | 200 | 4 / 16 | 2.4 s, one at a time | 200 m | - | *Bouncing grenades on a fuse; direct hits hit harder.*; splash 2.8 m; direct hit x1.1; fuse 2.3 s; knockback 7; vs airborne: knockback x2.5 sideways, x2 up; blast jumps x1.25 fling; self-damage x0.5 |
-| Primary | Impact Mortar | projectile | 90 | 1 | 0.6 | 150 | 4 / 16 | 2.4 s, one at a time | 200 m | - | *No bounce, no fuse: shells burst the moment they touch anything.*; splash 2.5 m; explodes on contact; knockback 7; vs airborne: knockback x2.5 sideways, x2 up; blast jumps x1.25 fling; self-damage x0.6 |
-| Secondary (stock) | Sticky Launcher | projectile | 110 | 1 | 0.6 | 183.33 | 8 / 24 | 2.7 s, one at a time | 200 m | - | *Lay up to eight traps; grip detonates them.*; splash 2.9 m; sticky: max 8, arms in 0.8 s, grip detonates; explodes on contact; knockback 9; vs airborne: knockback x2.5 sideways, x2 up; blast jumps x1.2 fling; self-damage x0.5 |
-| Secondary | Siege Mines | projectile | 150 | 1 | 0.9 | 166.67 | 3 / 15 | 2.7 s, one at a time | 200 m | - | *Only three mines, slow to arm, but each one is a room-clearer.*; splash 3.5 m; sticky: max 3, arms in 1.4 s, grip detonates; explodes on contact; knockback 10; vs airborne: knockback x2.5 sideways, x2 up; blast jumps x1.1 fling; self-damage x0.5 |
+| Primary (stock) | Grenade Launcher | projectile | 120 | 1 | 0.6 | 200 | 4 / 16 | 2.4 s, one at a time | 200 m | - | *Bouncing grenades on a fuse; direct hits hit harder.*; splash 3.2 m (50 damage at the edge); direct hit x1.1; fuse 2.3 s; knockback 7; vs airborne: knockback x2.5 sideways, x2 up; blast jumps x1.25 fling; self-damage x0.5 |
+| Primary | Impact Mortar | projectile | 90 | 1 | 0.6 | 150 | 4 / 16 | 2.4 s, one at a time | 200 m | - | *No bounce, no fuse: shells burst the moment they touch anything.*; splash 2.5 m (45 damage at the edge); explodes on contact; knockback 7; vs airborne: knockback x2.5 sideways, x2 up; blast jumps x1.25 fling; self-damage x0.6 |
+| Secondary (stock) | Sticky Launcher | projectile | 110 | 1 | 0.6 | 183.33 | 8 / 24 | 2.7 s, one at a time | 200 m | - | *Lay up to eight traps; grip detonates them.*; splash 2.9 m (55 damage at the edge); sticky: max 8, arms in 0.8 s, grip detonates; explodes on contact; knockback 9; vs airborne: knockback x2.5 sideways, x2 up; blast jumps x1.2 fling; self-damage x0.5 |
+| Secondary | Siege Mines | projectile | 150 | 1 | 0.9 | 166.67 | 3 / 15 | 2.7 s, one at a time | 200 m | - | *Only three mines, slow to arm, but each one is a room-clearer.*; splash 3.5 m (75 damage at the edge); sticky: max 3, arms in 1.4 s, grip detonates; explodes on contact; knockback 10; vs airborne: knockback x2.5 sideways, x2 up; blast jumps x1.1 fling; self-damage x0.5 |
 | Melee (stock) | Mallet | melee | 65 | 1 | 0.8 | 81.25 | - | - | 1.7 m | - | *Heavy swing.*; move x1.5 while held |
 | Melee | Longcleaver | melee | 75 | 1 | 0.9 | 83.33 | - | - | 2.2 m | - | *Long reach and big hits, but you start with less health.*; move x1.3 while held; -25 max health |
 
