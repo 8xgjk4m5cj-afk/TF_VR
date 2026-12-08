@@ -902,7 +902,6 @@ namespace TFVR.Client
         private void Update()
         {
             UpdateVisible();
-            if (xr) transform.localRotation = demo ? Level(transform.parent) : Quaternion.identity;
             var now = Time.time;
             if (demo) ShowDemo();
             else
@@ -938,15 +937,6 @@ namespace TFVR.Client
             var show = demo || (wanted && !(xr && menu.Visible));
             if (overlay != null) overlay.enabled = show;
             foreach (var c in canvases) c.enabled = show;
-        }
-
-        /// <summary>The example HUD stays where it is when you look straight ahead while you look down at the sliders.</summary>
-        private static Quaternion Level(Transform head)
-        {
-            if (head.forward.y >= 0f) return Quaternion.identity;
-            var ahead = Vector3.ProjectOnPlane(head.forward + head.up * 0.5f, Vector3.up); // also right when looking straight down
-            var down = Mathf.InverseLerp(0f, -0.15f, head.forward.y); // eases in, so it doesn't jump at the horizon
-            return Quaternion.Slerp(Quaternion.identity, Quaternion.Inverse(head.rotation) * Quaternion.LookRotation(ahead), down);
         }
 
         /// <summary>Sample values for the HUD layout page: health and ammo run through their colours.</summary>

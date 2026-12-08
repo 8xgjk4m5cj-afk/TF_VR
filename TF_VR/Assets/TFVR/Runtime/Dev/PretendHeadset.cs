@@ -157,6 +157,8 @@ namespace TFVR.Client
                 case "slot": return SwitchTo((int)F(1));
                 case "admin": s.SendAdmin(rest); return null;
                 case "page": App.OpenMenu(Page(a[1]), true); return null;
+                case "loadout": ShowLoadout(a[1], a.Skip(2)); return null; // loadout class weapon weapon ...
+                case "loadouts": return AllLoadouts(); // every weapon's text on the loadout page must fit its box
                 case "menu": if (a[1] == "open") App.OpenMenu(new PausePage(), true); else App.CloseMenus(); return null;
                 case "hp": App.Hud.SetHealth((int)F(1), (int)F(2), true); return null;
                 case "theme": App.Hud.SetTheme(a[1] != "classic"); return null;
@@ -305,6 +307,32 @@ namespace TFVR.Client
                 App.Settings.SetLoadoutPick(a[1], w.Slot, id);
             }
             App.Session.JoinClass(index);
+        }
+
+        private static void ShowLoadout(string classId, IEnumerable<string> weapons)
+        {
+            var defs = App.Session?.Defs ?? GameDefs.CreateDefault();
+            foreach (var id in weapons) App.Settings.SetLoadoutPick(classId, defs.Weapon(defs.WeaponIndexOf(id)).Slot, id);
+            App.OpenMenu(new LoadoutPage(defs.ClassIndexOf(classId)), true);
+        }
+
+        private IEnumerator AllLoadouts()
+        {
+            foreach (var w in GameDefs.CreateDefault().Weapons)
+            {
+                ShowLoadout(w.ClassId, new[] { w.Id });
+                yield return null;
+                yield return null;
+                CheckFits(w.Id);
+            }
+        }
+
+        private void CheckFits(string what)
+        {
+            Canvas.ForceUpdateCanvases();
+            foreach (var t in App.Menu.PageRoot.GetComponentsInChildren<Text>())
+                if (t.preferredHeight > t.rectTransform.rect.height + 1f)
+                    Fail($"{what}: text {t.preferredHeight:0} high in a box of {t.rectTransform.rect.height:0}: {t.text.Substring(0, Mathf.Min(50, t.text.Length)).Replace('\n', ' ')}");
         }
 
         private static int serverSteps;

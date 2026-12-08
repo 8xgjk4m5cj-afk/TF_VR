@@ -17,7 +17,8 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
 - **Menus are a touch display in VR** (owner 2026-12-06, playtest pending): while a menu is open the hands become pointing
   hands and the weapon is put away; tap buttons, swipe lists, drag sliders; text is typed on a **physical touch keyboard**
   with both hands. The laser + trigger still works from further away. `TouchHands.cs` (`Tuning`), `TouchKeyboard.cs`,
-  size and place: `MenuScreen.Touch`. Only the HUD layout page lies down like a desk, so the example HUD shows above it.
+  size and place: `MenuScreen.Touch`. Only the HUD layout page lies down like a desk, so the example HUD shows above it. The example
+  HUD follows the head like the real one (2026-12-08: holding it level while you look down felt like a bug to the owner).
 - **Checking VR things without a headset**: `Runtime/Dev/PretendHeadset.cs` plays a script of head, hand, button and finger
   moves in a real build, takes pictures and checks what is on screen.
 - All weapons (minigun included) mount on the aim ray (`PlayerRig.WeaponMount`) so the barrel points where shots go.

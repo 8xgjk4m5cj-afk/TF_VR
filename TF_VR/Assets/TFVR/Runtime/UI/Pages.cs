@@ -476,6 +476,7 @@ namespace TFVR.Client
     /// <summary>Pick one weapon per slot for a class. Picks are saved in settings and used the next time you spawn.</summary>
     public sealed class LoadoutPage : MenuPage
     {
+        private const float ButtonHeight = 68;
         private readonly int classIndex;
         public LoadoutPage(int classIndex) { this.classIndex = classIndex; }
 
@@ -502,10 +503,11 @@ namespace TFVR.Client
             {
                 var sl = slot;
                 var chosen = ChosenWeapon(defs, classIndex, slot);
+                // The buttons in a row, and the text under them over the full width: some weapons have a lot to tell.
                 var row = UIFactory.HStack(col, 14, new RectOffset(0, 0, 0, 0));
-                UIFactory.Size(row, null, 170);
+                UIFactory.Size(row, null, ButtonHeight);
                 var name = UIFactory.Label(row, GameDefs.SlotNames[slot], 30, TextAnchor.MiddleLeft, UIFactory.TextColor, FontStyle.Bold);
-                UIFactory.Size(name, 170, 170);
+                UIFactory.Size(name, 170, ButtonHeight);
                 foreach (var wi in defs.SlotOptions(classIndex, slot))
                 {
                     var w = defs.Weapon(wi);
@@ -516,11 +518,11 @@ namespace TFVR.Client
                         App.Settings.SetLoadoutPick(c.Id, sl, stock ? "" : defs.Weapon(pick).Id);
                         App.SaveSettings();
                         App.Menu.Rebuild();
-                    }, wi == chosen ? ButtonStyle.Primary : ButtonStyle.Secondary, 26, 76), 260, 76);
+                    }, wi == chosen ? ButtonStyle.Primary : ButtonStyle.Secondary, 26, ButtonHeight), 320, ButtonHeight);
                 }
                 var cw = defs.Weapon(chosen);
-                var info = UIFactory.Label(row, cw == null ? "" : $"<b>{cw.Name}</b>  {cw.Description}\n<size=19>{cw.Summary()}</size>", 21, TextAnchor.MiddleLeft, UIFactory.TextDim);
-                UIFactory.Size(info, null, 170, 1);
+                var info = UIFactory.Label(col, cw == null ? "" : $"<b>{cw.Name}</b>  {cw.Description}\n<size=20>{cw.Summary()}</size>", 23, TextAnchor.UpperLeft, UIFactory.TextDim);
+                UIFactory.Size(info, null, null, 1, 1);
             }
             var buttons = UIFactory.HStack(col, 20, new RectOffset(0, 0, 0, 0));
             UIFactory.Size(buttons, null, 84);
