@@ -17,6 +17,10 @@ namespace TFVR.Client
         /// (a mirrored log curve), reaching a full stop after BlastBrakeTime seconds of full pull.</summary>
         public static class Tuning
         {
+            /// <summary>Holding the jump button jumps again on every landing (owner 2026-12-08, on trial). False = every
+            /// jump takes its own press, as before.</summary>
+            public static readonly bool HoldToJump = true;
+
             public const float AirAccel = GameConstants.AirControl * 6f; // x move speed, per second
             public const float BlastMinImpulse = 3f;   // m/s shove that counts as a blast jump
             public const float BlastTurnRate = 120f;   // degrees/second the path bends at full sideways stick
@@ -164,8 +168,8 @@ namespace TFVR.Client
 
             var vy = Velocity.y;
             var canCoyote = Time.time - lastGroundedTime < 0.12f;
-            // Holding the button jumps again on every landing (owner 2026-12-08). A jump in mid-air always takes a new press.
-            var jump = rig.Input.Jump.WasPressedThisFrame() || (Grounded && rig.Input.Jump.IsPressed());
+            // Holding the button jumps again on every landing. A jump in mid-air always takes a new press.
+            var jump = rig.Input.Jump.WasPressedThisFrame() || (Tuning.HoldToJump && Grounded && rig.Input.Jump.IsPressed());
             if (canMove && jump && (Grounded || canCoyote || jumpsUsed < MaxJumps))
             {
                 if (Grounded || canCoyote) jumpsUsed = 0;
