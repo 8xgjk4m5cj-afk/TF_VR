@@ -33,7 +33,7 @@ namespace TFVR.Client
             UIFactory.Size(right, null, null, 1, 1);
             right.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.04f);
             UIFactory.Size(UIFactory.Label(right, $"Welcome, {App.Settings.PlayerName}", 40, TextAnchor.MiddleLeft, UIFactory.AccentLight, FontStyle.Bold), null, 56);
-            var mode = App.IsXR ? "You're in VR. Touch this screen with your finger: tap buttons, swipe lists. From further away, point and pull the trigger."
+            var mode = App.IsXR ? "You're in VR. Touch this screen with the front of your controller: tap buttons, swipe lists. Or point at it and pull the trigger."
                                 : "Desktop mode (no headset found). Click with the mouse; hold right-click to look around.";
             UIFactory.Size(UIFactory.Label(right, mode, 28, TextAnchor.UpperLeft, UIFactory.TextDim), null, 80);
             var controls = App.IsXR

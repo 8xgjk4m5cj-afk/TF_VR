@@ -188,6 +188,8 @@ namespace TFVR.Client
                 case "swipe": return Swipe(HandOf(a[1]), Label(string.Join(" ", a.Skip(4))), new Vector2(F(2), F(3)) * 0.01f);
                 case "reach": { var h = HandOf(a[1]); var to = Label(string.Join(" ", a.Skip(3))); return PutTip(h, to, Middle(to) + to.forward * F(2) * 0.01f, 0.2f); }
                 case "type": return TypeText(rest);
+                case "laser": return Laser(HandOf(a[1]), F(2), Label(string.Join(" ", a.Skip(3)))); // laser left|right cm label: point from that far and click
+                case "jumps": return CountJumps(F(1), (int)F(2)); // jumps seconds atLeast: hold the jump button and count
                 // ---- checks: expect page title | expect text ... | expect alive | expect clip n reserve | expect no text ...
                 case "expect": Expect(rest); return null;
                 case "print": Say(State()); return null;
@@ -244,7 +246,7 @@ namespace TFVR.Client
         {
             var space = App.Rig.HeightOffset;
             if (facing != null) h.Aim = Quaternion.Inverse(space.rotation) * Quaternion.LookRotation(facing.forward, facing.up);
-            var finger = PlayerRig.FingerTip(ReferenceEquals(h, FindAnyObjectByType<PretendHeadset>().left));
+            var finger = ControllerModel.Tip(ReferenceEquals(h, FindAnyObjectByType<PretendHeadset>().left));
             return Glide(h, space.InverseTransformPoint(tip) - h.Aim * finger, seconds);
         }
 
@@ -260,6 +262,35 @@ namespace TFVR.Client
             if (by != Vector2.zero) yield return Wait(0.15f);
             yield return PutTip(h, null, at - forward * 0.05f + side, 0.1f);
             yield return Wait(0.1f);
+        }
+
+        private static IEnumerator Laser(Hand h, float cm, Transform at)
+        {
+            yield return PutTip(h, at, Middle(at) - at.forward * cm * 0.01f, 0.2f);
+            // The laser leaves the hand a little beside the tip: aim it at the middle of the label.
+            h.Pos += h.Aim * new Vector3(0, ControllerModel.Tip(false).y, 0);
+            yield return Wait(0.15f);
+            yield return Press(h, "trigger");
+            yield return Wait(0.15f);
+        }
+
+        private IEnumerator CountJumps(float seconds, int atLeast)
+        {
+            var jump = App.Rig.Input.Jump;
+            int count = 0, presses = 0;
+            var up = false;
+            Button(right, "primary", true);
+            for (var end = Time.time + seconds; Time.time < end;)
+            {
+                yield return null;
+                if (jump.WasPressedThisFrame()) presses++;
+                var rising = App.Rig.Motor.Velocity.y > 1f;
+                if (rising && !up) count++;
+                up = rising;
+            }
+            Button(right, "primary", false);
+            if (count < atLeast || presses != 1) Fail($"{count} jumps from {presses} press(es) in {seconds} s");
+            else Say($"ok: {count} jumps from one press in {seconds} s");
         }
 
         private IEnumerator TypeText(string text)

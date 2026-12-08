@@ -164,7 +164,9 @@ namespace TFVR.Client
 
             var vy = Velocity.y;
             var canCoyote = Time.time - lastGroundedTime < 0.12f;
-            if (canMove && rig.Input.Jump.WasPressedThisFrame() && (Grounded || canCoyote || jumpsUsed < MaxJumps))
+            // Holding the button jumps again on every landing (owner 2026-12-08). A jump in mid-air always takes a new press.
+            var jump = rig.Input.Jump.WasPressedThisFrame() || (Grounded && rig.Input.Jump.IsPressed());
+            if (canMove && jump && (Grounded || canCoyote || jumpsUsed < MaxJumps))
             {
                 if (Grounded || canCoyote) jumpsUsed = 0;
                 if (jumpsUsed < MaxJumps)

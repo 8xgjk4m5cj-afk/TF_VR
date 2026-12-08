@@ -14,9 +14,10 @@ Read README.md and docs/ (ARCHITECTURE, SERVER, PLATFORMS, LEVEL_CREATION) for h
 - **Flight** (boot world, future jetpacks/flight items) is **controller-directed in 3D** (off-hand pointer);
   **walking** is **head-directed and flat**. Use `PlayerMotor.Flying` for any new flight.
 - The boot-world **menu screen stays locked in the world**; only X / Recenter moves it.
-- **Menus are a touch display in VR** (owner 2026-12-06, playtest pending): while a menu is open the hands become pointing
-  hands and the weapon is put away; tap buttons, swipe lists, drag sliders; text is typed on a **physical touch keyboard**
-  with both hands. The laser + trigger still works from further away. `TouchHands.cs` (`Tuning`), `TouchKeyboard.cs`,
+- **Menus are a touch display in VR** (owner 2026-12-06, playtest pending): while a menu is open the hands become **Quest 3
+  controllers of the real size** (owner 2026-12-08, `ControllerModel.cs`, our own shape; the front edge touches) and the weapon is put away; tap buttons, swipe lists, drag sliders; text is typed on a **physical touch keyboard**
+  with both hands. The laser + trigger works **at the same time, at any distance** (owner 2026-12-08). The screen and its stand
+  are **solid** (owner 2026-12-08): keep them over 0.3 m from the body or they push the player. `TouchHands.cs` (`Tuning`), `TouchKeyboard.cs`,
   size and place: `MenuScreen.Touch`. Only the HUD layout page lies down like a desk, so the example HUD shows above it. The example
   HUD follows the head like the real one (2026-12-08: holding it level while you look down felt like a bug to the owner).
 - **Checking VR things without a headset**: `Runtime/Dev/PretendHeadset.cs` plays a script of head, hand, button and finger
@@ -83,7 +84,7 @@ Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to d
     teammate in range, gives **1.5x walk speed** while out (owner 2026-12-06, was 2x), and **holding its main trigger holds
     the shield open** (`WeaponDef.ShieldOnFire`; Special does too, and is the button with other weapons out). It was a
     toggle before; the owner wants **hold**. It carries the
-    **barrier shield** (`WeaponDef.Shield`, a `ShieldSpec`): a curved 60-degree wall around the body steered by the
+    **barrier shield** (`WeaponDef.Shield`, a `ShieldSpec`): a curved 100-degree wall (owner 2026-12-08, was 60) around the body steered by the
     off hand (0.8 m when pointing up/down, 3.75 m level, 3.2 m tall, raised 0.2 m), trailing the hand with
     turret-like smoothing (`ShieldAim`, same on client and server). A 10,000 energy bar drains
     while open and from every hit it stops; hitting zero forces a cooldown and gives a brief retreat resist, and then it
@@ -92,6 +93,10 @@ Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to d
     server: `UpdateShield`/`DamageShield` in `ServerCore/GameServer.Combat.cs`.- Crits (2026-12-05): x3 damage, no distance falloff (`GameConstants.CritMultiplier`). Random chance per weapon
   (`WeaponDef.CritChance`, default 2% guns / 15% melee), cvar `tf_weapon_criticals 0` turns random crits off; the
   Fury Beam's crits always work. They must look and sound **flashy** (`Effects.CritLook`).
+- Heavy's second minigun, the **Quickspin** (owner 2026-12-08, playtest pending): like TF2's Tomislav taken further. No spin-up, few hard
+  bullets, tight spread, half the minigun's DPS up close, about 3x its damage at 30 m, poor against crowds.
+- Also 2026-12-08: Twin Burst 25 pellets (was 14), Pinpoint rockets 50 m/s (was 34), stock grenades 120 splash (was 100).
+- **Holding jump** jumps again on every landing (owner 2026-12-08); mid-air jumps always take a new press.
 - Demo: lays walls of damage behind the heavy, or lands high-damage direct hits. Grenade/sticky jumps fling like
   rocket jumps (2026-12-05: `WeaponDef.SelfKnockback` 1.1-1.25 plus the soldier's airborne multipliers); demo jumps
   still cost health (only the soldier's are free).

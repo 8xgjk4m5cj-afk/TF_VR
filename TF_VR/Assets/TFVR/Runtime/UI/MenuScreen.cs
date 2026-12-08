@@ -18,7 +18,7 @@ namespace TFVR.Client
     /// <summary>
     /// The fixed, interactable menu screen: a physical monitor on a stand that appears in front of the player when the
     /// game boots (and whenever a menu is opened). It stays put in the world - walk around it. In VR it is a touch
-    /// display within arm's reach (<see cref="TouchHands"/>); from further away you point at it and click.
+    /// display within arm's reach (<see cref="TouchHands"/>), and you can always point at it and click.
     /// </summary>
     public sealed class MenuScreen : MonoBehaviour
     {
@@ -33,7 +33,8 @@ namespace TFVR.Client
             public const float Tilt = 20f;            // degrees, leaning back like a lectern
             public const float TextSharpness = 2f;    // fits its size in the headset; more only shimmers
             // The HUD layout page lies down like a desk, so you see the example HUD above it and not through it.
-            public const float DeskDrop = 0.34f, DeskNearer = 0.08f, DeskTilt = 55f; // m, m, degrees
+            public const float DeskDrop = 0.34f, DeskNearer = -0.04f, DeskTilt = 55f; // m, m, degrees
+            // (Its near edge has to stay more than a body's 0.3 m away, or the solid desk pushes you back.)
             public const float LowestDesk = 0.5f;     // m above the ground
         }
 
@@ -69,14 +70,14 @@ namespace TFVR.Client
             screen.localRotation = Quaternion.Euler(s.tilt, 0, 0);
 
             // Physical monitor: bezel, back plate, stand and base.
-            // (Not solid in VR: you lean over it, and it would push you away.)
-            var bezel = MapWorld.Primitive(PrimitiveType.Cube, screen, Vector3.zero, new Vector3(width + 0.08f, height + 0.08f, 0.05f), mats.Lit(new Color(0.12f, 0.11f, 0.1f), 0.6f, 0.3f), keepCollider: !xr);
+            // Solid, like a real one (owner 2026-12-08): you bump into it.
+            var bezel = MapWorld.Primitive(PrimitiveType.Cube, screen, Vector3.zero, new Vector3(width + 0.08f, height + 0.08f, 0.05f), mats.Lit(new Color(0.12f, 0.11f, 0.1f), 0.6f, 0.3f), keepCollider: true);
             bezel.transform.localPosition = new Vector3(0, 0, 0.03f);
             bezel.name = "Bezel";
             var accent = MapWorld.Primitive(PrimitiveType.Cube, screen, Vector3.zero, new Vector3(width + 0.08f, 0.012f, 0.052f), mats.Unlit(UIFactory.Accent));
             accent.transform.localPosition = new Vector3(0, -height * 0.5f - 0.04f, 0.03f);
             accent.name = "Accent";
-            s.stand = MapWorld.Primitive(PrimitiveType.Cylinder, go.transform, Vector3.zero, new Vector3(0.08f, 0.5f, 0.08f), mats.Lit(new Color(0.2f, 0.19f, 0.18f), 0.5f, 0.6f)).transform;
+            s.stand = MapWorld.Primitive(PrimitiveType.Cylinder, go.transform, Vector3.zero, new Vector3(0.08f, 0.5f, 0.08f), mats.Lit(new Color(0.2f, 0.19f, 0.18f), 0.5f, 0.6f), keepCollider: true).transform;
             s.stand.name = "Stand";
             s.standBase = MapWorld.Primitive(PrimitiveType.Cylinder, go.transform, Vector3.zero, new Vector3(0.6f, 0.02f, 0.6f), mats.Lit(new Color(0.2f, 0.19f, 0.18f), 0.5f, 0.6f)).transform;
             s.standBase.name = "Stand Base";

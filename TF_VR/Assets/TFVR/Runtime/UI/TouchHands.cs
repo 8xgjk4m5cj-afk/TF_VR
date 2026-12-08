@@ -23,16 +23,17 @@ namespace TFVR.Client
     }
 
     /// <summary>
-    /// VR menus are touched: while a menu is open both hands turn into pointing hands, and the fingertip works the screen
-    /// like a touch display. Touch a button and lift off to press it, swipe a list to scroll it, drag a slider sideways.
-    /// The finger stops at the glass and that hand buzzes. A hand that is further away keeps its laser (see
-    /// <see cref="PlayerRig.SetRay"/>). Works on any uGUI page; the pages don't know about it.
+    /// VR menus are touched: while a menu is open you see your real controllers (<see cref="ControllerModel"/>), and their
+    /// front edge (the "finger" here) works the screen like a touch display. Touch a button and lift off to press it, swipe
+    /// a list to scroll it, drag a slider sideways. The controller stops at the glass and that hand buzzes. The laser and
+    /// trigger work at any distance too; only a hand that is touching the glass, or clicking with its trigger, does one
+    /// thing at a time. Works on any uGUI page; the pages don't know about it.
     /// </summary>
     public sealed class TouchHands
     {
         public static class Tuning
         {
-            public const float LaserOff = 0.3f;     // m from the surface where the laser gives way to the finger
+            public const float Near = 0.3f;         // m from the surface where we start to follow the finger
             public const float Hover = 0.06f;       // m from the surface where the button under the finger lights up
             public const float LiftOff = 0.008f;    // m the finger has to come back out before the touch ends
             public const float SwipeStart = 0.012f; // m sideways before a touch becomes a swipe
@@ -47,6 +48,7 @@ namespace TFVR.Client
             public TouchPanel Panel;
             public bool Armed;       // has been in front of the panel: a finger that starts behind it can't press
             public bool Down;
+            public bool NoLaser;     // touching, or the trigger pulled during a touch hasn't been let go yet
             public float Depth;
             public Vector3 Tip;
             public Vector2 DownAt;   // on the panel, in m
@@ -66,22 +68,23 @@ namespace TFVR.Client
 
         public void Update(bool on)
         {
-            rig.SetPointingHands(on);
+            rig.ShowControllers(on);
             foreach (var f in fingers)
             {
                 ClickingLeft = f.Left;
                 try { Track(f, on); }
                 finally { ClickingLeft = null; }
-                rig.SetRay(f.Left, rig.PointersEnabled && f.Panel == null);
-                // The hand you see stops at the surface.
+                f.NoLaser = f.Down || f.NoLaser && rig.TriggerHeld(f.Left);
+                rig.SetRay(f.Left, rig.PointersEnabled && !f.NoLaser);
+                // The controller you see stops at the surface.
                 var inside = f.Down ? Mathf.Max(0f, f.Depth - f.Panel.PressDepth) : 0f;
-                rig.PointingHand(f.Left).position = rig.PointingMount(f.Left).position - (f.Down ? f.Panel.Canvas.transform.forward * inside : Vector3.zero);
+                rig.Controller(f.Left).position = rig.ControllerMount(f.Left).position - (f.Down ? f.Panel.Canvas.transform.forward * inside : Vector3.zero);
             }
         }
 
         private void Track(Finger f, bool on)
         {
-            var tip = rig.PointingMount(f.Left).TransformPoint(PlayerRig.FingerTip(f.Left));
+            var tip = rig.ControllerMount(f.Left).TransformPoint(ControllerModel.Tip(f.Left));
             if (f.Down && !(on && f.Panel.Active)) Release(f, false);
             var panel = !on ? null : f.Down ? f.Panel : PanelAt(tip);
             if (panel != f.Panel)
@@ -96,7 +99,8 @@ namespace TFVR.Client
             var depth = DepthOf(panel, tip);
             if (!f.Down)
             {
-                if (depth < panel.PressDepth - Tuning.LiftOff) f.Armed = true;
+                if (rig.TriggerHeld(f.Left)) f.Armed = false; // the laser is busy: no second click from bumping into the glass
+                else if (depth < panel.PressDepth - Tuning.LiftOff) f.Armed = true;
                 if (f.Armed && depth >= panel.PressDepth)
                 {
                     // Where the finger went through the surface, not where it is now: a quick poke is already past it.
@@ -143,7 +147,7 @@ namespace TFVR.Client
             {
                 if (!p.Active) continue;
                 var depth = DepthOf(p, tip);
-                if (depth > -Tuning.LaserOff && depth < Tuning.TooDeep && On(p, tip, Tuning.Margin)) return p;
+                if (depth > -Tuning.Near && depth < Tuning.TooDeep && On(p, tip, Tuning.Margin)) return p;
             }
             return null;
         }

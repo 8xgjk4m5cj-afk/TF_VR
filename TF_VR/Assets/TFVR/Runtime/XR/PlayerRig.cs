@@ -45,13 +45,14 @@ namespace TFVR.Client
         /// <summary>The original grip-tilted mount, kept for the minigun (player preference).</summary>
         public Transform GripMount { get; private set; }
         private GameObject leftGlove, rightGlove;
-        private Transform leftPoint, rightPoint;         // at the grip, along the aim ray, like WeaponMount
-        private Transform leftPointHand, rightPointHand; // pointing hands for touching menus (VR only)
-        private bool showLeftGlove = true, showRightGlove = true, pointingHands;
+        private Transform leftMount, rightMount;         // at the grip, along the aim ray, like WeaponMount
+        private Transform leftController, rightController; // what you touch menus with (VR only)
+        private InputAction leftTrigger, rightTrigger;     // the laser's click button (VR only)
+        private bool showLeftGlove = true, showRightGlove = true, showControllers;
         public Renderer[] GloveParts { get; private set; }
         private bool pointersEnabled = true;
 
-        public static PlayerRig Create(bool xr, AppSettings settings, Material laserMaterial, Material gloveMaterial)
+        public static PlayerRig Create(bool xr, AppSettings settings, Material laserMaterial, Material gloveMaterial, MaterialLibrary mats)
         {
             var go = new GameObject("Player Rig");
             DontDestroyOnLoad(go);
@@ -76,10 +77,12 @@ namespace TFVR.Client
             gloves.AddRange(rig.rightGlove.GetComponentsInChildren<Renderer>(true));
             if (xr)
             {
-                rig.leftPointHand = BuildPointingHand(rig.LeftAim, gloveMaterial, true, out rig.leftPoint);
-                rig.rightPointHand = BuildPointingHand(rig.RightAim, gloveMaterial, false, out rig.rightPoint);
-                gloves.AddRange(rig.leftPointHand.GetComponentsInChildren<Renderer>(true));
-                gloves.AddRange(rig.rightPointHand.GetComponentsInChildren<Renderer>(true));
+                rig.leftMount = Child(rig.LeftAim, "Controller Mount", Vector3.zero);
+                rig.rightMount = Child(rig.RightAim, "Controller Mount", Vector3.zero);
+                rig.leftController = ControllerModel.Build(rig.leftMount, true, mats);
+                rig.rightController = ControllerModel.Build(rig.rightMount, false, mats);
+                rig.leftTrigger = Trigger("{LeftHand}");
+                rig.rightTrigger = Trigger("{RightHand}");
             }
             rig.GloveParts = gloves.ToArray();
             rig.WeaponMount = new GameObject("Weapon Mount").transform;
@@ -178,6 +181,16 @@ namespace TFVR.Client
             return ray;
         }
 
+        private static InputAction Trigger(string hand)
+        {
+            var a = new InputAction("Menu Trigger", InputActionType.Button, $"<XRController>{hand}/{{TriggerButton}}");
+            a.Enable();
+            return a;
+        }
+
+        /// <summary>That hand's trigger is down: its laser is clicking or dragging something.</summary>
+        public bool TriggerHeld(bool left) => (left ? leftTrigger : rightTrigger)?.IsPressed() ?? false;
+
         private static Gradient Gradient(Color a, Color b)
         {
             var g = new Gradient();
@@ -232,45 +245,14 @@ namespace TFVR.Client
             return root;
         }
 
-        /// <summary>Tip of the index finger of a pointing hand, measured from its mount. The index finger is on the thumb
-        /// side.</summary>
-        public static Vector3 FingerTip(bool left) => new Vector3(left ? 0.022f : -0.022f, 0.004f, 0.115f);
+        public Transform ControllerMount(bool left) => left ? leftMount : rightMount;
+        public Transform Controller(bool left) => left ? leftController : rightController;
 
-        private static Transform BuildPointingHand(Transform aim, Material mat, bool left, out Transform mount)
+        /// <summary>Your real controllers instead of gloves, while a menu can be touched.</summary>
+        public void ShowControllers(bool on)
         {
-            mount = new GameObject("Pointing Mount").transform;
-            mount.SetParent(aim, false);
-            var root = new GameObject("Pointing Hand").transform;
-            root.SetParent(mount, false);
-            void Part(PrimitiveType type, Vector3 at, Vector3 size, float pitch = 0f, float yaw = 0f)
-            {
-                var go = GameObject.CreatePrimitive(type);
-                Object.Destroy(go.GetComponent<Collider>());
-                go.transform.SetParent(root, false);
-                go.transform.localPosition = new Vector3(left ? -at.x : at.x, at.y, at.z);
-                go.transform.localRotation = Quaternion.Euler(pitch, left ? -yaw : yaw, 0);
-                go.transform.localScale = size;
-                go.GetComponent<Renderer>().sharedMaterial = mat;
-            }
-            var tip = FingerTip(false);
-            const float finger = 0.016f, length = 0.085f;
-            Part(PrimitiveType.Cube, new Vector3(0, 0, -0.01f), new Vector3(0.075f, 0.034f, 0.085f));                                    // palm
-            Part(PrimitiveType.Capsule, new Vector3(tip.x, tip.y, tip.z - length * 0.5f), new Vector3(finger, length * 0.5f, finger), 90); // index finger
-            for (var i = 0; i < 3; i++) Part(PrimitiveType.Capsule, new Vector3(0.001f + i * 0.017f, -0.008f, 0.034f), new Vector3(0.017f, 0.019f, 0.022f)); // curled fingers
-            Part(PrimitiveType.Capsule, new Vector3(-0.036f, -0.012f, 0.02f), new Vector3(0.016f, 0.03f, 0.016f), 90, 25);               // thumb
-            Part(PrimitiveType.Cylinder, new Vector3(0, 0, -0.07f), new Vector3(0.066f, 0.025f, 0.05f), 90);                             // cuff
-            root.gameObject.SetActive(false);
-            return root;
-        }
-
-        public Transform PointingMount(bool left) => left ? leftPoint : rightPoint;
-        public Transform PointingHand(bool left) => left ? leftPointHand : rightPointHand;
-
-        /// <summary>Pointing hands instead of gloves, while a menu can be touched.</summary>
-        public void SetPointingHands(bool on)
-        {
-            if (pointingHands == on) return;
-            pointingHands = on;
+            if (showControllers == on) return;
+            showControllers = on;
             ShowHands();
         }
 
@@ -288,13 +270,13 @@ namespace TFVR.Client
 
         private void ShowHands()
         {
-            if (leftGlove != null) leftGlove.SetActive(showLeftGlove && IsXR && !pointingHands);
-            if (rightGlove != null) rightGlove.SetActive(showRightGlove && IsXR && !pointingHands);
-            if (leftPointHand != null) leftPointHand.gameObject.SetActive(pointingHands);
-            if (rightPointHand != null) rightPointHand.gameObject.SetActive(pointingHands);
+            if (leftGlove != null) leftGlove.SetActive(showLeftGlove && IsXR && !showControllers);
+            if (rightGlove != null) rightGlove.SetActive(showRightGlove && IsXR && !showControllers);
+            if (leftController != null) leftController.gameObject.SetActive(showControllers);
+            if (rightController != null) rightController.gameObject.SetActive(showControllers);
         }
 
-        /// <summary>One hand's laser (a finger close to the screen doesn't need it).</summary>
+        /// <summary>One hand's laser (off only while that hand touches the screen).</summary>
         public void SetRay(bool left, bool on)
         {
             var ray = left ? LeftRay : RightRay;
@@ -393,8 +375,8 @@ namespace TFVR.Client
             // before-render pose update too. Result: the barrel points exactly where shots go, held in the hand.
             WeaponMount.localPosition = WeaponAim.InverseTransformPoint(WeaponHand.position);
             WeaponMount.localRotation = Quaternion.identity;
-            leftPoint.localPosition = LeftAim.InverseTransformPoint(LeftHand.position);
-            rightPoint.localPosition = RightAim.InverseTransformPoint(RightHand.position);
+            leftMount.localPosition = LeftAim.InverseTransformPoint(LeftHand.position);
+            rightMount.localPosition = RightAim.InverseTransformPoint(RightHand.position);
         }
 
         /// <summary>Re-creates the input bindings after the player changes controller mapping settings.</summary>
@@ -410,7 +392,12 @@ namespace TFVR.Client
             aim.SetPositionAndRotation(grip.position, grip.rotation * Quaternion.Euler(-35f, 0, 0));
         }
 
-        private void OnDestroy() => Input?.Dispose();
+        private void OnDestroy()
+        {
+            Input?.Dispose();
+            leftTrigger?.Dispose();
+            rightTrigger?.Dispose();
+        }
     }
 
     public static class GameConstantsUnity
