@@ -103,6 +103,8 @@ Marksman = sniper. Engineer is wanted but not designed yet; the owner wants to d
 - Scout: flanks, dodges, surgically removes enemies. Second jump = first jump (2.2 m, owner 2026-12-05).
 - Shotguns: 2026-12-05 every shotgun's spread widened about 20% (3.2 to 3.8, Riot Scatter 4.5 to 5.3); the scout's
   Scattergun and Twin Burst and the single-slug Slug Gun unchanged.
+- Rocket launcher (owner 2026-12-08, **on trial, may be reverted**): held at the front of the tube, which reaches back over the
+  shoulder, so the muzzle is at the hand, where rockets start. `WeaponModels.LauncherBack` (0 = the old one).
 - Soldier: "goes apeshit". Free rocket jumps: no self-damage unless the blast also hits an enemy.
 - Sniper: CoD-style quickscoping / pure gunplay. Rifles (owner: "as realistic, as fun, as crazy as possible", playtest
   pending): a real magnifying VR scope (`WeaponDef.ScopeZoom`, Charge Rifle 6x, Snap Rifle 3x;

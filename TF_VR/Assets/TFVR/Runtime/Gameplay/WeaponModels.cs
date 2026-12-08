@@ -13,6 +13,10 @@ namespace TFVR.Client
         /// <summary>The front of the scope, where its camera looks out.</summary>
         public const float ScopeFrontZ = 0.15f;
 
+        /// <summary>How far the rocket launcher's tube is moved back (m), so you hold it at the front and rockets leave at your
+        /// hand, where they really start (owner 2026-12-08, on trial). 0 = the old launcher, held in the middle.</summary>
+        public const float LauncherBack = 0.5f;
+
         public sealed class Built
         {
             public GameObject Root;
@@ -62,12 +66,12 @@ namespace TFVR.Client
                     port(0.035f, -0.01f, 0.1f);
                     break;
                 case "rocket":
-                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.07f, 0.15f), new Vector3(0.13f, 0.42f, 0.13f), mats.Lit(new Color(0.33f, 0.37f, 0.28f), 0.3f, 0.2f), 90);
-                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.07f, 0.57f), new Vector3(0.15f, 0.02f, 0.15f), team, 90);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.07f, 0.15f - LauncherBack), new Vector3(0.13f, 0.42f, 0.13f), mats.Lit(new Color(0.33f, 0.37f, 0.28f), 0.3f, 0.2f), 90);
+                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.07f, 0.57f - LauncherBack), new Vector3(0.15f, 0.02f, 0.15f), team, 90);
                     Part(root, PrimitiveType.Cube, new Vector3(0, -0.04f, 0.02f), new Vector3(0.04f, 0.12f, 0.05f), dark);
-                    b.Muzzle = muzzle(0.6f, 0.07f);
-                    port(0f, 0.07f, -0.28f); // back of the tube
-                    port(0f, 0.07f, 0.58f);  // front of the tube
+                    b.Muzzle = muzzle(0.6f - LauncherBack, 0.07f);
+                    port(0f, 0.07f, -0.28f - LauncherBack); // back of the tube
+                    port(0f, 0.07f, 0.58f - LauncherBack);  // front of the tube
                     break;
                 case "minigun":
                     Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.05f), new Vector3(0.16f, 0.16f, 0.3f), dark);
